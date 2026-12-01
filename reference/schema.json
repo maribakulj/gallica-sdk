@@ -22,9 +22,10 @@
         "properties": {
           "id": {"type": "string"},
           "kind": {"enum": ["live-test", "example"]},
-          "status": {"enum": ["passing-in-ci", "checked-in"]},
+          "status": {"enum": ["passing-in-ci", "checked-in", "declared"]},
           "target": {"type": "string"},
           "description": {"type": "string"},
+          "scope": {"type": "string"},
           "observed_at": {"type": "string", "format": "date-time"},
           "observed_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
           "observed_run": {"type": "string"},
