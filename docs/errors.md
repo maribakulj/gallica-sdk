@@ -6,6 +6,8 @@ Les méthodes réseau reposent sur `httpx`. Après les retries bornés du transp
 
 Cette règle est importante : une absence de donnée et une panne réseau ne sont pas la même chose.
 
+SRU et ContentSearch exigent un compteur explicite, entier et non négatif ; un compteur absent, dupliqué (SRU), ou incompatible avec les éléments retournés constitue une erreur de protocole. Les diagnostics SRU lèvent `GallicaResponseError` même si le serveur renvoie HTTP 200. Une recherche réellement vide avec un compteur explicite égal à zéro reste valide. OAIRecord sans élément Dublin Core est rejeté plutôt que converti en métadonnées vides. Un compteur positif ne garantit pas à lui seul l'exhaustivité d'une page ou d'une recherche paginée.
+
 ## Réponses HTTP 200 invalides
 
 Gallica peut répondre `HTTP 200` avec un contenu qui ne correspond pas à la ressource demandée. `gallica-sdk` vérifie plusieurs contrats de contenu avant d'accepter la réponse.
