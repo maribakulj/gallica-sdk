@@ -15,6 +15,8 @@ The project follows semantic versioning for public release candidates and releas
 
 ### Fixed
 
+- Future or inconsistent evidence timestamps cannot be classified fresh; UTC-aware timestamps and matching SDK/evidence contract versions are required for current applicability. Attestations use schema 3.0.
+- Failed live jobs preserve diagnostic reports, raw observations and JUnit results without emitting a complete attestation. OCR observation is independent of ContentSearch/Issues; explicit HTTP 403 from OCR and Categories is recorded as environment-limited.
 - Document-level constructors reject qualified identifiers instead of silently removing selectors; duplicate Pagination orders and malformed Issues entries are rejected. `Periodical.issue()` raises on multiple distinct matching issues.
 - Corpus acquisitions persist each artifact outcome before processing the next one; resume can recover completed artifacts after interruption within a document. The document manifest remains a summary, with an additional `artifact-events.jsonl` journal.
 - Width-specific JPEG paths prevent variant overwrites; verified legacy image files are copied without redownloading or changing their original SDK provenance.
