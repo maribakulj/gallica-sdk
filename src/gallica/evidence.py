@@ -356,6 +356,10 @@ def load_evidence_attestation(path: str | Path) -> EvidenceAttestation:
             raise ValueError("attestation sdk_version is required")
         if isinstance(contract_version, bool) or not isinstance(contract_version, int) or contract_version < 1:
             raise ValueError("attestation evidence_contract_version must be a positive integer")
+        if sdk_version == __version__ and contract_version == _EVIDENCE_CONTRACT_VERSION:
+            missing = set(declared) - seen
+            if missing:
+                raise ValueError(f"missing live evidence observations: {', '.join(sorted(missing))}")
         result["sdk_version"] = sdk_version
         result["evidence_contract_version"] = contract_version
     return result
