@@ -31,6 +31,7 @@ from .parsing import parse_content_search, parse_oai_record, parse_pagination, p
 from .periodical import Periodical
 from .transport import Transport
 
+
 def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
