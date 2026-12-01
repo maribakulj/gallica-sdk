@@ -16,6 +16,8 @@ The project follows semantic versioning for public release candidates and releas
 
 ### Fixed
 
+- Default transports share process-local cumulative request pacing across global, search, document, IIIF Presentation, text and HD image dimensions. Every retry reserves a slot. Explicit legacy intervals remain instance-local.
+- Bound retry counts and retry waits, reject invalid settings, propagate finite HTTP 429 cooldowns across shared clients and fail without retrying early when the server wait exceeds the local budget. No claim of IP-wide or byte-quota enforcement.
 - Separate SRU, Pagination, Toc, OAIRecord, ALTO, IIIF information/image, ContentSearch excerpts/geometry/iteration and Issues probes. Primitive contracts link only their corresponding evidence; corpus composition has separate evidence. Attestation contract revision 2 binds explicit fixture scopes and does not promote legacy aggregate observations.
 - Future or inconsistent evidence timestamps cannot be classified fresh; UTC-aware timestamps and matching SDK/evidence contract versions are required for current applicability. Attestations use schema 3.0.
 - Failed live jobs preserve diagnostic reports, raw observations and JUnit results without emitting a complete attestation. OCR observation is independent of ContentSearch/Issues; explicit HTTP 403 from OCR and Categories is recorded as environment-limited.
