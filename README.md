@@ -245,6 +245,8 @@ Gallica.search_all(query, limit=None, page_size=50) -> Iterator[DublinCoreRecord
 Document.metadata() -> DocumentMetadata
 Document.pagination() -> Pagination
 Document.page_count() -> int
+Document.view(number) -> Page
+Document.views() -> tuple[Page, ...]
 Document.toc() -> TocDocument
 Document.iiif_manifest() -> IIIFPresentationManifest
 Document.text() -> str
@@ -255,6 +257,8 @@ Page.alto() -> bytes
 Page.iiif_info() -> IIIFImageInfo
 Page.image(width=1000, fmt='jpg') -> bytes
 Periodical.issue(when) -> Document | None
+Periodical.issues(year) -> tuple[tuple[date, Document], ...]
+Periodical.issues_on(when) -> tuple[Document, ...]
 Corpus.fetch(output, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport
 ```
 <!-- END GENERATED: canonical-capabilities -->
