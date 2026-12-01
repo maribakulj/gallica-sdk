@@ -4,7 +4,7 @@ import inspect
 from collections.abc import Callable
 from typing import TypedDict
 
-from ._contracts import DECLARATIONS, CapabilityDeclaration
+from ._contracts import DECLARATIONS, CapabilityDeclaration, NumericBounds
 
 
 class ParameterSpec(TypedDict, total=False):
@@ -14,6 +14,7 @@ class ParameterSpec(TypedDict, total=False):
     default: object
     description: str
     kind: str
+    bounds: NumericBounds
 
 
 class CapabilitySpec(TypedDict):
@@ -41,10 +42,10 @@ def _resolve_call(call: str) -> Callable[..., object]:
         "Periodical": Periodical,
     }
     class_name, method_name = call.split(".", 1)
-    method = getattr(classes[class_name], method_name)
+    method: object = getattr(classes[class_name], method_name)
     if not callable(method):
         raise TypeError(f"capability target is not callable: {call}")
-    return method  # type: ignore[no-any-return]
+    return method
 
 
 def _annotation(value: object) -> str:
@@ -57,7 +58,9 @@ def _annotation(value: object) -> str:
 
 
 def _signature_parameters(
-    signature: inspect.Signature, descriptions: dict[str, str]
+    signature: inspect.Signature,
+    descriptions: dict[str, str],
+    bounds: dict[str, NumericBounds],
 ) -> tuple[ParameterSpec, ...]:
     parameters: list[ParameterSpec] = []
     for parameter in signature.parameters.values():
@@ -74,9 +77,11 @@ def _signature_parameters(
             spec["default"] = parameter.default
         if parameter.name in descriptions:
             spec["description"] = descriptions[parameter.name]
+        if parameter.name in bounds:
+            spec["bounds"] = bounds[parameter.name].copy()
         parameters.append(spec)
-    if set(descriptions) - {item["name"] for item in parameters}:
-        raise ValueError("capability parameter descriptions reference an unknown parameter")
+    if (set(descriptions) | set(bounds)) - {item["name"] for item in parameters}:
+        raise ValueError("capability parameter metadata references an unknown parameter")
     return tuple(parameters)
 
 
@@ -88,7 +93,9 @@ def _capability(declaration: CapabilityDeclaration) -> CapabilitySpec:
         "description": declaration["description"],
         "returns": _annotation(signature.return_annotation),
         "network_service": declaration["network_service"],
-        "parameters": _signature_parameters(signature, declaration["parameter_descriptions"]),
+        "parameters": _signature_parameters(
+            signature, declaration["parameter_descriptions"], declaration.get("numeric_bounds", {})
+        ),
         "constraints": declaration["constraints"],
     }
 
