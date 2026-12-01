@@ -6,7 +6,12 @@ The project follows semantic versioning for public release candidates and releas
 
 ## Unreleased
 
-No changes yet since `0.2.0rc1`.
+### Fixed
+
+- SRU protocol diagnostics, absent/invalid counters and responses with more records than declared now raise `GallicaResponseError` rather than silently accepting a misleading result.
+- ContentSearch rejects absent/invalid counters and responses with more items than declared; valid empty results remain supported.
+- OAIRecord without a Dublin Core element is rejected instead of yielding empty metadata.
+- The current-attestation test no longer assumes a fixed historical date is recent.
 
 ## 0.2.0rc1 - 2026-09-08
 
