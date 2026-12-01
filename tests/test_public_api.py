@@ -20,6 +20,7 @@ from gallica import (
     DocumentMetadata,
     DublinCoreRecord,
     Gallica,
+    GallicaIdentifier,
     IIIFImageInfo,
     IIIFPresentationManifest,
     Page,
@@ -28,6 +29,7 @@ from gallica import (
     Periodical,
     SearchResults,
     TocDocument,
+    parse_identifier,
 )
 
 EXPECTED_ROOT_EXPORTS = (
@@ -53,6 +55,7 @@ EXPECTED_ROOT_EXPORTS = (
     "EvidenceSpec",
     "Gallica",
     "GallicaError",
+    "GallicaIdentifier",
     "GallicaResponseError",
     "IIIFImageInfo",
     "IIIFPresentationManifest",
@@ -73,10 +76,12 @@ EXPECTED_ROOT_EXPORTS = (
     "load_evidence_attestation",
     "operational_contract",
     "operational_contracts",
+    "parse_identifier",
     "programmable_reference",
 )
 
 EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
+    (GallicaIdentifier, ("ark", "qualifier")),
     (DublinCoreRecord, ("fields",)),
     (SearchResults, ("query", "total", "records", "raw_xml")),
     (CategoryValue, ("category", "clean_value", "approximate_count", "label")),
@@ -200,6 +205,7 @@ def test_document_and_page_shapes_are_stable() -> None:
         Document.toc,
         Document.iiif_manifest,
         Document.text,
+        Document.views,
         Page.text,
         Page.alto,
         Page.iiif_info,
@@ -216,6 +222,8 @@ def test_document_and_page_shapes_are_stable() -> None:
         ("page", "KEYWORD_ONLY", None),
         ("limit", "KEYWORD_ONLY", None),
     )
+    assert _parameter_shape(parse_identifier) == (("value", "POSITIONAL_OR_KEYWORD", "<required>"),)
+    assert _parameter_shape(Document.view) == (("number", "POSITIONAL_OR_KEYWORD", "<required>"),)
     assert _parameter_shape(Document.page) == (
         ("number", "POSITIONAL_OR_KEYWORD", "<required>"),
     )
@@ -245,6 +253,8 @@ def test_periodical_and_corpus_shapes_are_stable() -> None:
     assert _parameter_shape(Periodical.issue) == (
         ("when", "POSITIONAL_OR_KEYWORD", "<required>"),
     )
+    assert _parameter_shape(Periodical.issues_on) == (("when", "POSITIONAL_OR_KEYWORD", "<required>"),)
+    assert _parameter_shape(Periodical.issues) == (("year", "POSITIONAL_OR_KEYWORD", "<required>"),)
     assert _parameter_shape(Corpus.fetch) == (
         ("output", "POSITIONAL_OR_KEYWORD", "<required>"),
         ("metadata", "KEYWORD_ONLY", True),
