@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
+from ._contracts import DECLARATIONS
 from ._version import __version__
 
 
@@ -98,40 +99,21 @@ EVIDENCE: tuple[EvidenceSpec, ...] = (
 )
 
 
-CAPABILITY_EVIDENCE: tuple[CapabilityEvidence, ...] = (
-    {"capability": "document", "services": (), "evidence": (), "example": None},
-    {"capability": "periodical", "services": (), "evidence": (), "example": None},
-    {"capability": "corpus", "services": (), "evidence": ("live.search_pagination",), "example": "example.search_to_corpus"},
-    {"capability": "search", "services": ("sru",), "evidence": ("live.sru_search",), "example": "example.search_to_corpus"},
-    {"capability": "categories", "services": ("categories",), "evidence": ("live.search_categories",), "example": None},
-    {"capability": "search_all", "services": ("sru",), "evidence": ("live.search_pagination",), "example": "example.search_to_corpus"},
-    {"capability": "document_metadata", "services": ("oai-record",), "evidence": ("live.oai_record",), "example": None},
-    {"capability": "document_pagination", "services": ("pagination",), "evidence": ("live.pagination",), "example": None},
-    {"capability": "document_page_count", "services": ("pagination",), "evidence": ("live.pagination",), "example": None},
-    {"capability": "document_view", "services": (), "evidence": (), "example": None},
-    {"capability": "document_views", "services": ("pagination",), "evidence": ("live.pagination",), "example": None},
-    {"capability": "document_toc", "services": ("toc",), "evidence": ("live.toc",), "example": None},
-    {"capability": "document_iiif_manifest", "services": ("iiif-presentation",), "evidence": ("live.iiif_presentation",), "example": None},
-    {"capability": "document_text", "services": ("text",), "evidence": ("live.text_access",), "example": None},
-    {"capability": "content_search", "services": ("content-search",), "evidence": ("live.content_search", "live.content_geometry",), "example": None},
-    {"capability": "content_search_all", "services": ("content-search",), "evidence": ("live.content_pagination",), "example": None},
-    {"capability": "page_text", "services": ("text",), "evidence": ("live.text_access",), "example": None},
-    {"capability": "page_alto", "services": ("alto",), "evidence": ("live.alto",), "example": None},
-    {"capability": "page_iiif_info", "services": ("iiif-image",), "evidence": ("live.iiif_info",), "example": None},
-    {"capability": "page_image", "services": ("iiif-image",), "evidence": ("live.iiif_image",), "example": None},
-    {"capability": "periodical_issue", "services": ("issues",), "evidence": ("live.issues",), "example": None},
-    {"capability": "periodical_issues", "services": ("issues",), "evidence": ("live.issues",), "example": None},
-    {"capability": "periodical_issues_on", "services": ("issues",), "evidence": ("live.issues",), "example": None},
-    {"capability": "corpus_fetch", "services": ("oai-record", "text", "alto", "iiif-image"), "evidence": ("live.corpus_document", "live.corpus_pages", "live.text_access"), "example": "example.search_to_corpus"},
-)
-
 
 def evidence() -> tuple[EvidenceSpec, ...]:
     return EVIDENCE
 
 
 def capability_evidence() -> tuple[CapabilityEvidence, ...]:
-    return CAPABILITY_EVIDENCE
+    return tuple(
+        {
+            "capability": item["id"],
+            "services": item["services"],
+            "evidence": item["evidence"],
+            "example": item["example"],
+        }
+        for item in DECLARATIONS
+    )
 
 
 def _declared_live_evidence() -> dict[str, EvidenceSpec]:
