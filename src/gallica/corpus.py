@@ -346,6 +346,31 @@ class Corpus:
             return None
         return record
 
+    @classmethod
+    def _migrate_legacy_image(
+        cls,
+        root: Path,
+        request: _ArtifactRequest,
+        known: dict[str, CorpusArtifactRecord],
+    ) -> bool:
+        if request.kind != "image":
+            return False
+        legacy = request.path.with_name("image.jpg")
+        record = known.get(legacy.relative_to(root).as_posix())
+        if (
+            record is None
+            or record.kind != request.kind
+            or record.fingerprint != request.fingerprint
+            or record.parameters != request.parameters
+            or not legacy.is_file()
+        ):
+            return False
+        content = legacy.read_bytes()
+        if len(content) != record.size or hashlib.sha256(content).hexdigest() != record.sha256:
+            return False
+        cls._write_atomic_bytes(request.path, content)
+        return True
+
     @staticmethod
     def _paths_for_kind(
         requests: tuple[_ArtifactRequest, ...],
@@ -534,7 +559,8 @@ class Corpus:
                 if request.relative_path in current:
                     continue
                 try:
-                    self._fetch_artifact(request, doc)
+                    if not (resume and self._migrate_legacy_image(root, request, known_artifacts)):
+                        self._fetch_artifact(request, doc)
                     record = self._record_for(request)
                 except OSError:
                     # A local storage failure makes continued journaling unsafe.
