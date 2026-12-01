@@ -20,8 +20,21 @@ Le résultat est un `Document` normal. Une fois le numéro résolu, les mêmes p
 
 ## Absence de résultat
 
-`Periodical.issue()` retourne `None` lorsqu'aucun numéro correspondant n'est résolu par le service public.
+`Periodical.issue()` retourne `None` si aucun numéro ne correspond, un Document si exactement un numéro distinct correspond, et lève `GallicaResponseError` si plusieurs numéros correspondent. Le choix du premier numéro serait une perte d'information.
 
 ## Pourquoi pas un énorme modèle Periodical ?
 
 Le SDK n'invente pas une hiérarchie complète de volumes, fascicules, suppléments et séries tant qu'un cas d'usage et un contrat Gallica précis ne la justifient pas. Une abstraction plus riche pourra être ajoutée lorsque les usages réels le demanderont.
+
+## Énumération des numéros rapportés
+
+```python
+with Gallica() as gallica:
+    journal = gallica.periodical('cb32798952c')
+    for issue in journal.issues_on(date(1937, 3, 25)):
+        print(issue.ark)
+    for when, issue in journal.issues(1937):
+        print(when, issue.ark)
+```
+
+Chaque appel utilise une réponse annuelle Issues, conserve l'ordre de service et déduplique uniquement les paires date/ARK identiques. Les jours invalides (y compris les jours hors de l'année) ou les entrées sans ARK sont des erreurs, pas des absences. Le SDK ne garantit pas l'exhaustivité des collections réelles ; la multiplicité et la validation sont testées hors réseau, la preuve live historique porte sur le service Issues daté.
