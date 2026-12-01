@@ -8,6 +8,7 @@ The project follows semantic versioning for public release candidates and releas
 
 ### Added
 
+- Capability parameters are derived from Python signatures, including argument kind, defaults and return annotations. Semantic declarations, service links and evidence links share one registry. Optional numeric bounds and conditional corpus service requirements are machine-readable. The documentation generator also synchronizes the checked-in JSON reference.
 - `parse_identifier()` and `GallicaIdentifier` preserve opaque selectors; `Document.view()` and `views()` distinguish explicit digital view orders from logical printed labels.
 - `Periodical.issues(year)` and `issues_on(when)` return distinct reported issues rather than discarding same-day multiplicity.
 - Corpus artifact provenance now includes the canonical source request, service, ARK, local recording time, stored representation, transformation and per-artifact contract version. Historical unknown fields remain null.
