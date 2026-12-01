@@ -6,6 +6,11 @@ The project follows semantic versioning for public release candidates and releas
 
 ## Unreleased
 
+### Added
+
+- Corpus artifact provenance now includes the canonical source request, service, ARK, local recording time, stored representation, transformation and per-artifact contract version. Historical unknown fields remain null.
+- Metadata JSON includes decoded source XML, with a metadata-specific contract revision; existing projected metadata without XML is reacquired when requested.
+
 ### Fixed
 
 - Corpus acquisitions persist each artifact outcome before processing the next one; resume can recover completed artifacts after interruption within a document. The document manifest remains a summary, with an additional `artifact-events.jsonl` journal.
