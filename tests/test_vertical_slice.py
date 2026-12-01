@@ -25,7 +25,7 @@ class FakeTransport:
             xml = b'''<results xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/"><notice><record><metadata><oai_dc:dc><dc:title>Example title</dc:title><dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6k5738219s</dc:identifier></oai_dc:dc></metadata></record></notice><mode_indexation>OCR</mode_indexation><nqamoyen>92.57</nqamoyen></results>'''
             return httpx.Response(200, content=xml, request=request)
         if url.endswith("/RequestDigitalElement"):
-            return httpx.Response(200, content=b"<alto/>", request=request)
+            return httpx.Response(200, content=b"<alto><Layout><Page/></Layout></alto>", request=request)
         if url.endswith("/info.json"):
             return httpx.Response(200, content=json.dumps({"width": 10784, "height": 7200}).encode(), headers={"Content-Type": "application/json"}, request=request)
         if "/iiif/" in url:
@@ -57,7 +57,7 @@ def test_document_and_page_vertical_slice() -> None:
     assert doc.page_count() == 374
 
     page = doc.page(3)
-    assert page.alto() == b"<alto/>"
+    assert page.alto() == b"<alto><Layout><Page/></Layout></alto>"
     info = page.iiif_info()
     assert info.width == 10784
     assert info.height == 7200
