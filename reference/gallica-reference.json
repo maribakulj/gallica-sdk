@@ -30,6 +30,8 @@
     {"id": "document_metadata", "call": "Document.metadata"},
     {"id": "document_pagination", "call": "Document.pagination"},
     {"id": "document_page_count", "call": "Document.page_count"},
+    {"id": "document_view", "call": "Document.view"},
+    {"id": "document_views", "call": "Document.views"},
     {"id": "document_toc", "call": "Document.toc"},
     {"id": "document_iiif_manifest", "call": "Document.iiif_manifest"},
     {"id": "document_text", "call": "Document.text"},
@@ -40,6 +42,8 @@
     {"id": "page_iiif_info", "call": "Page.iiif_info"},
     {"id": "page_image", "call": "Page.image"},
     {"id": "periodical_issue", "call": "Periodical.issue"},
+    {"id": "periodical_issues", "call": "Periodical.issues"},
+    {"id": "periodical_issues_on", "call": "Periodical.issues_on"},
     {"id": "corpus_fetch", "call": "Corpus.fetch"}
   ],
   "evidence": [
@@ -63,6 +67,8 @@
     {"capability": "document_metadata", "services": ["oai-record"], "evidence": ["live.vertical_slice", "live.corpus_document"], "example": null},
     {"capability": "document_pagination", "services": ["pagination"], "evidence": ["live.vertical_slice"], "example": null},
     {"capability": "document_page_count", "services": ["pagination"], "evidence": ["live.vertical_slice"], "example": null},
+    {"capability": "document_view", "services": [], "evidence": [], "example": null},
+    {"capability": "document_views", "services": ["pagination"], "evidence": ["live.vertical_slice"], "example": null},
     {"capability": "document_toc", "services": ["toc"], "evidence": ["live.vertical_slice"], "example": null},
     {"capability": "document_iiif_manifest", "services": ["iiif-presentation"], "evidence": ["live.iiif_presentation"], "example": null},
     {"capability": "document_text", "services": ["text"], "evidence": ["live.text_access"], "example": null},
@@ -73,6 +79,8 @@
     {"capability": "page_iiif_info", "services": ["iiif-image"], "evidence": ["live.vertical_slice"], "example": null},
     {"capability": "page_image", "services": ["iiif-image"], "evidence": ["live.vertical_slice", "live.corpus_pages"], "example": null},
     {"capability": "periodical_issue", "services": ["issues"], "evidence": ["live.document_access"], "example": null},
+    {"capability": "periodical_issues", "services": ["issues"], "evidence": ["live.document_access"], "example": null},
+    {"capability": "periodical_issues_on", "services": ["issues"], "evidence": ["live.document_access"], "example": null},
     {"capability": "corpus_fetch", "services": ["oai-record", "text", "alto", "iiif-image"], "evidence": ["live.corpus_document", "live.corpus_pages", "live.text_access"], "example": "example.search_to_corpus"}
   ],
   "invariants": [
