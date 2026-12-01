@@ -114,7 +114,11 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
     (ContentSearchResults, ("query", "total", "items", "raw_xml")),
     (
         CorpusArtifactRecord,
-        ("kind", "path", "fingerprint", "sha256", "size", "parameters", "sdk_version"),
+        (
+            "kind", "path", "fingerprint", "sha256", "size", "parameters", "sdk_version",
+            "ark", "source_service", "source_request_url", "recorded_at", "stored_media_type",
+            "transformation", "contract_version",
+        ),
     ),
     (
         CorpusArtifactFailure,
