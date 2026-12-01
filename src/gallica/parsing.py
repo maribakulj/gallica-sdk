@@ -44,24 +44,45 @@ def _dc_record(element: ET.Element) -> DublinCoreRecord:
     return DublinCoreRecord({name: tuple(items) for name, items in values.items()})
 
 
+def _parse_nonnegative_count(raw: str, *, field: str) -> int:
+    try:
+        count = int(raw)
+    except ValueError as exc:
+        raise GallicaResponseError(f"{field} is not an integer") from exc
+    if count < 0:
+        raise GallicaResponseError(f"{field} must be nonnegative")
+    return count
+
+
 def parse_sru(xml: str, *, fallback_query: str) -> SearchResults:
     root = _parse_xml(xml, expected_root="searchRetrieveResponse")
-    total = 0
+    # SRU may return protocol diagnostics even with HTTP 200 and zero records.
+    # Do not silently drop either request-level or record-level diagnostics.
+    for element in root.iter():
+        if _local_name(element.tag) == "diagnostic":
+            details = " ".join(
+                (child.text or "").strip()
+                for child in element
+                if _local_name(child.tag) in {"uri", "message", "details"}
+            ).strip()
+            raise GallicaResponseError(f"SRU diagnostic: {details or 'unspecified'}")
+
+    counters = [child for child in root if _local_name(child.tag) == "numberOfRecords"]
+    if len(counters) != 1 or not (counters[0].text or "").strip():
+        raise GallicaResponseError("SRU requires exactly one nonempty numberOfRecords")
+    total = _parse_nonnegative_count(counters[0].text or "", field="SRU numberOfRecords")
     query = fallback_query
     records: list[DublinCoreRecord] = []
 
     for element in root.iter():
         name = _local_name(element.tag)
-        if name == "numberOfRecords" and element.text:
-            try:
-                total = int(element.text)
-            except ValueError as exc:
-                raise GallicaResponseError("SRU numberOfRecords is not an integer") from exc
-        elif name == "query" and element.text and query == fallback_query:
+        if name == "query" and element.text and query == fallback_query:
             query = element.text.strip()
         elif name == "dc" and element.tag.endswith("}dc"):
             records.append(_dc_record(element))
 
+    if len(records) > total:
+        raise GallicaResponseError("SRU returned more records than numberOfRecords")
     return SearchResults(query=query, total=total, records=tuple(records), raw_xml=xml)
 
 
@@ -83,7 +104,9 @@ def parse_oai_record(xml: str, *, ark: str) -> DocumentMetadata:
             except ValueError:
                 ocr_quality = None
 
-    record = _dc_record(dc_element) if dc_element is not None else DublinCoreRecord({})
+    if dc_element is None:
+        raise GallicaResponseError("OAIRecord response does not contain a Dublin Core record")
+    record = _dc_record(dc_element)
     return DocumentMetadata(
         ark=ark,
         record=record,
@@ -143,11 +166,10 @@ def _legacy_alto_id(element: ET.Element | None) -> str | None:
 
 def parse_content_search(xml: str, *, fallback_query: str) -> ContentSearchResults:
     root = _parse_xml(xml, expected_root="results")
-    total_raw = root.attrib.get("countResults", "0")
-    try:
-        total = int(total_raw)
-    except ValueError as exc:
-        raise GallicaResponseError("ContentSearch countResults is not an integer") from exc
+    total_raw = root.attrib.get("countResults")
+    if total_raw is None:
+        raise GallicaResponseError("ContentSearch response does not contain countResults")
+    total = _parse_nonnegative_count(total_raw, field="ContentSearch countResults")
 
     query = fallback_query
     items: list[ContentSearchItem] = []
@@ -190,6 +212,8 @@ def parse_content_search(xml: str, *, fallback_query: str) -> ContentSearchResul
             )
         )
 
+    if len(items) > total:
+        raise GallicaResponseError("ContentSearch returned more items than countResults")
     return ContentSearchResults(query=query, total=total, items=tuple(items), raw_xml=xml)
 
 
