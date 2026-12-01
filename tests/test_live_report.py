@@ -29,7 +29,7 @@ def test_partial_run_report_retains_positive_observation_and_failure(tmp_path: P
     assert report["kind"] == "live-run-diagnostic"
     assert report["test_step_outcome"] == "failure"
     assert report["observations"][0]["service_outcome"] == "environment-limited"
-    assert "live.vertical_slice" in report["missing_evidence_ids"]
+    assert "live.sru_search" in report["missing_evidence_ids"]
     assert "live.search_categories" not in report["missing_evidence_ids"]
     assert [case["outcome"] for case in report["tests"]] == ["passed", "failure", "skipped"]
 
