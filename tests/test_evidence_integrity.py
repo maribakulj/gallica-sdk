@@ -122,3 +122,12 @@ def test_loader_requires_positive_integer_contract_version(tmp_path: Path, versi
     path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError, match="positive integer"):
         load_evidence_attestation(path)
+
+
+def test_loader_rejects_incomplete_current_attestation(tmp_path: Path) -> None:
+    payload = json.loads(json.dumps(_attestation()))
+    payload["records"].pop()
+    path = tmp_path / "incomplete.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing live evidence observations"):
+        load_evidence_attestation(path)
