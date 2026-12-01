@@ -567,10 +567,12 @@ class Gallica:
         response = self._transport.get(url, params=params)
         return _validate_alto(response)
 
-    def _issue_for_date(self, ark: str, when: date) -> str | None:
+    def _issues_for_year(self, ark: str, year: int) -> tuple[tuple[date, str], ...]:
+        if isinstance(year, bool) or not isinstance(year, int) or not 1 <= year <= 9999:
+            raise ValueError("year must be an integer between 1 and 9999")
         response = self._transport.get(
             f"{BASE_URL}/services/Issues",
-            params={"ark": f"ark:/12148/{normalize_ark(ark)}/date", "date": str(when.year)},
+            params={"ark": f"ark:/12148/{normalize_ark(ark)}/date", "date": str(year)},
         )
         try:
             root = ET.fromstring(response.content)
@@ -580,20 +582,36 @@ class Gallica:
             raise GallicaResponseError(
                 f"Issues response has unexpected root {_local_name(root.tag)!r}"
             )
+        issues: list[tuple[date, str]] = []
+        seen: set[tuple[date, str]] = set()
         for element in root.iter():
             if _local_name(element.tag) != "issue":
                 continue
             issue_ark = element.attrib.get("ark")
             raw_day = element.attrib.get("dayOfYear")
             if not issue_ark or not raw_day:
-                continue
+                raise GallicaResponseError("Issues entry lacks ark or dayOfYear")
             try:
-                issue_date = date(when.year, 1, 1) + timedelta(days=int(raw_day) - 1)
-            except (ValueError, OverflowError):
-                continue
-            if issue_date == when:
-                return normalize_ark(issue_ark)
-        return None
+                issue_date = date(year, 1, 1) + timedelta(days=int(raw_day) - 1)
+                if issue_date.year != year:
+                    raise ValueError("dayOfYear outside the requested year")
+                normalized = normalize_ark(issue_ark)
+            except (ValueError, OverflowError) as exc:
+                raise GallicaResponseError("Issues entry has invalid ark or dayOfYear") from exc
+            entry = (issue_date, normalized)
+            if entry not in seen:
+                issues.append(entry)
+                seen.add(entry)
+        return tuple(issues)
+
+    def _issue_for_date(self, ark: str, when: date) -> str | None:
+        matches = tuple(
+            issue_ark for issue_date, issue_ark in self._issues_for_year(ark, when.year)
+            if issue_date == when
+        )
+        if len(matches) > 1:
+            raise GallicaResponseError("multiple issues on this date; use Periodical.issues_on()")
+        return matches[0] if matches else None
 
     def _iiif_info(self, ark: str, view: int) -> IIIFImageInfo:
         if view < 1:
