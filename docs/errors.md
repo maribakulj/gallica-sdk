@@ -76,7 +76,7 @@ Chaque échec conserve donc le même fingerprint de requête que celui qui aurai
 
 `report.retryable` renvoie les items en erreur qui contiennent au moins une panne classée comme transitoire. Cette classification est volontairement conservatrice : erreurs de transport `httpx` et statuts HTTP `429`, `500`, `502`, `503`, `504` sont retryables ; une erreur sémantique ou locale n'est pas automatiquement rejouable.
 
-Les interruptions système ne sont pas absorbées. Le manifest, les écritures atomiques et les checksums permettent ensuite de reprendre le traitement sans approuver automatiquement un fichier présent sur disque.
+Les interruptions système ne sont pas absorbées. Le journal `artifact-events.jsonl` conserve les preuves par artefact avant la fin du document. Les erreurs de stockage, de journalisation et de verrouillage interrompent l'acquisition ; elles ne sont pas assimilées à un échec ordinaire du service. Le manifest, le journal, les écritures atomiques et les checksums permettent ensuite de reprendre le traitement sans approuver automatiquement un fichier présent sur disque.
 
 ## Valeur absente
 
