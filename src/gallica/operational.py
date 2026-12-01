@@ -55,9 +55,11 @@ def operational_contracts(*, attestation: EvidenceAttestation | None = None) -> 
         links = links_by_capability[capability_id]
         linked_evidence = tuple(evidence_by_id[item_id] for item_id in links["evidence"])
         linked_freshness = tuple(freshness_by_id[item_id] for item_id in links["evidence"] if item_id in freshness_by_id)
-        requirements: tuple[ServiceRequirement, ...] = semantics.get(
-            "service_requirements", tuple({"service": item} for item in links["services"])
+        requirements: tuple[ServiceRequirement, ...] = tuple(
+            ServiceRequirement(service=item) for item in links["services"]
         )
+        if "service_requirements" in semantics:
+            requirements = semantics["service_requirements"]
         example_id = links["example"]
         example = evidence_by_id[example_id] if example_id is not None else None
         result.append({"id": capability_id, "call": spec["call"], "description": spec["description"], "parameters": _parameter_dicts(spec), "returns": spec["returns"], "constraints": spec["constraints"], "source_media_type": semantics["source_media_type"], "output_semantics": semantics["output_semantics"], "errors": semantics["errors"], "services": tuple(services_by_id[item_id] for item_id in links["services"]), "service_requirements": tuple(item.copy() for item in requirements), "evidence": linked_evidence, "freshness": linked_freshness, "example": example})
