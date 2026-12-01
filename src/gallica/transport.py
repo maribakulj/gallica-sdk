@@ -12,13 +12,9 @@ from urllib.parse import urlsplit
 import httpx
 
 from ._version import __version__
+from .exceptions import GallicaError
 
 _RETRYABLE = {429, 500, 502, 503, 504}
-_DEFAULT_INTERVALS = {
-    "default": 0.0,
-    "text": 12.5,
-    "iiif_hd": 12.5,
-}
 # Conservative client policy, not a declaration of provider quotas.
 # The shared process coordinator applies all applicable intervals cumulatively.
 _POLICY_INTERVALS = {
@@ -68,13 +64,15 @@ class RequestLimiter:
         self._lock = Lock()
         self._blocked_until = 0.0
 
-    def acquire(self, url: str, bucket: str) -> None:
+    def acquire(self, url: str, bucket: str, *, max_cooldown_wait: float = 60.0) -> None:
         keys = {"global", bucket}
         family = _family(url)
         if family is not None:
             keys.add(family)
         with self._lock:
             now = self._clock()
+            if self._blocked_until - now > max_cooldown_wait:
+                raise GallicaError("shared HTTP 429 cooldown exceeds maximum wait")
             earliest = max(
                 [now, self._blocked_until]
                 + [
@@ -82,9 +80,10 @@ class RequestLimiter:
                     for key in keys if key in self._last
                 ]
             )
-            if earliest > now:
+            while earliest > now:
                 self._sleep(earliest - now)
-            started = self._clock()
+                now = self._clock()
+            started = now
             for key in keys:
                 if self._intervals.get(key, 0.0) > 0:
                     self._last[key] = started
@@ -197,7 +196,7 @@ class Transport:
         last_response: httpx.Response | None = None
         for attempt in range(self._retries + 1):
             if self._limiter is not None:
-                self._limiter.acquire(url, bucket)
+                self._limiter.acquire(url, bucket, max_cooldown_wait=self._max_retry_wait)
             else:
                 self._throttle(bucket)
             try:
