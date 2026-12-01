@@ -1,5 +1,6 @@
 from ._version import __version__
 from .agent import CapabilitySpec, capabilities
+from .ark import GallicaIdentifier, parse_identifier
 from .client import Gallica
 from .corpus import (
     Corpus,
@@ -65,6 +66,7 @@ __all__ = [
     "EvidenceSpec",
     "Gallica",
     "GallicaError",
+    "GallicaIdentifier",
     "GallicaResponseError",
     "IIIFImageInfo",
     "IIIFPresentationManifest",
@@ -85,5 +87,6 @@ __all__ = [
     "load_evidence_attestation",
     "operational_contract",
     "operational_contracts",
+    "parse_identifier",
     "programmable_reference",
 ]
