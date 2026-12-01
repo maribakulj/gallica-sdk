@@ -65,6 +65,8 @@ class RequestLimiter:
         self._blocked_until = 0.0
 
     def acquire(self, url: str, bucket: str, *, max_cooldown_wait: float = 60.0) -> None:
+        if not math.isfinite(max_cooldown_wait) or max_cooldown_wait < 0:
+            raise ValueError("max_cooldown_wait must be finite and >= 0")
         keys = {"global", bucket}
         family = _family(url)
         if family is not None:
@@ -91,6 +93,8 @@ class RequestLimiter:
 
     def defer(self, seconds: float) -> None:
         """A rate-limit response defers all clients sharing this policy."""
+        if not math.isfinite(seconds) or seconds < 0:
+            raise ValueError("cooldown must be finite and >= 0")
         with self._lock:
             self._blocked_until = max(self._blocked_until, self._clock() + seconds)
 
@@ -178,7 +182,10 @@ class Transport:
                 else:
                     if retry_at.tzinfo is None:
                         retry_at = retry_at.replace(tzinfo=UTC)
-                    return max(0.0, (retry_at - datetime.now(UTC)).total_seconds())
+                    try:
+                        return max(0.0, (retry_at - datetime.now(UTC)).total_seconds())
+                    except OverflowError:
+                        return cls._backoff(attempt)
             else:
                 if math.isfinite(delay):
                     return max(0.0, delay)
