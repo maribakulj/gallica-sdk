@@ -7,7 +7,7 @@ import sys
 import tempfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, cast
@@ -25,7 +25,6 @@ ArtifactKind = Literal["metadata", "text", "alto", "image"]
 _ARTIFACT_CONTRACT_VERSION = 1
 _MANIFEST_VERSION = 3
 _RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
-
 
 
 @contextmanager
@@ -352,9 +351,9 @@ class Corpus:
         root: Path,
         request: _ArtifactRequest,
         known: dict[str, CorpusArtifactRecord],
-    ) -> bool:
+    ) -> CorpusArtifactRecord | None:
         if request.kind != "image":
-            return False
+            return None
         legacy = request.path.with_name("image.jpg")
         record = known.get(legacy.relative_to(root).as_posix())
         if (
@@ -364,12 +363,12 @@ class Corpus:
             or record.parameters != request.parameters
             or not legacy.is_file()
         ):
-            return False
+            return None
         content = legacy.read_bytes()
         if len(content) != record.size or hashlib.sha256(content).hexdigest() != record.sha256:
-            return False
+            return None
         cls._write_atomic_bytes(request.path, content)
-        return True
+        return replace(record, path=request.relative_path)
 
     @staticmethod
     def _paths_for_kind(
@@ -559,9 +558,13 @@ class Corpus:
                 if request.relative_path in current:
                     continue
                 try:
-                    if not (resume and self._migrate_legacy_image(root, request, known_artifacts)):
+                    record = (
+                        self._migrate_legacy_image(root, request, known_artifacts)
+                        if resume else None
+                    )
+                    if record is None:
                         self._fetch_artifact(request, doc)
-                    record = self._record_for(request)
+                        record = self._record_for(request)
                 except OSError:
                     # A local storage failure makes continued journaling unsafe.
                     raise
