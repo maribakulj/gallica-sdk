@@ -103,7 +103,7 @@ def test_resume_refetches_image_when_width_changes(tmp_path: Path) -> None:
     assert len(report.successes) == 1
     assert not report.skipped
     assert gallica.calls == [("bpt6k1", "image:1:1000:jpg")]
-    image_path = tmp_path / "documents" / "bpt6k1" / "pages" / "1" / "image.jpg"
+    image_path = tmp_path / "documents" / "bpt6k1" / "pages" / "1" / "image-1000.jpg"
     assert image_path.read_bytes() == b"JPEG 1 1000"
 
 
