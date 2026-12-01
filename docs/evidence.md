@@ -2,7 +2,7 @@
 
 `gallica-sdk` distinguishes four things that are easy to conflate: implementation, evidence declaration, live observation and validation attestation.
 
-A capability may exist in Python. The programmable reference links network-facing behavior to a stable live-test evidence ID. During a live run, the suite records what the public service actually did for every declared live-test evidence ID. Only after the complete suite passes can CI emit an attestation binding those observations to one exact commit and one exact GitHub Actions run.
+A capability may exist in Python. The programmable reference links network-facing behavior to a stable live-test evidence ID. During a live run, completed probes record what the public service actually did. Incomplete runs retain diagnostic observations and explicit missing evidence IDs. Only after the complete suite passes can CI emit an attestation binding those observations to one exact commit and one exact GitHub Actions run.
 
 The declaration graph is available through:
 
@@ -32,7 +32,7 @@ When `GALLICA_LIVE_EVIDENCE_PATH` is set, the live suite writes one JSONL observ
 - `service_outcome` as either `operational` or `environment-limited`;
 - an optional detail explaining the limitation.
 
-This distinction matters for tests such as Categories and plain OCR. A test can pass because the SDK correctly rejects an HTML/403 or anti-bot response while the upstream service is still not reproducibly machine-accessible from that runner. A green test therefore does not automatically mean an operational service. Plain OCR has its own `live.text_access` evidence ID so an anti-bot response does not incorrectly downgrade ContentSearch or Issues validated by the same pytest function.
+This distinction matters for tests such as Categories and plain OCR. A test can pass because the SDK correctly rejects an HTML/403 or anti-bot response while the upstream service is still not reproducibly machine-accessible from that runner. A green test therefore does not automatically mean an operational service. Plain OCR has its own `live.text_access` evidence ID so an anti-bot response does not incorrectly downgrade ContentSearch or Issues validated by a separate pytest function. HTTP 403 is explicitly classified for Categories and texteBrut; other unexpected status codes or response errors still fail their tests.
 
 ## CI attestations
 
@@ -42,7 +42,9 @@ After the complete live suite passes, CI runs:
 python scripts/generate_evidence_attestation.py
 ```
 
-The generator reads the JSONL observations and refuses to emit an attestation if any declared live-test evidence ID is missing, duplicated or unknown. The uploaded `evidence-attestation.json` uses schema 2.0 and contains:
+The generator reads the JSONL observations and refuses to emit an attestation if any declared live-test evidence ID is missing, duplicated or unknown. The uploaded `evidence-attestation.json` uses schema 3.0 and contains:
+
+- the SDK version and explicit evidence-contract revision;
 
 - the exact commit SHA;
 - the exact Actions run URL;
@@ -53,11 +55,11 @@ The generator reads the JSONL observations and refuses to emit an attestation if
 - the confidence label associated with the declaration;
 - optional limitation detail.
 
-CI uploads both the final attestation and the raw `live-evidence-results.jsonl` observations. No attestation is generated when the live-test step fails.
+CI uploads `live-evidence-results.jsonl`, the JUnit XML and `live-run-report.json` even when the live-test step fails, subject to runner/artifact availability. The diagnostic report includes test outcomes, observations and missing evidence IDs; missing evidence is never inferred to mean a passed test or an unavailable service. Only a successful complete live suite generates `evidence-attestation.json`. Diagnostic reports cannot be loaded as attestations. A failed test remains a CI failure.
 
 The normal CI live job emits the artifact for validated PR/push runs. A dedicated `Live evidence` workflow also runs every Sunday and can be started manually, so external service changes can be detected even when nobody commits code.
 
-Schema-1.0 attestations remain loadable for compatibility. Because they only stored a generic `outcome`, their service outcome is normalized to `unknown` and they are not promoted to current operational evidence.
+Schema 1.0 and 2.0 attestations with timezone-aware timestamps remain loadable for historical inspection. Schema 1.0 only stored a generic `outcome`, so its service outcome is normalized to `unknown`. Neither legacy schema establishes applicability to the current evidence contract.
 
 ## Freshness
 
@@ -85,7 +87,7 @@ for item in evidence_freshness(attestation=attestation, as_of=date(2026, 9, 10))
     )
 ```
 
-Possible freshness states remain `fresh`, `stale`, `failed`, `unknown` and `not-applicable`. `service_outcome` is reported separately, so a recent `environment-limited` observation is still a fresh observation without being mislabeled as operational. A successful current attestation becomes stale after the declaration's freshness window, currently 14 days for the live tests. That window is project policy, not a BnF guarantee.
+Freshness states are `fresh`, `stale`, `failed`, `unknown`, `invalid` and `not-applicable`. A future observation or generation is `invalid`; generation must not precede any observation. All timestamps must carry a timezone; age uses UTC calendar days. With an explicit `as_of` date, the assessment is at UTC calendar-day granularity. Without it, future instants on the current day are also invalid. `applicability` is separately reported as `compatible`, `incompatible`, `unknown` or `not-applicable`. Compatibility requires matching SDK version and evidence-contract revision; it does not prove that the installed code is identical to the recorded commit or that the attestation is authentic. The exact commit and run remain available for independent verification. An incompatible or legacy observation cannot be promoted to fresh evidence. Historical service outcomes are retained, not current availability guarantees. `service_outcome` is reported separately, so a recent `environment-limited` observation is still a fresh observation without being mislabeled as operational. A successful current attestation becomes stale after the declaration's freshness window, currently 14 days for the live tests. That window is project policy, not a BnF guarantee.
 
 Operational contracts accept the same attestation:
 
@@ -99,7 +101,7 @@ Without it, the contract still knows its services and evidence targets, but repo
 
 ## Capability links
 
-Every public capability has exactly one `capability_evidence` record. It identifies the Gallica service IDs involved, the evidence IDs that validate the behavior, and an optional minimal example.
+Every declared operational capability has exactly one `capability_evidence` record. It identifies the Gallica service IDs involved, the evidence IDs that validate the behavior, and an optional minimal example.
 
 For example, an agent can inspect `page_alto`, see that it depends on the `alto` service, and resolve the linked evidence to `tests/test_live.py::test_public_gallica_vertical_slice` and `tests/test_live.py::test_public_gallica_corpus_page_artifacts`.
 
