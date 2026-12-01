@@ -15,15 +15,17 @@ La CI exécute `python scripts/generate_docs.py --check` et échoue si le bloc g
 <!-- BEGIN GENERATED: canonical-capabilities -->
 | ID | Appel Python | Service | Retour | Statut | Contraintes canoniques |
 |---|---|---|---|---|---|
-| `document` | `Gallica.document(ark) -> Document` | none; local handle construction | `Document` | local | accepts bare identifiers, ark:/12148/... and canonical Gallica URLs |
-| `periodical` | `Gallica.periodical(ark) -> Periodical` | none; local handle construction | `Periodical` | local | the ARK is normalized before use |
-| `corpus` | `Gallica.corpus(arks) -> Corpus` | none; local corpus construction | `Corpus` | local | ARKs are normalized and deduplicated while preserving first-seen order |
+| `document` | `Gallica.document(ark) -> Document` | none; local handle construction | `Document` | local | accepts unqualified bare identifiers, ark:/12148/... and canonical Gallica URLs |
+| `periodical` | `Gallica.periodical(ark) -> Periodical` | none; local handle construction | `Periodical` | local | requires an unqualified document ARK |
+| `corpus` | `Gallica.corpus(arks) -> Corpus` | none; local corpus construction | `Corpus` | local | unqualified document ARKs are normalized and deduplicated while preserving first-seen order |
 | `search` | `Gallica.search(query, start_record=1, maximum_records=50) -> SearchResults` | SRU 1.2 | `SearchResults` | live-validated | maximum_records must be between 1 and 50 |
 | `categories` | `Gallica.categories(query) -> Categories` | services/Categories | `Categories` | environment-limited | empty queries are rejected<br>the service returns at most 20 values per category<br>howMany counts are approximate<br>some categories are not exhaustive<br>raw JSON remains available as raw_json |
 | `search_all` | `Gallica.search_all(query, limit=None, page_size=50) -> Iterator[DublinCoreRecord]` | SRU 1.2 | `Iterator[DublinCoreRecord]` | live-validated | page_size must be between 1 and 50<br>limit must be >= 1 when supplied<br>results are fetched lazily page by page |
 | `document_metadata` | `Document.metadata() -> DocumentMetadata` | services/OAIRecord | `DocumentMetadata` | live-validated | raw XML remains available as raw_xml |
 | `document_pagination` | `Document.pagination() -> Pagination` | services/Pagination | `Pagination` | live-validated | view orders are 1-based<br>raw XML remains available as raw_xml |
 | `document_page_count` | `Document.page_count() -> int` | services/Pagination | `int` | live-validated | projects Pagination.image_views |
+| `document_view` | `Document.view(number) -> Page` | none; local handle construction | `Page` | local | number must be a positive integer<br>page() is a compatibility alias |
+| `document_views` | `Document.views() -> tuple[Page, ...]` | services/Pagination | `tuple[Page, ...]` | live-validated | enumerates only explicitly reported view orders<br>does not download images or OCR<br>enumeration completeness is not guaranteed |
 | `document_toc` | `Document.toc() -> TocDocument` | services/Toc | `TocDocument` | live-validated | returns format='html' for legacy TOCs and format='tei' for TEI XML<br>raw upstream content is preserved |
 | `document_iiif_manifest` | `Document.iiif_manifest() -> IIIFPresentationManifest` | IIIF Presentation | `IIIFPresentationManifest` | environment-limited | the SDK detects IIIF Presentation version explicitly<br>BnF documentation currently advertises Presentation v2<br>the SDK does not normalize v2 manifests into v3<br>raw JSON remains available as raw_json |
 | `document_text` | `Document.text() -> str` | .texteBrut | `str` | environment-limited | public quota documented as 5 requests/minute |
@@ -33,7 +35,9 @@ La CI exécute `python scripts/generate_docs.py --check` et échoue si le bloc g
 | `page_alto` | `Page.alto() -> bytes` | RequestDigitalElement E=ALTO | `bytes` | live-validated | view numbers are 1-based |
 | `page_iiif_info` | `Page.iiif_info() -> IIIFImageInfo` | IIIF Image info.json | `IIIFImageInfo` | live-validated | Image API is distinct from IIIF Presentation<br>the SDK detects Image API version from advertised contexts/profiles<br>positive width and height are required<br>raw JSON remains available as raw_json |
 | `page_image` | `Page.image(width=1000, fmt='jpg') -> bytes` | IIIF Image | `bytes` | live-validated | width must be >= 1<br>width > 1000 uses the HD rate bucket<br>1000px is the recommended default |
-| `periodical_issue` | `Periodical.issue(when) -> Document \| None` | services/Issues | `Document \| None` | live-validated | resolution uses dayOfYear from the Issues response |
+| `periodical_issue` | `Periodical.issue(when) -> Document \| None` | services/Issues | `Document \| None` | live-validated | resolution uses dayOfYear from the Issues response<br>multiple distinct issues raise GallicaResponseError; use issues_on() |
+| `periodical_issues` | `Periodical.issues(year) -> tuple[tuple[date, Document], ...]` | services/Issues | `tuple[tuple[date, Document], ...]` | live-validated | year must be an integer between 1 and 9999<br>preserves service order and deduplicates identical date/ARK pairs<br>no claim of exhaustive holdings |
+| `periodical_issues_on` | `Periodical.issues_on(when) -> tuple[Document, ...]` | services/Issues | `tuple[Document, ...]` | live-validated | filters yearly Issues response by exact date<br>preserves multiple distinct issues on a date |
 | `corpus_fetch` | `Corpus.fetch(output, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport` | composition of supported SDK primitives | `CorpusReport` | mixed: environment-limited, live-validated | ALTO or images require explicit views<br>there is no implicit all-pages mode<br>resume validates request fingerprint, byte size and SHA-256<br>ordinary per-artifact failures do not stop independent artifacts or later ARKs |
 <!-- END GENERATED: canonical-capabilities -->
 
