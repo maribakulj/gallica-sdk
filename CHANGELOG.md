@@ -8,11 +8,14 @@ The project follows semantic versioning for public release candidates and releas
 
 ### Added
 
+- `parse_identifier()` and `GallicaIdentifier` preserve opaque selectors; `Document.view()` and `views()` distinguish explicit digital view orders from logical printed labels.
+- `Periodical.issues(year)` and `issues_on(when)` return distinct reported issues rather than discarding same-day multiplicity.
 - Corpus artifact provenance now includes the canonical source request, service, ARK, local recording time, stored representation, transformation and per-artifact contract version. Historical unknown fields remain null.
 - Metadata JSON includes decoded source XML, with a metadata-specific contract revision; existing projected metadata without XML is reacquired when requested.
 
 ### Fixed
 
+- Document-level constructors reject qualified identifiers instead of silently removing selectors; duplicate Pagination orders and malformed Issues entries are rejected. `Periodical.issue()` raises on multiple distinct matching issues.
 - Corpus acquisitions persist each artifact outcome before processing the next one; resume can recover completed artifacts after interruption within a document. The document manifest remains a summary, with an additional `artifact-events.jsonl` journal.
 - Width-specific JPEG paths prevent variant overwrites; verified legacy image files are copied without redownloading or changing their original SDK provenance.
 - Corpus storage uses unique temporary files, file synchronization and an OS-level single-writer lock. Journal/storage failures propagate and malformed journal lines do not prevent recovery.
