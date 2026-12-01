@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from .ark import parse_identifier
+
 CATEGORY_CQL_FIELDS: dict[str, str] = {
     "provenance": "provenance",
     "language": "dc.language",
@@ -42,11 +44,22 @@ class DublinCoreRecord:
 
     @property
     def ark(self) -> str | None:
-        marker = "/ark:/12148/"
+        """Explicit document-level projection of a Dublin Core ARK identifier.
+
+        Full original identifiers remain available in identifiers.
+        """
         for identifier in self.identifiers:
-            if marker in identifier:
-                tail = identifier.split(marker, 1)[1]
-                return tail.split("/", 1)[0]
+            marker = "/ark:/12148/"
+            if identifier.startswith("ark:/12148/"):
+                candidate = identifier
+            elif marker in identifier:
+                candidate = "ark:/12148/" + identifier.split(marker, 1)[1]
+            else:
+                continue
+            try:
+                return parse_identifier(candidate).ark
+            except ValueError:
+                continue
         return None
 
     def as_dict(self) -> dict[str, object]:
