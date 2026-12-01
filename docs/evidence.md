@@ -2,7 +2,7 @@
 
 `gallica-sdk` distinguishes four things that are easy to conflate: implementation, evidence declaration, live observation and validation attestation.
 
-A capability may exist in Python. The programmable reference links network-facing behavior to a stable live-test evidence ID. During a live run, completed probes record what the public service actually did. Incomplete runs retain diagnostic observations and explicit missing evidence IDs. Only after the complete suite passes can CI emit an attestation binding those observations to one exact commit and one exact GitHub Actions run.
+A capability may exist in Python. The programmable reference links network-facing behavior to a stable live-test evidence ID. During a live run, independent probes record what the public service actually did. Each declared probe has an explicit `scope` identifying the fixture and operation; current attestations bind this scope and the evidence-contract revision (now 2). The previous aggregate IDs `live.vertical_slice` and `live.document_access` are historical only. Older attestations can retain those records, but they are not mapped to current primitive evidence. Incomplete runs retain diagnostic observations and explicit missing evidence IDs. Only after the complete suite passes can CI emit an attestation binding those observations to one exact commit and one exact GitHub Actions run.
 
 The declaration graph is available through:
 
@@ -55,7 +55,7 @@ The generator reads the JSONL observations and refuses to emit an attestation if
 - the confidence label associated with the declaration;
 - optional limitation detail.
 
-CI uploads `live-evidence-results.jsonl`, the JUnit XML and `live-run-report.json` even when the live-test step fails, subject to runner/artifact availability. The diagnostic report includes test outcomes, observations and missing evidence IDs; missing evidence is never inferred to mean a passed test or an unavailable service. Only a successful complete live suite generates `evidence-attestation.json`. Diagnostic reports cannot be loaded as attestations. A failed test remains a CI failure.
+CI uploads `live-evidence-results.jsonl`, the JUnit XML and `live-run-report.json` even when the live-test step fails, subject to runner/artifact availability. The diagnostic report includes test outcomes, observations and missing evidence IDs; missing evidence is never inferred to mean a passed test or an unavailable service. Only a successful complete live suite generates `evidence-attestation.json`. Diagnostic reports cannot be loaded as attestations. A failed test remains a CI failure. New independent probes record an explicit HTTP 403 as `environment-limited` before re-raising; an unexpected parsing or assertion failure creates no positive observation. The diagnostic report includes declared fixture scopes. `declared` is a test declaration, not a claim that the test has passed. Historical `passing-in-ci` labels are not current availability guarantees.
 
 The normal CI live job emits the artifact for validated PR/push runs. A dedicated `Live evidence` workflow also runs every Sunday and can be started manually, so external service changes can be detected even when nobody commits code.
 
@@ -103,7 +103,7 @@ Without it, the contract still knows its services and evidence targets, but repo
 
 Every declared operational capability has exactly one `capability_evidence` record. It identifies the Gallica service IDs involved, the evidence IDs that validate the behavior, and an optional minimal example.
 
-For example, an agent can inspect `page_alto`, see that it depends on the `alto` service, and resolve the linked evidence to `tests/test_live.py::test_public_gallica_vertical_slice` and `tests/test_live.py::test_public_gallica_corpus_page_artifacts`.
+For example, an agent can inspect `page_alto`, see that it depends on the `alto` service, and resolve the linked evidence to `tests/test_live.py::test_public_gallica_alto`. Composite corpus validation is deliberately separate from primitive validation.
 
 Local handle constructors such as `Gallica.document()` do not require a public network test because they make no network request themselves.
 
