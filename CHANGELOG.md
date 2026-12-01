@@ -15,6 +15,7 @@ The project follows semantic versioning for public release candidates and releas
 
 ### Fixed
 
+- Separate SRU, Pagination, Toc, OAIRecord, ALTO, IIIF information/image, ContentSearch excerpts/geometry/iteration and Issues probes. Primitive contracts link only their corresponding evidence; corpus composition has separate evidence. Attestation contract revision 2 binds explicit fixture scopes and does not promote legacy aggregate observations.
 - Future or inconsistent evidence timestamps cannot be classified fresh; UTC-aware timestamps and matching SDK/evidence contract versions are required for current applicability. Attestations use schema 3.0.
 - Failed live jobs preserve diagnostic reports, raw observations and JUnit results without emitting a complete attestation. OCR observation is independent of ContentSearch/Issues; explicit HTTP 403 from OCR and Categories is recorded as environment-limited.
 - Document-level constructors reject qualified identifiers instead of silently removing selectors; duplicate Pagination orders and malformed Issues entries are rejected. `Periodical.issue()` raises on multiple distinct matching issues.
