@@ -130,7 +130,8 @@ def test_legacy_v1_attestation_does_not_claim_service_operability(tmp_path: Path
         item["id"]: item
         for item in evidence_freshness(attestation=loaded, as_of=date(2026, 9, 6))
     }
-    assert freshness["live.vertical_slice"]["state"] == "unknown"
+    assert freshness["live.sru_search"]["state"] == "unknown"
+    assert "live.vertical_slice" not in freshness
 
 
 def test_attestation_loader_rejects_record_provenance_mismatch(tmp_path: Path) -> None:
