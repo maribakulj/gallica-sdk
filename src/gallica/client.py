@@ -636,6 +636,8 @@ class Gallica:
             raise ValueError("view must be >= 1")
         if width < 1:
             raise ValueError("width must be >= 1")
+        if not re.fullmatch(r"[A-Za-z0-9]+", fmt):
+            raise ValueError("invalid IIIF image format")
         if fmt.lower() not in _IMAGE_FORMATS:
             raise ValueError("unsupported IIIF image format for signature validation")
         size = f"{width},"
