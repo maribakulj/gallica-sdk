@@ -79,6 +79,8 @@ The following exports remain public because the project explicitly serves agents
 - `CapabilitySpec`, `capabilities()` and `Gallica.capabilities()`;
 - `ReferenceSpec` and `programmable_reference()`;
 - `OperationalContract`, `operational_contract()` and `operational_contracts()`;
+
+Capability parameters now include signature-derived `kind` and optional declared numeric `bounds`. Operational contracts add `service_requirements` (including conditional corpus dependencies). The previous `services` union remains available. These are additive metadata changes, not a new execution or validation engine.
 - `EvidenceSpec`, `CapabilityEvidence`, `EvidenceAttestation`, `EvidenceAttestationRecord`, `EvidenceFreshness`;
 - `evidence()`, `capability_evidence()`, `build_evidence_attestation()`, `load_evidence_attestation()` and `evidence_freshness()`.
 
