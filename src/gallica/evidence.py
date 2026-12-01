@@ -6,6 +6,8 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
+from ._version import __version__
+
 
 class EvidenceSpec(TypedDict, total=False):
     id: str
@@ -41,6 +43,8 @@ class EvidenceAttestation(TypedDict):
     commit: str
     run_url: str
     records: tuple[EvidenceAttestationRecord, ...]
+    sdk_version: NotRequired[str]
+    evidence_contract_version: NotRequired[int]
 
 
 class CapabilityEvidence(TypedDict):
@@ -58,8 +62,11 @@ class EvidenceFreshness(TypedDict):
     confidence: str | None
     test_outcome: str | None
     service_outcome: str | None
+    applicability: NotRequired[str]
 
 
+# Increment when evidence targets, scope or interpretation change incompatibly.
+_EVIDENCE_CONTRACT_VERSION = 1
 _LIVE_EVIDENCE_ENV = "GALLICA_LIVE_EVIDENCE_PATH"
 _SERVICE_OUTCOMES = frozenset({"operational", "environment-limited"})
 _TEST_OUTCOMES = frozenset({"passed", "failed"})
@@ -129,11 +136,14 @@ def _validate_run_url(run_url: str) -> None:
         raise ValueError("run_url must be an https URL")
 
 
-def _validate_timestamp(value: str, *, field: str) -> None:
+def _validate_timestamp(value: str, *, field: str) -> datetime:
     try:
-        datetime.fromisoformat(value)
-    except ValueError as exc:
-        raise ValueError(f"{field} must be an ISO 8601 timestamp") from exc
+        parsed = datetime.fromisoformat(value)
+        if parsed.utcoffset() is None:
+            raise ValueError("timezone required")
+        return parsed.astimezone(UTC)
+    except (ValueError, OverflowError) as exc:
+        raise ValueError(f"{field} must be a timezone-aware ISO 8601 timestamp") from exc
 
 
 def record_live_evidence(
@@ -235,12 +245,14 @@ def build_evidence_attestation(
         raise ValueError(f"missing live evidence observations: {', '.join(sorted(missing))}")
 
     timestamp = generated_at or datetime.now(UTC).isoformat().replace("+00:00", "Z")
-    _validate_timestamp(timestamp, field="generated_at")
+    generated = _validate_timestamp(timestamp, field="generated_at")
     records: list[EvidenceAttestationRecord] = []
     for item in EVIDENCE:
         if item["kind"] != "live-test":
             continue
         observation = observed[item["id"]]
+        if _validate_timestamp(observation["observed_at"], field="observed_at") > generated:
+            raise ValueError("observation timestamp is after attestation generation")
         record: EvidenceAttestationRecord = {
             "evidence_id": item["id"],
             "test_outcome": "passed",
@@ -255,7 +267,9 @@ def build_evidence_attestation(
             record["detail"] = detail
         records.append(record)
     return {
-        "schema_version": "2.0",
+        "schema_version": "3.0",
+        "sdk_version": __version__,
+        "evidence_contract_version": _EVIDENCE_CONTRACT_VERSION,
         "generated_at": timestamp,
         "commit": commit,
         "run_url": run_url,
@@ -268,13 +282,13 @@ def load_evidence_attestation(path: str | Path) -> EvidenceAttestation:
     if not isinstance(payload, dict):
         raise TypeError("attestation must be an object")
     schema_version = str(payload.get("schema_version", ""))
-    if schema_version not in {"1.0", "2.0"}:
+    if schema_version not in {"1.0", "2.0", "3.0"}:
         raise ValueError("unsupported evidence attestation schema")
 
     generated_at = str(payload["generated_at"])
     commit = str(payload["commit"])
     run_url = str(payload["run_url"])
-    _validate_timestamp(generated_at, field="generated_at")
+    generated = _validate_timestamp(generated_at, field="generated_at")
     _validate_commit(commit)
     _validate_run_url(run_url)
 
@@ -307,7 +321,8 @@ def load_evidence_attestation(path: str | Path) -> EvidenceAttestation:
         observed_at = str(raw["observed_at"])
         record_commit = str(raw["commit"])
         record_run_url = str(raw["run_url"])
-        _validate_timestamp(observed_at, field=f"observed_at for {evidence_id}")
+        if _validate_timestamp(observed_at, field=f"observed_at for {evidence_id}") > generated:
+            raise ValueError(f"observation timestamp is after attestation generation for {evidence_id}")
         if record_commit != commit:
             raise ValueError(f"attestation record commit mismatch for {evidence_id}")
         if record_run_url != run_url:
@@ -327,13 +342,34 @@ def load_evidence_attestation(path: str | Path) -> EvidenceAttestation:
             record["detail"] = str(detail)
         records.append(record)
         seen.add(evidence_id)
-    return {
+    result: EvidenceAttestation = {
         "schema_version": schema_version,
         "generated_at": generated_at,
         "commit": commit,
         "run_url": run_url,
         "records": tuple(records),
     }
+    if schema_version == "3.0":
+        sdk_version = payload.get("sdk_version")
+        contract_version = payload.get("evidence_contract_version")
+        if not isinstance(sdk_version, str) or not sdk_version.strip():
+            raise ValueError("attestation sdk_version is required")
+        if isinstance(contract_version, bool) or not isinstance(contract_version, int) or contract_version < 1:
+            raise ValueError("attestation evidence_contract_version must be a positive integer")
+        result["sdk_version"] = sdk_version
+        result["evidence_contract_version"] = contract_version
+    return result
+
+
+def _applicability(attestation: EvidenceAttestation | None) -> str:
+    if attestation is None or attestation["schema_version"] != "3.0":
+        return "unknown"
+    if (
+        attestation.get("sdk_version") != __version__
+        or attestation.get("evidence_contract_version") != _EVIDENCE_CONTRACT_VERSION
+    ):
+        return "incompatible"
+    return "compatible"
 
 
 def evidence_freshness(
@@ -341,7 +377,13 @@ def evidence_freshness(
     attestation: EvidenceAttestation | None = None,
     as_of: date | None = None,
 ) -> tuple[EvidenceFreshness, ...]:
-    today = as_of or datetime.now(UTC).date()
+    now = datetime.now(UTC)
+    today = as_of or now.date()
+    applicability = _applicability(attestation)
+    generated = (
+        _validate_timestamp(attestation["generated_at"], field="generated_at")
+        if attestation is not None else None
+    )
     attested = {
         record["evidence_id"]: record
         for record in (attestation["records"] if attestation is not None else ())
@@ -350,19 +392,27 @@ def evidence_freshness(
     for item in EVIDENCE:
         confidence = item.get("confidence")
         if item["kind"] != "live-test":
-            result.append({"id": item["id"], "state": "not-applicable", "age_days": None, "observed_at": None, "confidence": confidence, "test_outcome": None, "service_outcome": None})
+            result.append({"id": item["id"], "state": "not-applicable", "age_days": None, "observed_at": None, "confidence": confidence, "test_outcome": None, "service_outcome": None, "applicability": "not-applicable"})
             continue
         record = attested.get(item["id"])
         if record is None:
-            result.append({"id": item["id"], "state": "unknown", "age_days": None, "observed_at": None, "confidence": confidence, "test_outcome": None, "service_outcome": None})
+            result.append({"id": item["id"], "state": "unknown", "age_days": None, "observed_at": None, "confidence": confidence, "test_outcome": None, "service_outcome": None, "applicability": "unknown"})
             continue
         observed_at = record["observed_at"]
-        observed_date = datetime.fromisoformat(observed_at).date()
-        age_days = (today - observed_date).days
+        observed = _validate_timestamp(observed_at, field="observed_at")
+        age_days = (today - observed.date()).days
         threshold = item.get("freshness_days", 14)
-        if record["test_outcome"] != "passed" or record["service_outcome"] == "unknown":
-            state = "failed" if record["test_outcome"] != "passed" else "unknown"
+        future = age_days < 0 or (as_of is None and observed > now)
+        invalid_generation = generated is not None and (
+            observed > generated or generated.date() > today or (as_of is None and generated > now)
+        )
+        if future or invalid_generation:
+            state = "invalid"
+        elif record["test_outcome"] != "passed":
+            state = "failed"
+        elif applicability != "compatible" or record["service_outcome"] == "unknown":
+            state = "unknown"
         else:
             state = "fresh" if age_days <= threshold else "stale"
-        result.append({"id": item["id"], "state": state, "age_days": age_days, "observed_at": observed_at, "confidence": record["confidence"], "test_outcome": record["test_outcome"], "service_outcome": record["service_outcome"]})
+        result.append({"id": item["id"], "state": state, "age_days": age_days, "observed_at": observed_at, "confidence": record["confidence"], "test_outcome": record["test_outcome"], "service_outcome": record["service_outcome"], "applicability": applicability})
     return tuple(result)
