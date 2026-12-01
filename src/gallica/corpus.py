@@ -3,7 +3,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
+import tempfile
 from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,8 +23,29 @@ if TYPE_CHECKING:
 CorpusStatus = Literal["success", "error", "skipped"]
 ArtifactKind = Literal["metadata", "text", "alto", "image"]
 _ARTIFACT_CONTRACT_VERSION = 1
-_MANIFEST_VERSION = 2
+_MANIFEST_VERSION = 3
 _RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
+
+
+
+@contextmanager
+def _corpus_lock(root: Path) -> Iterator[None]:
+    """Reject concurrent writers; closing the OS handle also releases the lock."""
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".corpus.lock").open("a+b") as stream:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise OSError("corpus directory lock unavailable; another writer may be active") from exc
+        yield
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,28 +168,64 @@ class Corpus:
 
     @staticmethod
     def _write_atomic(path: Path, content: str) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(f".{path.name}.tmp")
-        temporary.write_text(content, encoding="utf-8")
-        os.replace(temporary, path)
+        Corpus._write_atomic_bytes(path, content.encode("utf-8"))
 
     @staticmethod
     def _write_atomic_bytes(path: Path, content: bytes) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(f".{path.name}.tmp")
-        temporary.write_bytes(content)
-        os.replace(temporary, path)
+        temporary: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
+            ) as stream:
+                temporary = Path(stream.name)
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     @staticmethod
-    def _append_manifest(path: Path, item: CorpusItemResult) -> None:
+    def _append_jsonl(path: Path, payload: dict[str, object]) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        payload = asdict(item)
         payload["_manifest_version"] = _MANIFEST_VERSION
         payload["_sdk_version"] = __version__
         payload["_written_at"] = datetime.now(UTC).isoformat().replace("+00:00", "Z")
-        with path.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps(payload, ensure_ascii=False, sort_keys=True))
-            stream.write("\n")
+        line = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8") + b"\n"
+        with path.open("a+b") as stream:
+            # Separate a torn final line from the next committed record.
+            stream.seek(0, os.SEEK_END)
+            if stream.tell():
+                stream.seek(-1, os.SEEK_END)
+                if stream.read(1) != b"\n":
+                    stream.write(b"\n")
+            stream.write(line)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+    @staticmethod
+    def _append_manifest(path: Path, item: CorpusItemResult) -> None:
+        Corpus._append_jsonl(path, asdict(item))
+
+    @staticmethod
+    def _append_artifact_event(
+        path: Path,
+        *,
+        ark: str,
+        record: CorpusArtifactRecord | None = None,
+        failure: CorpusArtifactFailure | None = None,
+    ) -> None:
+        Corpus._append_jsonl(
+            path,
+            {
+                "ark": ark,
+                "status": "success" if record is not None else "error",
+                "artifacts": [asdict(record)] if record is not None else [],
+                "failure_details": [asdict(failure)] if failure is not None else [],
+            },
+        )
 
     @staticmethod
     def _metadata_json(metadata: object) -> str:
@@ -233,30 +293,33 @@ class Corpus:
         if not path.is_file():
             return {}
         known: dict[str, CorpusArtifactRecord] = {}
-        for raw_line in path.read_text(encoding="utf-8").splitlines():
-            try:
-                payload = json.loads(raw_line)
-            except json.JSONDecodeError:
-                continue
-            artifacts = payload.get("artifacts")
-            if not isinstance(artifacts, list):
-                continue
-            for raw in artifacts:
-                if not isinstance(raw, dict):
-                    continue
+        with path.open("rb") as stream:
+            for raw_line in stream:
                 try:
-                    record = CorpusArtifactRecord(
-                        kind=raw["kind"],
-                        path=str(raw["path"]),
-                        fingerprint=str(raw["fingerprint"]),
-                        sha256=str(raw["sha256"]),
-                        size=int(raw["size"]),
-                        parameters=dict(raw["parameters"]),
-                        sdk_version=str(raw["sdk_version"]),
-                    )
-                except (KeyError, TypeError, ValueError):
+                    payload = json.loads(raw_line)
+                except (json.JSONDecodeError, UnicodeDecodeError):
                     continue
-                known[record.path] = record
+                if not isinstance(payload, dict):
+                    continue
+                artifacts = payload.get("artifacts")
+                if not isinstance(artifacts, list):
+                    continue
+                for raw in artifacts:
+                    if not isinstance(raw, dict):
+                        continue
+                    try:
+                        record = CorpusArtifactRecord(
+                            kind=raw["kind"],
+                            path=str(raw["path"]),
+                            fingerprint=str(raw["fingerprint"]),
+                            sha256=str(raw["sha256"]),
+                            size=int(raw["size"]),
+                            parameters=dict(raw["parameters"]),
+                            sdk_version=str(raw["sdk_version"]),
+                        )
+                    except (KeyError, TypeError, ValueError, OverflowError):
+                        continue
+                    known[record.path] = record
         return known
 
     @staticmethod
@@ -266,7 +329,12 @@ class Corpus:
         known: dict[str, CorpusArtifactRecord],
     ) -> CorpusArtifactRecord | None:
         record = known.get(request.relative_path)
-        if record is None or record.fingerprint != request.fingerprint:
+        if (
+            record is None
+            or record.fingerprint != request.fingerprint
+            or record.kind != request.kind
+            or record.parameters != request.parameters
+        ):
             return None
         path = root / record.path
         if not path.is_file():
@@ -352,7 +420,8 @@ class Corpus:
 
         Page-level ALTO and images require explicit ``views``. Resume only reuses
         artifacts whose request fingerprint, byte size and SHA-256 checksum match
-        provenance recorded in ``manifest.jsonl``. Individual artifact failures do
+        provenance recorded in ``artifact-events.jsonl`` or the legacy/summary manifest.
+        Individual artifact failures do
         not prevent independent requested artifacts for the same ARK from running.
         """
         normalized_views = self._normalize_views(views)
@@ -364,8 +433,35 @@ class Corpus:
             raise ValueError("image_width must be >= 1")
 
         root = Path(output)
+        with _corpus_lock(root):
+            return self._fetch_locked(
+                root,
+                metadata=metadata,
+                text=text,
+                alto=alto,
+                images=images,
+                normalized_views=normalized_views,
+                image_width=image_width,
+                resume=resume,
+            )
+
+    def _fetch_locked(
+        self,
+        root: Path,
+        *,
+        metadata: bool,
+        text: bool,
+        alto: bool,
+        images: bool,
+        normalized_views: tuple[int, ...],
+        image_width: int,
+        resume: bool,
+    ) -> CorpusReport:
         manifest = root / "manifest.jsonl"
+        journal = root / "artifact-events.jsonl"
         known_artifacts = self._load_manifest_artifacts(manifest) if resume else {}
+        if resume:
+            known_artifacts.update(self._load_manifest_artifacts(journal))
         results: list[CorpusItemResult] = []
 
         for ark in self.arks:
@@ -400,7 +496,7 @@ class Corpus:
                     requests_list.append(
                         self._request(
                             root,
-                            document_dir / "pages" / str(view) / "image.jpg",
+                            document_dir / "pages" / str(view) / f"image-{image_width}.jpg",
                             ark=ark,
                             kind="image",
                             parameters={"view": view, "width": image_width, "format": "jpg"},
@@ -439,9 +535,20 @@ class Corpus:
                     continue
                 try:
                     self._fetch_artifact(request, doc)
-                    current[request.relative_path] = self._record_for(request)
+                    record = self._record_for(request)
+                except OSError:
+                    # A local storage failure makes continued journaling unsafe.
+                    raise
                 except Exception as exc:  # noqa: BLE001 - per-artifact isolation is the contract
-                    failure_details.append(self._failure_for(request, exc))
+                    failure = self._failure_for(request, exc)
+                    self._append_artifact_event(journal, ark=ark, failure=failure)
+                    failure_details.append(failure)
+                else:
+                    # Persist before accepting this artifact or starting the next one.
+                    # Journal I/O failures must propagate, not become artifact failures.
+                    self._append_artifact_event(journal, ark=ark, record=record)
+                    current[request.relative_path] = record
+                    known_artifacts[record.path] = record
 
             item = CorpusItemResult(
                 ark=ark,
