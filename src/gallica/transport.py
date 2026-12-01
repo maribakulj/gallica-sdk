@@ -69,24 +69,25 @@ class RequestLimiter:
         family = _family(url)
         if family is not None:
             keys.add(family)
-        with self._lock:
-            now = self._clock()
-            if self._blocked_until - now > max_cooldown_wait:
-                raise GallicaError("shared HTTP 429 cooldown exceeds maximum wait")
-            earliest = max(
-                [now, self._blocked_until]
-                + [
-                    self._last[key] + self._intervals.get(key, 0.0)
-                    for key in keys if key in self._last
-                ]
-            )
-            while earliest > now:
-                self._sleep(earliest - now)
+        while True:
+            with self._lock:
                 now = self._clock()
-            started = now
-            for key in keys:
-                if self._intervals.get(key, 0.0) > 0:
-                    self._last[key] = started
+                if self._blocked_until - now > max_cooldown_wait:
+                    raise GallicaError("shared HTTP 429 cooldown exceeds maximum wait")
+                earliest = max(
+                    [now, self._blocked_until]
+                    + [
+                        self._last[key] + self._intervals.get(key, 0.0)
+                        for key in keys if key in self._last
+                    ]
+                )
+                if earliest <= now:
+                    for key in keys:
+                        if self._intervals.get(key, 0.0) > 0:
+                            self._last[key] = now
+                    return
+            # Recheck after waking; another client may reserve a slot or report 429.
+            self._sleep(earliest - now)
 
     def defer(self, seconds: float) -> None:
         """A rate-limit response defers all clients sharing this policy."""
