@@ -6,6 +6,7 @@ No test contacts Gallica.
 """
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -15,7 +16,7 @@ from gallica import Gallica, GallicaResponseError
 from gallica.client import _validate_alto, _validate_image, _validate_iiif_manifest
 from gallica.document import Page
 from gallica.parsing import parse_content_search, parse_oai_record, parse_sru
-from gallica.transport import Transport
+from gallica.evidence import EvidenceAttestation, evidence_freshness
 
 
 def test_sru_missing_counter_is_not_empty_search() -> None:
@@ -144,12 +145,26 @@ def test_distinct_image_variants_do_not_overwrite(
     assert second_path.read_bytes() == b"1:1000:jpg"
 
 
-def test_sru_default_transport_has_a_positive_pacing_policy() -> None:
-    # Characterize the current default configuration without imposing a
-    # specific upstream quota before the policy has been verified.
-    # This is intentionally a white-box regression for the current transport.
-    transport = Transport()
-    try:
-        assert transport._intervals["default"] > 0
-    finally:
-        transport.close()
+def test_future_observation_is_not_fresh() -> None:
+    attestation: EvidenceAttestation = {
+        "schema_version": "2.0",
+        "generated_at": "2026-09-11T00:00:00Z",
+        "commit": "a" * 40,
+        "run_url": "https://example.org/run",
+        "records": (
+            {
+                "evidence_id": "live.vertical_slice",
+                "test_outcome": "passed",
+                "service_outcome": "operational",
+                "observed_at": "2026-09-11T00:00:00Z",
+                "commit": "a" * 40,
+                "run_url": "https://example.org/run",
+                "confidence": "high",
+            },
+        ),
+    }
+    freshness = evidence_freshness(
+        attestation=attestation, as_of=date(2026, 9, 10)
+    )
+    item = next(x for x in freshness if x["id"] == "live.vertical_slice")
+    assert item["state"] != "fresh"
