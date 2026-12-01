@@ -27,6 +27,15 @@ def test_public_categories_exposes_search_refinements() -> None:
     with Gallica() as gallica:
         try:
             categories = gallica.categories('gallica all "Verdun"')
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code != 403:
+                raise
+            record_live_evidence(
+                "live.search_categories",
+                service_outcome="environment-limited",
+                detail="Categories returned HTTP 403 from this public runner",
+            )
+            return
         except GallicaResponseError as exc:
             # Gallica currently returns HTML/403 for Categories from cold public
             # runners. Rejecting that page instead of parsing it as JSON is the
