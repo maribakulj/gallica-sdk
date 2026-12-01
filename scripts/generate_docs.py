@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 from gallica import capabilities, capability_evidence, programmable_reference
@@ -110,12 +111,24 @@ def update_documents(*, check: bool) -> tuple[Path, ...]:
             stale.append(path.relative_to(ROOT))
         else:
             path.write_text(expected, encoding="utf-8")
+    # Keep the checked-in machine-readable reference synchronized too.
+    # Compare JSON values, not formatting, so a valid compact file stays intact.
+    reference_path = ROOT / "reference" / "gallica-reference.json"
+    canonical = json.loads(json.dumps(programmable_reference()))
+    if json.loads(reference_path.read_text(encoding="utf-8")) != canonical:
+        if check:
+            stale.append(reference_path.relative_to(ROOT))
+        else:
+            reference_path.write_text(
+                json.dumps(canonical, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
     return tuple(stale)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Generate canonical capability sections in human documentation."
+        description="Generate canonical capability documentation and JSON reference."
     )
     parser.add_argument(
         "--check",
