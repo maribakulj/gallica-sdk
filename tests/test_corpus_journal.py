@@ -159,6 +159,10 @@ def test_verified_legacy_image_is_migrated_without_network(
     target = Path(report.successes[0].image_paths[0])
     assert target.name == "image-800.jpg"
     assert target.read_bytes() == legacy.read_bytes() == data
+    migrated = report.successes[0].artifacts[0]
+    assert migrated.source_request_url is None
+    assert migrated.recorded_at is None
+    assert migrated.contract_version is None
     assert len(resumed.skipped) == 1
 
 
