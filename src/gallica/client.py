@@ -95,30 +95,76 @@ def _validate_alto(response: httpx.Response) -> bytes:
         raise GallicaResponseError(
             f"ALTO response has unexpected root {_local_name(root.tag)!r}"
         )
+    if not any(
+        _local_name(layout.tag) == "Layout"
+        and any(_local_name(page.tag) == "Page" for page in layout)
+        for layout in root
+    ):
+        raise GallicaResponseError("ALTO response lacks a Layout/Page structure")
     return response.content
 
 
-def _validate_image(response: httpx.Response) -> bytes:
+_IMAGE_FORMATS = {
+    "jpg": "jpg",
+    "jpeg": "jpg",
+    "png": "png",
+    "gif": "gif",
+    "tif": "tif",
+    "tiff": "tif",
+    "webp": "webp",
+    "jp2": "jp2",
+    "bmp": "bmp",
+}
+_IMAGE_MEDIA_TYPES = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/gif": "gif",
+    "image/tiff": "tif",
+    "image/webp": "webp",
+    "image/jp2": "jp2",
+    "image/bmp": "bmp",
+    "image/x-ms-bmp": "bmp",
+}
+
+
+def _image_signature(content: bytes) -> str | None:
+    if content.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if content.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if content.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")):
+        return "tif"
+    if content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        return "webp"
+    if content.startswith(b"\x00\x00\x00\x0cjP  \r\n\x87\n"):
+        return "jp2"
+    if content.startswith(b"BM") and len(content) >= 14:
+        return "bmp"
+    return None
+
+
+def _validate_image(response: httpx.Response, *, fmt: str | None = None) -> bytes:
     content = response.content
     if not content:
         raise GallicaResponseError("IIIF image response is empty")
     _reject_html(response, service="IIIF image")
-    content_type = response.headers.get("Content-Type", "").lower()
-    if content_type.startswith("image/"):
-        return content
-    signatures = (
-        b"\xff\xd8\xff",
-        b"\x89PNG\r\n\x1a\n",
-        b"GIF87a",
-        b"GIF89a",
-        b"RIFF",
-        b"\x00\x00\x00\x0cjP  \r\n\x87\n",
-    )
-    if any(content.startswith(signature) for signature in signatures):
-        return content
-    raise GallicaResponseError(
-        f"IIIF image response has unexpected content type {content_type or '<missing>'!r}"
-    )
+    content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+    detected = _image_signature(content)
+    if detected is None:
+        raise GallicaResponseError(
+            f"IIIF image response has unexpected content type {content_type or '<missing>'!r}"
+            " or unrecognized image signature"
+        )
+    declared = _IMAGE_MEDIA_TYPES.get(content_type)
+    if content_type.startswith("image/") and declared != detected:
+        raise GallicaResponseError("IIIF image media type conflicts with its signature")
+    if fmt is not None and _IMAGE_FORMATS.get(fmt.lower()) != detected:
+        raise GallicaResponseError("IIIF image signature does not match the requested format")
+    # This is signature-level validation, not full decoding or corruption detection.
+    return content
 
 
 def _validate_text(response: httpx.Response) -> str:
@@ -196,6 +242,18 @@ def _iiif_version_from_structure(
     return None
 
 
+def _validate_canvas(
+    canvas: object, *, identifier_key: str, type_key: str, canvas_type: str
+) -> None:
+    if not isinstance(canvas, dict):
+        raise GallicaResponseError("IIIF Presentation canvas is not an object")
+    identifier = canvas.get(identifier_key)
+    if not isinstance(identifier, str) or not identifier.strip():
+        raise GallicaResponseError("IIIF Presentation canvas lacks a valid identifier")
+    if canvas.get(type_key) != canvas_type:
+        raise GallicaResponseError("IIIF Presentation item is not a Canvas")
+
+
 def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifest:
     _reject_html(response, service="IIIF Presentation manifest")
     try:
@@ -211,17 +269,19 @@ def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifes
     structure_version = _iiif_version_from_structure(manifest)
     if context_version is not None and structure_version is not None and context_version != structure_version:
         raise GallicaResponseError("IIIF Presentation manifest context conflicts with its structure")
-    version: Literal["2", "3", "unknown"]
+    version: Literal["2", "3"]
     if context_version is not None:
         version = context_version
     elif structure_version is not None:
         version = structure_version
     else:
-        version = "unknown"
+        raise GallicaResponseError("JSON payload is not recognizable as an IIIF Presentation manifest")
 
     identifier: str | None
     canvas_count: int | None
     if version == "2":
+        if manifest.get("@type", "sc:Manifest") != "sc:Manifest":
+            raise GallicaResponseError("IIIF Presentation v2 payload is not a Manifest")
         raw_identifier = manifest.get("@id")
         if not isinstance(raw_identifier, str) or not raw_identifier:
             raise GallicaResponseError("IIIF Presentation v2 manifest lacks a valid @id")
@@ -236,8 +296,14 @@ def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifes
             canvases = sequence.get("canvases")
             if not isinstance(canvases, list):
                 raise GallicaResponseError(f"IIIF Presentation v2 sequence {index} lacks canvases")
+            for canvas in canvases:
+                _validate_canvas(
+                    canvas, identifier_key="@id", type_key="@type", canvas_type="sc:Canvas"
+                )
             canvas_count += len(canvases)
-    elif version == "3":
+    else:
+        if manifest.get("type", "Manifest") != "Manifest":
+            raise GallicaResponseError("IIIF Presentation v3 payload is not a Manifest")
         raw_identifier = manifest.get("id")
         if not isinstance(raw_identifier, str) or not raw_identifier:
             raise GallicaResponseError("IIIF Presentation v3 manifest lacks a valid id")
@@ -245,15 +311,9 @@ def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifes
         items = manifest.get("items")
         if not isinstance(items, list):
             raise GallicaResponseError("IIIF Presentation v3 manifest lacks an items array")
+        for canvas in items:
+            _validate_canvas(canvas, identifier_key="id", type_key="type", canvas_type="Canvas")
         canvas_count = len(items)
-    else:
-        raw_identifier = manifest.get("id", manifest.get("@id"))
-        if raw_identifier is not None and not isinstance(raw_identifier, str):
-            raise GallicaResponseError("IIIF Presentation manifest has an invalid identifier")
-        if not contexts and raw_identifier is None:
-            raise GallicaResponseError("JSON payload is not recognizable as an IIIF Presentation manifest")
-        identifier = raw_identifier
-        canvas_count = None
 
     return IIIFPresentationManifest(
         version=version,
@@ -576,12 +636,12 @@ class Gallica:
             raise ValueError("view must be >= 1")
         if width < 1:
             raise ValueError("width must be >= 1")
-        if not re.fullmatch(r"[A-Za-z0-9]+", fmt):
-            raise ValueError("invalid IIIF image format")
+        if fmt.lower() not in _IMAGE_FORMATS:
+            raise ValueError("unsupported IIIF image format for signature validation")
         size = f"{width},"
         url = (
             f"{BASE_URL}/iiif/{ark_uri(ark)}/f{view}/full/"
             f"{quote(size, safe=',!^')}/0/native.{fmt}"
         )
         response = self._transport.get(url, bucket=self._iiif_bucket(size))
-        return _validate_image(response)
+        return _validate_image(response, fmt=fmt)
