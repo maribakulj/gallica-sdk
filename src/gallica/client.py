@@ -5,10 +5,10 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Iterator
 from datetime import date, timedelta
 from typing import Literal, Self, cast
-from urllib.parse import quote
 
 import httpx
 
+from ._artifact_sources import BASE_URL, alto_request, image_url, metadata_request, text_url
 from .agent import CapabilitySpec
 from .agent import capabilities as capability_contracts
 from .ark import ark_uri, normalize_ark
@@ -30,9 +30,6 @@ from .models import (
 from .parsing import parse_content_search, parse_oai_record, parse_pagination, parse_sru
 from .periodical import Periodical
 from .transport import Transport
-
-BASE_URL = "https://gallica.bnf.fr"
-
 
 def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
@@ -510,9 +507,8 @@ class Gallica:
 
     def _metadata(self, ark: str) -> DocumentMetadata:
         normalized = normalize_ark(ark)
-        response = self._transport.get(
-            f"{BASE_URL}/services/OAIRecord", params={"ark": normalized}
-        )
+        url, params = metadata_request(normalized)
+        response = self._transport.get(url, params=params)
         return parse_oai_record(response.text, ark=normalized)
 
     def _pagination(self, ark: str) -> Pagination:
@@ -540,15 +536,7 @@ class Gallica:
         return _validate_iiif_manifest(response)
 
     def _text(self, ark: str, *, start_view: int | None = None, nviews: int | None = None) -> str:
-        root = f"{BASE_URL}/ark:/12148/{normalize_ark(ark)}"
-        if start_view is None:
-            url = f"{root}.texteBrut"
-        else:
-            if start_view < 1:
-                raise ValueError("start_view must be >= 1")
-            if nviews is None or nviews < 1:
-                raise ValueError("nviews must be >= 1 when start_view is provided")
-            url = f"{root}/f{start_view}n{nviews}.texteBrut"
+        url = text_url(ark, start_view=start_view, nviews=nviews)
         return _validate_text(self._transport.get(url, bucket="text"))
 
     def _content_search(
@@ -574,10 +562,8 @@ class Gallica:
     def _alto(self, ark: str, view: int) -> bytes:
         if view < 1:
             raise ValueError("view must be >= 1")
-        response = self._transport.get(
-            f"{BASE_URL}/RequestDigitalElement",
-            params={"O": normalize_ark(ark), "E": "ALTO", "Deb": str(view)},
-        )
+        url, params = alto_request(ark, view)
+        response = self._transport.get(url, params=params)
         return _validate_alto(response)
 
     def _issue_for_date(self, ark: str, when: date) -> str | None:
@@ -641,9 +627,6 @@ class Gallica:
         if fmt.lower() not in _IMAGE_FORMATS:
             raise ValueError("unsupported IIIF image format for signature validation")
         size = f"{width},"
-        url = (
-            f"{BASE_URL}/iiif/{ark_uri(ark)}/f{view}/full/"
-            f"{quote(size, safe=',!^')}/0/native.{fmt}"
-        )
+        url = image_url(ark, view, width=width, fmt=fmt)
         response = self._transport.get(url, bucket=self._iiif_bucket(size))
         return _validate_image(response, fmt=fmt)
