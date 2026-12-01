@@ -22,7 +22,8 @@ def build_report(
         if observations_path.is_file() else ()
     )
     observed_ids = {observation["evidence_id"] for observation in observations}
-    declared_ids = {item["id"] for item in evidence() if item["kind"] == "live-test"}
+    declarations = {item["id"]: item for item in evidence() if item["kind"] == "live-test"}
+    declared_ids = set(declarations)
     cases: list[dict[str, str]] = []
     if junit_path.is_file():
         for case in ET.parse(junit_path).getroot().iter("testcase"):
@@ -51,6 +52,7 @@ def build_report(
         "junit_available": junit_path.is_file(),
         "tests": cases,
         "observations": observations,
+        "evidence_scopes": {key: item.get("scope", item["description"]) for key, item in declarations.items()},
         "missing_evidence_ids": sorted(declared_ids - observed_ids),
     }
 
