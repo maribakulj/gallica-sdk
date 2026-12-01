@@ -8,6 +8,9 @@ The project follows semantic versioning for public release candidates and releas
 
 ### Fixed
 
+- Corpus acquisitions persist each artifact outcome before processing the next one; resume can recover completed artifacts after interruption within a document. The document manifest remains a summary, with an additional `artifact-events.jsonl` journal.
+- Width-specific JPEG paths prevent variant overwrites; verified legacy image files are copied without redownloading or changing their original SDK provenance.
+- Corpus storage uses unique temporary files, file synchronization and an OS-level single-writer lock. Journal/storage failures propagate and malformed journal lines do not prevent recovery.
 - ALTO now requires a Layout containing a Page; blank pages remain supported.
 - IIIF image validation checks recognized binary signatures against the requested format and declared image media type; unsupported formats fail before network access. This is not a full image decoder.
 - IIIF Presentation rejects unrelated JSON, incompatible declared types and invalid canvas identifiers/types.
