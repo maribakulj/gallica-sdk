@@ -8,7 +8,11 @@ Pour régénérer la table après une évolution du SDK :
 python scripts/generate_docs.py
 ```
 
-La CI exécute `python scripts/generate_docs.py --check` et échoue si le bloc généré n'est plus à jour.
+La CI exécute `python scripts/generate_docs.py --check` et échoue si les blocs générés ou la référence JSON ne sont plus à jour.
+
+Les 24 opérations sont décrites dans le registre interne `_contracts.py`. Les noms, types, valeurs par défaut, modes de passage (`kind`) et types de retour proviennent directement des signatures Python, sans appel réseau. Les descriptions, contraintes métier, liens vers les services et preuves, et sémantiques d'erreur restent des déclarations explicites.
+
+`capabilities()` expose aussi les bornes numériques déclarées (`bounds`) lorsqu'elles existent. `operational_contract()` expose les `service_requirements` : une dépendance sans condition est requise pour l'opération ; pour `corpus_fetch`, chaque service est associé au paramètre booléen qui active la représentation correspondante. Le champ historique `services` conserve l'union des services possibles. Ces métadonnées n'exécutent pas de plan et ne remplacent ni les validations Python ni les politiques de quotas. Les libellés historiques de statut ne garantissent pas la disponibilité actuelle ; consulter les preuves datées et leur périmètre.
 
 ## Capacités canoniques
 
