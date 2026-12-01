@@ -89,6 +89,8 @@ CAPABILITY_EVIDENCE: tuple[CapabilityEvidence, ...] = (
     {"capability": "document_metadata", "services": ("oai-record",), "evidence": ("live.vertical_slice", "live.corpus_document"), "example": None},
     {"capability": "document_pagination", "services": ("pagination",), "evidence": ("live.vertical_slice",), "example": None},
     {"capability": "document_page_count", "services": ("pagination",), "evidence": ("live.vertical_slice",), "example": None},
+    {"capability": "document_view", "services": (), "evidence": (), "example": None},
+    {"capability": "document_views", "services": ("pagination",), "evidence": ("live.vertical_slice",), "example": None},
     {"capability": "document_toc", "services": ("toc",), "evidence": ("live.vertical_slice",), "example": None},
     {"capability": "document_iiif_manifest", "services": ("iiif-presentation",), "evidence": ("live.iiif_presentation",), "example": None},
     {"capability": "document_text", "services": ("text",), "evidence": ("live.text_access",), "example": None},
@@ -99,6 +101,8 @@ CAPABILITY_EVIDENCE: tuple[CapabilityEvidence, ...] = (
     {"capability": "page_iiif_info", "services": ("iiif-image",), "evidence": ("live.vertical_slice",), "example": None},
     {"capability": "page_image", "services": ("iiif-image",), "evidence": ("live.vertical_slice", "live.corpus_pages"), "example": None},
     {"capability": "periodical_issue", "services": ("issues",), "evidence": ("live.document_access",), "example": None},
+    {"capability": "periodical_issues", "services": ("issues",), "evidence": ("live.document_access",), "example": None},
+    {"capability": "periodical_issues_on", "services": ("issues",), "evidence": ("live.document_access",), "example": None},
     {"capability": "corpus_fetch", "services": ("oai-record", "text", "alto", "iiif-image"), "evidence": ("live.corpus_document", "live.corpus_pages", "live.text_access"), "example": "example.search_to_corpus"},
 )
 
