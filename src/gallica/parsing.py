@@ -261,12 +261,16 @@ def parse_pagination(xml: str) -> Pagination:
         raise GallicaResponseError("Pagination response does not contain a valid nbVueImages")
 
     pages: list[PaginationPage] = []
+    seen_orders: set[int] = set()
     for element in root.iter():
         if _local_name(element.tag) != "page":
             continue
         order = _pagination_optional_int(element, "ordre")
         if order is None or order < 1:
             raise GallicaResponseError("Pagination page does not contain a valid ordre")
+        if order in seen_orders:
+            raise GallicaResponseError("Pagination contains duplicate view ordre")
+        seen_orders.add(order)
         pages.append(
             PaginationPage(
                 number=_pagination_optional_text(element, "numero"),
