@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Literal, cast
 
 import httpx
 
+from ._artifact_sources import alto_request, image_url, metadata_request, text_url
 from ._version import __version__
 from .ark import normalize_ark
 
@@ -23,7 +24,8 @@ if TYPE_CHECKING:
 CorpusStatus = Literal["success", "error", "skipped"]
 ArtifactKind = Literal["metadata", "text", "alto", "image"]
 _ARTIFACT_CONTRACT_VERSION = 1
-_MANIFEST_VERSION = 3
+_METADATA_CONTRACT_VERSION = 2
+_MANIFEST_VERSION = 4
 _RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
 
 
@@ -56,6 +58,13 @@ class CorpusArtifactRecord:
     size: int
     parameters: dict[str, object]
     sdk_version: str
+    ark: str | None = None
+    source_service: str | None = None
+    source_request_url: str | None = None
+    recorded_at: str | None = None
+    stored_media_type: str | None = None
+    transformation: str | None = None
+    contract_version: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +127,7 @@ class CorpusReport:
 
 @dataclass(frozen=True, slots=True)
 class _ArtifactRequest:
+    ark: str
     kind: ArtifactKind
     path: Path
     relative_path: str
@@ -237,13 +247,18 @@ class Corpus:
             "indexing_mode": metadata.indexing_mode,
             "ocr_quality": metadata.ocr_quality,
             "fields": {key: list(values) for key, values in metadata.record.fields.items()},
+            "raw_xml": metadata.raw_xml,
         }
         return json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
     @staticmethod
+    def _contract_version(kind: ArtifactKind) -> int:
+        return _METADATA_CONTRACT_VERSION if kind == "metadata" else _ARTIFACT_CONTRACT_VERSION
+
+    @staticmethod
     def _fingerprint(*, ark: str, kind: ArtifactKind, parameters: dict[str, object]) -> str:
         payload = {
-            "contract_version": _ARTIFACT_CONTRACT_VERSION,
+            "contract_version": Corpus._contract_version(kind),
             "ark": ark,
             "kind": kind,
             "parameters": parameters,
@@ -263,6 +278,7 @@ class Corpus:
     ) -> _ArtifactRequest:
         normalized_parameters = dict(parameters or {})
         return _ArtifactRequest(
+            ark=ark,
             kind=kind,
             path=path,
             relative_path=path.relative_to(root).as_posix(),
@@ -275,8 +291,36 @@ class Corpus:
         )
 
     @staticmethod
+    def _source_for(request: _ArtifactRequest) -> tuple[str, str]:
+        if request.kind == "metadata":
+            url, params = metadata_request(request.ark)
+            return "oai-record", str(httpx.URL(url, params=params))
+        if request.kind == "text":
+            return "text", text_url(request.ark)
+        view = int(cast(int | str, request.parameters["view"]))
+        if request.kind == "alto":
+            url, params = alto_request(request.ark, view)
+            return "alto", str(httpx.URL(url, params=params))
+        width = int(cast(int | str, request.parameters["width"]))
+        return "iiif-image", image_url(request.ark, view, width=width, fmt="jpg")
+
+    @staticmethod
+    def _representation_for(kind: ArtifactKind, content: bytes) -> tuple[str | None, str]:
+        if kind == "metadata":
+            return "application/json", "dublin-core-json-projection-with-decoded-xml"
+        if kind == "alto":
+            return "application/xml", "identity-bytes"
+        if kind == "image":
+            return "image/jpeg", "identity-bytes"
+        prefix = content.lstrip()[:64].lower()
+        media_type = "text/html" if prefix.startswith((b"<!doctype html", b"<html")) else None
+        return media_type, "decoded-response-utf8"
+
+    @staticmethod
     def _record_for(request: _ArtifactRequest) -> CorpusArtifactRecord:
         content = request.path.read_bytes()
+        service, url = Corpus._source_for(request)
+        media_type, transformation = Corpus._representation_for(request.kind, content)
         return CorpusArtifactRecord(
             kind=request.kind,
             path=request.relative_path,
@@ -285,7 +329,22 @@ class Corpus:
             size=len(content),
             parameters=request.parameters,
             sdk_version=__version__,
+            ark=request.ark,
+            source_service=service,
+            source_request_url=url,
+            recorded_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            stored_media_type=media_type,
+            transformation=transformation,
+            contract_version=Corpus._contract_version(request.kind),
         )
+
+    @staticmethod
+    def _optional_string(value: object) -> str | None:
+        return value if isinstance(value, str) else None
+
+    @staticmethod
+    def _optional_version(value: object) -> int | None:
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
 
     @staticmethod
     def _load_manifest_artifacts(path: Path) -> dict[str, CorpusArtifactRecord]:
@@ -315,6 +374,13 @@ class Corpus:
                             size=int(raw["size"]),
                             parameters=dict(raw["parameters"]),
                             sdk_version=str(raw["sdk_version"]),
+                            ark=Corpus._optional_string(raw.get("ark")),
+                            source_service=Corpus._optional_string(raw.get("source_service")),
+                            source_request_url=Corpus._optional_string(raw.get("source_request_url")),
+                            recorded_at=Corpus._optional_string(raw.get("recorded_at")),
+                            stored_media_type=Corpus._optional_string(raw.get("stored_media_type")),
+                            transformation=Corpus._optional_string(raw.get("transformation")),
+                            contract_version=Corpus._optional_version(raw.get("contract_version")),
                         )
                     except (KeyError, TypeError, ValueError, OverflowError):
                         continue
@@ -333,6 +399,9 @@ class Corpus:
             or record.fingerprint != request.fingerprint
             or record.kind != request.kind
             or record.parameters != request.parameters
+            or (record.ark is not None and record.ark != request.ark)
+            or (record.contract_version is not None
+                and record.contract_version != Corpus._contract_version(request.kind))
         ):
             return None
         path = root / record.path
