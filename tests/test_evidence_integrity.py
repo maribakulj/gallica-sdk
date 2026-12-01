@@ -6,7 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from gallica import build_evidence_attestation, evidence, evidence_freshness, load_evidence_attestation
+from gallica import (
+    build_evidence_attestation,
+    evidence,
+    evidence_freshness,
+    load_evidence_attestation,
+)
 from gallica.evidence import EvidenceAttestation, LiveEvidenceObservation
 
 COMMIT = "a" * 40
