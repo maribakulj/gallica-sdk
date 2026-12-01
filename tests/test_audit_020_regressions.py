@@ -15,8 +15,8 @@ import pytest
 from gallica import Gallica, GallicaResponseError
 from gallica.client import _validate_alto, _validate_image, _validate_iiif_manifest
 from gallica.document import Page
-from gallica.parsing import parse_content_search, parse_oai_record, parse_sru
 from gallica.evidence import EvidenceAttestation, evidence_freshness
+from gallica.parsing import parse_content_search, parse_oai_record, parse_sru
 
 
 def test_sru_missing_counter_is_not_empty_search() -> None:
