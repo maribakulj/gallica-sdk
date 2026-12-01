@@ -17,6 +17,7 @@ class EvidenceSpec(TypedDict, total=False):
     description: str
     freshness_days: int
     confidence: str
+    scope: str
 
 
 class LiveEvidenceObservation(TypedDict):
@@ -66,7 +67,8 @@ class EvidenceFreshness(TypedDict):
 
 
 # Increment when evidence targets, scope or interpretation change incompatibly.
-_EVIDENCE_CONTRACT_VERSION = 1
+_EVIDENCE_CONTRACT_VERSION = 2
+_LEGACY_AGGREGATE_IDS = frozenset({"live.vertical_slice", "live.document_access"})
 _LIVE_EVIDENCE_ENV = "GALLICA_LIVE_EVIDENCE_PATH"
 _SERVICE_OUTCOMES = frozenset({"operational", "environment-limited"})
 _TEST_OUTCOMES = frozenset({"passed", "failed"})
@@ -74,8 +76,17 @@ _HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
 
 
 EVIDENCE: tuple[EvidenceSpec, ...] = (
-    {"id": "live.vertical_slice", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_vertical_slice", "description": "Public smoke validation for SRU, structured Pagination, Toc, OAIRecord, ALTO and IIIF image access.", "freshness_days": 14, "confidence": "high"},
-    {"id": "live.document_access", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_phase1_document_access", "description": "Public validation for ContentSearch excerpts/geometry/pagination and dated Issues resolution.", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.sru_search", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_sru_search", "description": "SRU search live validation.", "scope": "CQL gallica all Verdun; maximumRecords=1", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.pagination", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_pagination", "description": "Pagination structure and count live validation.", "scope": "bpt6k5738219s; reported structure and view labels", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.toc", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_toc", "description": "TOC representation live validation.", "scope": "bpt6k97540464; TEI", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.oai_record", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_oai_record", "description": "OAIRecord metadata live validation.", "scope": "bpt6k5738219s; Dublin Core identifiers", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.alto", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_alto", "description": "ALTO XML live validation.", "scope": "bpt6k5619759j; view 3", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.iiif_info", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_iiif_info", "description": "IIIF Image information live validation.", "scope": "btv1b53066668g; view 1; info.json", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.iiif_image", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_iiif_image", "description": "IIIF Image bytes live validation.", "scope": "btv1b53066668g; view 1; width 1000; JPEG", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.content_search", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_content_search", "description": "ContentSearch excerpts live validation.", "scope": "bpt6k5460422k; hugo; startResult=1", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.content_geometry", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_content_geometry", "description": "ContentSearch geometry live validation.", "scope": "bpt6k5460422k; hugo; view 173", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.content_pagination", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_content_pagination", "description": "ContentSearch iteration live validation.", "scope": "bpt6k5460422k; hugo; limit 3", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.issues", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_issues", "description": "Dated Issues resolution live validation.", "scope": "cb32798952c; 1937-03-25; unique issue fixture", "freshness_days": 14, "confidence": "high"},
     {"id": "live.text_access", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_text_access", "description": "Public validation for plain OCR texteBrut behavior, including explicit anti-bot challenge detection when cold runners are blocked.", "freshness_days": 14, "confidence": "high"},
     {"id": "live.corpus_document", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_corpus_v1", "description": "Public corpus validation for metadata artifacts, provenance-aware resume and manifest stability.", "freshness_days": 14, "confidence": "high"},
     {"id": "live.corpus_pages", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_corpus_page_artifacts", "description": "Public corpus validation for ALTO/image page artifacts and resume behavior.", "freshness_days": 14, "confidence": "high"},
@@ -90,26 +101,26 @@ CAPABILITY_EVIDENCE: tuple[CapabilityEvidence, ...] = (
     {"capability": "document", "services": (), "evidence": (), "example": None},
     {"capability": "periodical", "services": (), "evidence": (), "example": None},
     {"capability": "corpus", "services": (), "evidence": ("live.search_pagination",), "example": "example.search_to_corpus"},
-    {"capability": "search", "services": ("sru",), "evidence": ("live.vertical_slice",), "example": "example.search_to_corpus"},
+    {"capability": "search", "services": ("sru",), "evidence": ("live.sru_search",), "example": "example.search_to_corpus"},
     {"capability": "categories", "services": ("categories",), "evidence": ("live.search_categories",), "example": None},
     {"capability": "search_all", "services": ("sru",), "evidence": ("live.search_pagination",), "example": "example.search_to_corpus"},
-    {"capability": "document_metadata", "services": ("oai-record",), "evidence": ("live.vertical_slice", "live.corpus_document"), "example": None},
-    {"capability": "document_pagination", "services": ("pagination",), "evidence": ("live.vertical_slice",), "example": None},
-    {"capability": "document_page_count", "services": ("pagination",), "evidence": ("live.vertical_slice",), "example": None},
+    {"capability": "document_metadata", "services": ("oai-record",), "evidence": ("live.oai_record"), "example": None},
+    {"capability": "document_pagination", "services": ("pagination",), "evidence": ("live.pagination",), "example": None},
+    {"capability": "document_page_count", "services": ("pagination",), "evidence": ("live.pagination",), "example": None},
     {"capability": "document_view", "services": (), "evidence": (), "example": None},
-    {"capability": "document_views", "services": ("pagination",), "evidence": ("live.vertical_slice",), "example": None},
-    {"capability": "document_toc", "services": ("toc",), "evidence": ("live.vertical_slice",), "example": None},
+    {"capability": "document_views", "services": ("pagination",), "evidence": ("live.pagination",), "example": None},
+    {"capability": "document_toc", "services": ("toc",), "evidence": ("live.toc",), "example": None},
     {"capability": "document_iiif_manifest", "services": ("iiif-presentation",), "evidence": ("live.iiif_presentation",), "example": None},
     {"capability": "document_text", "services": ("text",), "evidence": ("live.text_access",), "example": None},
-    {"capability": "content_search", "services": ("content-search",), "evidence": ("live.document_access",), "example": None},
-    {"capability": "content_search_all", "services": ("content-search",), "evidence": ("live.document_access",), "example": None},
+    {"capability": "content_search", "services": ("content-search",), "evidence": ("live.content_search", "live.content_geometry",), "example": None},
+    {"capability": "content_search_all", "services": ("content-search",), "evidence": ("live.content_pagination",), "example": None},
     {"capability": "page_text", "services": ("text",), "evidence": ("live.text_access",), "example": None},
-    {"capability": "page_alto", "services": ("alto",), "evidence": ("live.vertical_slice", "live.corpus_pages"), "example": None},
-    {"capability": "page_iiif_info", "services": ("iiif-image",), "evidence": ("live.vertical_slice",), "example": None},
-    {"capability": "page_image", "services": ("iiif-image",), "evidence": ("live.vertical_slice", "live.corpus_pages"), "example": None},
-    {"capability": "periodical_issue", "services": ("issues",), "evidence": ("live.document_access",), "example": None},
-    {"capability": "periodical_issues", "services": ("issues",), "evidence": ("live.document_access",), "example": None},
-    {"capability": "periodical_issues_on", "services": ("issues",), "evidence": ("live.document_access",), "example": None},
+    {"capability": "page_alto", "services": ("alto",), "evidence": ("live.alto"), "example": None},
+    {"capability": "page_iiif_info", "services": ("iiif-image",), "evidence": ("live.iiif_info",), "example": None},
+    {"capability": "page_image", "services": ("iiif-image",), "evidence": ("live.iiif_image"), "example": None},
+    {"capability": "periodical_issue", "services": ("issues",), "evidence": ("live.issues",), "example": None},
+    {"capability": "periodical_issues", "services": ("issues",), "evidence": ("live.issues",), "example": None},
+    {"capability": "periodical_issues_on", "services": ("issues",), "evidence": ("live.issues",), "example": None},
     {"capability": "corpus_fetch", "services": ("oai-record", "text", "alto", "iiif-image"), "evidence": ("live.corpus_document", "live.corpus_pages", "live.text_access"), "example": "example.search_to_corpus"},
 )
 
@@ -305,7 +316,9 @@ def load_evidence_attestation(path: str | Path) -> EvidenceAttestation:
         if evidence_id in seen:
             raise ValueError(f"duplicate attestation record: {evidence_id}")
         if evidence_id not in declared:
-            raise ValueError(f"undeclared attestation evidence id: {evidence_id}")
+            legacy = schema_version in {"1.0", "2.0"} or payload.get("evidence_contract_version") == 1
+            if not (legacy and evidence_id in _LEGACY_AGGREGATE_IDS):
+                raise ValueError(f"undeclared attestation evidence id: {evidence_id}")
 
         if schema_version == "1.0":
             test_outcome = str(raw["outcome"])
