@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -13,7 +14,9 @@ from gallica import (
 )
 
 
-def _observations(*, limited: set[str] | None = None) -> tuple[dict[str, str], ...]:
+def _observations(
+    *, limited: set[str] | None = None, observed_at: str = "2026-09-05T10:00:00Z"
+) -> tuple[dict[str, str], ...]:
     limited_ids = limited or set()
     return tuple(
         {
@@ -21,7 +24,7 @@ def _observations(*, limited: set[str] | None = None) -> tuple[dict[str, str], .
             "service_outcome": (
                 "environment-limited" if item["id"] in limited_ids else "operational"
             ),
-            "observed_at": "2026-09-05T10:00:00Z",
+            "observed_at": observed_at,
         }
         for item in evidence()
         if item["kind"] == "live-test"
@@ -56,11 +59,12 @@ def test_network_contracts_are_unknown_without_current_attestation() -> None:
 
 
 def test_attestation_resolves_current_operational_freshness() -> None:
+    now = datetime.now(UTC).isoformat()
     attestation = build_evidence_attestation(
         commit="b" * 40,
         run_url="https://github.com/example/repo/actions/runs/99",
-        observations=_observations(),
-        generated_at="2026-09-05T10:01:00Z",
+        observations=_observations(observed_at=now),
+        generated_at=now,
     )
     contract = operational_contract("page_alto", attestation=attestation)
     assert contract["freshness"]
