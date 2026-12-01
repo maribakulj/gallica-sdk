@@ -63,7 +63,7 @@ The SDK does not rename `TocDocument.raw` to `raw_xml` because that would incorr
 - `CorpusItemResult`
 - `CorpusReport`
 
-These types are public because resumability and failure provenance are part of the corpus contract, not merely logging details. Before the stable release, image paths become width-specific (`image-<width>.jpg`); consumers should use the paths returned by the report. The document manifest remains a summary; the additional artifact journal is used for recovery. `CorpusItemResult.failure_details`, `CorpusItemResult.retryable` and `CorpusReport.retryable` remain supported inspection points.
+These types are public because resumability and failure provenance are part of the corpus contract, not merely logging details. Before the stable release, image paths become width-specific (`image-<width>.jpg`); consumers should use the paths returned by the report. The document manifest remains a summary; the additional artifact journal is used for recovery. `CorpusArtifactRecord` gains optional, default-null source and representation provenance fields; existing positional construction remains valid. Metadata JSON gains decoded `raw_xml` and a new artifact contract version. Legacy records without provenance remain explicitly unknown. `CorpusItemResult.failure_details`, `CorpusItemResult.retryable` and `CorpusReport.retryable` remain supported inspection points.
 
 ### Errors: KEEP
 
