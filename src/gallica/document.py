@@ -98,10 +98,23 @@ class Document:
             if start_result > result_page.total:
                 return
 
-    def page(self, number: int) -> Page:
-        if number < 1:
-            raise ValueError("page number must be >= 1")
+    def view(self, number: int) -> Page:
+        """Construct a handle for a 1-based digital view, not a printed page label."""
+        if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+            raise ValueError("view number must be an integer >= 1")
         return Page(self._gallica, self.ark, number)
+
+    def page(self, number: int) -> Page:
+        """Compatibility alias for view(); no network request."""
+        return self.view(number)
+
+    def views(self) -> tuple[Page, ...]:
+        """Return handles for the view orders explicitly listed by Pagination.
+
+        A response without page entries does not establish an exhaustive enumeration.
+        No images or OCR are downloaded.
+        """
+        return tuple(self.view(page.order) for page in self.pagination().pages)
 
 
 @dataclass(frozen=True, slots=True)
