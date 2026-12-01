@@ -37,7 +37,7 @@ def _attestation() -> EvidenceAttestation:
 
 def test_future_observation_is_not_fresh() -> None:
     result = evidence_freshness(attestation=_attestation(), as_of=date(2026, 9, 10))
-    item = next(x for x in result if x["id"] == "live.vertical_slice")
+    item = next(x for x in result if x["id"] == "live.sru_search")
     assert item["state"] == "invalid"
     assert item["age_days"] == -1
 
