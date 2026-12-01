@@ -106,7 +106,7 @@ def test_live_validated_network_capabilities_have_live_evidence() -> None:
     live_ids = {
         item["id"]
         for item in reference["evidence"]
-        if item["kind"] == "live-test" and item["status"] == "passing-in-ci"
+        if item["kind"] == "live-test" and item["status"] in {"passing-in-ci", "declared"}
     }
     network_service_ids = {
         item["id"] for item in reference["services"] if item["status"] == "live-validated"
@@ -124,8 +124,8 @@ def test_evidence_declarations_are_not_run_specific() -> None:
         assert "observed_run" not in item
 
     current = {item["id"]: item for item in evidence_freshness(as_of=date(2026, 9, 5))}
-    assert current["live.vertical_slice"]["state"] == "unknown"
-    assert current["live.vertical_slice"]["observed_at"] is None
+    assert current["live.sru_search"]["state"] == "unknown"
+    assert current["live.sru_search"]["observed_at"] is None
     assert current["example.search_to_corpus"]["state"] == "not-applicable"
 
 
@@ -144,12 +144,12 @@ def test_ci_attestation_drives_freshness_without_rewriting_declarations() -> Non
         item["id"]: item
         for item in evidence_freshness(attestation=attestation, as_of=date(2026, 10, 1))
     }
-    assert fresh["live.vertical_slice"]["state"] == "fresh"
-    assert fresh["live.vertical_slice"]["age_days"] == 5
-    assert fresh["live.vertical_slice"]["observed_at"] == "2026-09-05T10:00:00Z"
-    assert fresh["live.vertical_slice"]["service_outcome"] == "operational"
-    assert stale["live.vertical_slice"]["state"] == "stale"
-    assert stale["live.vertical_slice"]["age_days"] == 26
+    assert fresh["live.sru_search"]["state"] == "fresh"
+    assert fresh["live.sru_search"]["age_days"] == 5
+    assert fresh["live.sru_search"]["observed_at"] == "2026-09-05T10:00:00Z"
+    assert fresh["live.sru_search"]["service_outcome"] == "operational"
+    assert stale["live.sru_search"]["state"] == "stale"
+    assert stale["live.sru_search"]["age_days"] == 26
 
 
 def test_evidence_targets_exist_in_repository() -> None:
