@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
@@ -13,8 +15,25 @@ from gallica.evidence import record_live_evidence
 pytestmark = pytest.mark.live
 
 
-def test_public_gallica_vertical_slice() -> None:
-    with Gallica() as gallica:
+@contextmanager
+def _probe(evidence_id: str) -> Iterator[None]:
+    """Record successful validation or explicit runner denial; retain failures."""
+    try:
+        yield
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 403:
+            record_live_evidence(
+                evidence_id,
+                service_outcome="environment-limited",
+                detail="HTTP 403 from this runner",
+            )
+        raise
+    else:
+        record_live_evidence(evidence_id, service_outcome="operational")
+
+
+def test_public_gallica_sru_search() -> None:
+    with _probe("live.sru_search"), Gallica() as gallica:
         results = gallica.search('gallica all "Verdun"', maximum_records=1)
         assert results.total > 0
         assert len(results) == 1
@@ -22,6 +41,9 @@ def test_public_gallica_vertical_slice() -> None:
         assert results.records[0].ark is not None
         assert "searchRetrieveResponse" in results.raw_xml
 
+
+def test_public_gallica_pagination() -> None:
+    with _probe("live.pagination"), Gallica() as gallica:
         doc = gallica.document("bpt6k5738219s")
         pagination = doc.pagination()
         assert pagination.image_views == 374
@@ -34,31 +56,43 @@ def test_public_gallica_vertical_slice() -> None:
         assert pagination.pages[0].order == 1
         assert doc.page_count() == pagination.image_views
 
+
+def test_public_gallica_toc() -> None:
+    with _probe("live.toc"), Gallica() as gallica:
         toc = gallica.document("bpt6k97540464").toc()
         assert toc.format == "tei"
         assert "TEI.2" in toc.raw or "<TEI" in toc.raw
 
+
+def test_public_gallica_oai_record() -> None:
+    with _probe("live.oai_record"), Gallica() as gallica:
+        doc = gallica.document("bpt6k5738219s")
         metadata = doc.metadata()
         assert metadata.ark == "bpt6k5738219s"
         assert metadata.record.identifiers
         assert "results" in metadata.raw_xml
 
+
+def test_public_gallica_alto() -> None:
+    with _probe("live.alto"), Gallica() as gallica:
         alto = gallica.document("bpt6k5619759j").page(3).alto()
         assert len(alto) > 1000
 
+
+def test_public_gallica_iiif_info() -> None:
+    with _probe("live.iiif_info"), Gallica() as gallica:
         info = gallica.document("btv1b53066668g").page(1).iiif_info()
         assert info.width > 1000
         assert info.height > 1000
-        # The current Gallica payload validates structurally but does not expose
-        # a v2/v3 marker in the @context/profile fields used by this contract.
-        # Keep that ambiguity explicit instead of importing a version from docs.
-        assert info.version == "unknown"
+        # Do not freeze a historical missing protocol marker as a requirement.
+        assert info.version in {"2", "3", "unknown"}
         assert info.raw_json
 
+
+def test_public_gallica_iiif_image() -> None:
+    with _probe("live.iiif_image"), Gallica() as gallica:
         image = gallica.document("btv1b53066668g").page(1).image(width=1000)
         assert len(image) > 1000
-
-    record_live_evidence("live.vertical_slice", service_outcome="operational")
 
 
 def test_public_gallica_text_access() -> None:
@@ -89,8 +123,8 @@ def test_public_gallica_text_access() -> None:
     record_live_evidence("live.text_access", service_outcome="operational")
 
 
-def test_public_gallica_phase1_document_access() -> None:
-    with Gallica() as gallica:
+def test_public_gallica_content_search() -> None:
+    with _probe("live.content_search"), Gallica() as gallica:
         text_doc = gallica.document("bpt6k5460422k")
         search = text_doc.search_text("hugo", start_result=1)
         assert search.total >= 1
@@ -99,6 +133,10 @@ def test_public_gallica_phase1_document_access() -> None:
         assert search.items[0].content_html is not None
         assert "results" in search.raw_xml.lower()
 
+
+def test_public_gallica_content_geometry() -> None:
+    with _probe("live.content_geometry"), Gallica() as gallica:
+        text_doc = gallica.document("bpt6k5460422k")
         geometry = text_doc.search_text("hugo", page=173)
         assert geometry.total == 1
         assert len(geometry.items) == 1
@@ -111,15 +149,20 @@ def test_public_gallica_phase1_document_access() -> None:
         assert geometry_item.matches[0].width > 0
         assert geometry_item.matches[0].height > 0
 
+
+def test_public_gallica_content_pagination() -> None:
+    with _probe("live.content_pagination"), Gallica() as gallica:
+        text_doc = gallica.document("bpt6k5460422k")
         lazy_items = list(text_doc.search_text_all("hugo", limit=3))
         assert len(lazy_items) == 3
         assert all(item.page_id is not None for item in lazy_items)
 
+
+def test_public_gallica_issues() -> None:
+    with _probe("live.issues"), Gallica() as gallica:
         issue = gallica.periodical("cb32798952c").issue(date(1937, 3, 25))
         assert issue is not None
         assert issue.ark == "bpt6k5509212w"
-
-    record_live_evidence("live.document_access", service_outcome="operational")
 
 
 def test_public_gallica_corpus_v1(tmp_path: Path) -> None:
