@@ -21,11 +21,16 @@ from gallica import GallicaResponseError
 Exemples :
 
 - page HTML renvoyée à la place d'un ALTO ;
-- XML ALTO avec une racine inattendue ;
-- page HTML renvoyée à la place d'une image IIIF ;
+- XML ALTO avec une racine inattendue ou dépourvu de structure `Layout/Page` (une page blanche reste admissible) ;
+- page HTML renvoyée à la place d'une image IIIF, signature binaire non reconnue ou incohérence entre signature, type MIME image et format demandé ;
+- objet JSON étranger à IIIF Presentation, manifeste dont le type déclaré est incorrect ou canvas sans identifiant/type valide ;
 - SRU/OAIRecord/ContentSearch avec une structure XML incompatible ;
 - `info.json` IIIF sans dimensions valides ;
 - requête `.texteBrut` redirigée vers un challenge anti-bot Gallica.
+
+### Limites de validation des représentations
+
+Pour les images, la validation reconnaît les signatures JPEG, PNG, GIF, TIFF, WebP, JP2 et BMP. `Page.image()` rejette avant requête les formats pour lesquels aucune signature n'est implémentée. Ce contrôle n'est pas un décodage intégral : une image tronquée ou corrompue après son en-tête peut encore être acceptée. La validation ALTO et IIIF Presentation est également structurelle et minimale, et ne constitue pas une certification complète de conformité aux standards. Une version IIIF Presentation inconnue sans structure reconnaissable n'est pas acceptée comme manifeste.
 
 ### Particularité de `.texteBrut`
 
