@@ -117,7 +117,7 @@ def test_corpus_fetches_explicit_alto_and_images(tmp_path: Path) -> None:
     assert len(item.alto_paths) == 2
     assert len(item.image_paths) == 2
     assert (tmp_path / "documents" / "bpt6k1" / "pages" / "2" / "alto.xml").read_bytes() == b"<alto view='2'/>"
-    assert (tmp_path / "documents" / "bpt6k1" / "pages" / "1" / "image.jpg").read_bytes() == b"JPEG 1 800"
+    assert (tmp_path / "documents" / "bpt6k1" / "pages" / "1" / "image-800.jpg").read_bytes() == b"JPEG 1 800"
     assert gallica.calls == [
         ("bpt6k1", "alto:2"),
         ("bpt6k1", "alto:1"),
