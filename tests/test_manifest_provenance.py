@@ -39,7 +39,7 @@ def test_manifest_records_version_and_failed_request_provenance(tmp_path: Path) 
     assert failure.sdk_version
 
     payload = json.loads((tmp_path / "manifest.jsonl").read_text(encoding="utf-8").splitlines()[0])
-    assert payload["_manifest_version"] == 3
+    assert payload["_manifest_version"] == 4
     assert payload["_sdk_version"] == failure.sdk_version
     assert payload["_written_at"].endswith("Z")
     manifest_failure = payload["failure_details"][0]
