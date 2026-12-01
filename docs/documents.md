@@ -9,7 +9,7 @@ with Gallica() as gallica:
     document = gallica.document("ark:/12148/bpt6k5738219s")
 ```
 
-Le constructeur normalise l'ARK mais n'effectue pas encore de requête réseau.
+Le constructeur normalise un ARK documentaire non qualifié, sans requête réseau. Il rejette les sélecteurs au lieu de les supprimer silencieusement. Pour les analyser, utiliser `parse_identifier()` :
 
 ## Métadonnées
 
@@ -184,3 +184,22 @@ image_bytes = page.image(width=1000)
 ## PDF
 
 Le SDK ne fournit pas `Document.pdf()` aujourd'hui. Les formes historiques testées ont retourné du HTML lors des validations automatisées publiques. La référence programmable marque donc PDF comme `not-supported` au lieu d'exposer une méthode dont le contrat serait incertain.
+
+## Identifiants qualifiés et vues numériques
+
+```python
+from gallica import Gallica, parse_identifier
+
+identifier = parse_identifier('https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f42.item')
+assert identifier.ark == 'bpt6k5738219s'
+assert identifier.qualifier == '/f42.item'
+assert identifier.view == 42
+with Gallica() as g:
+    document = g.document(identifier.ark)
+    view = document.view(42)
+    assert view == document.page(42)
+    for view in document.views():
+        print(view.number)
+```
+
+La projection vers le document ou la vue est explicite. Le parseur conserve les qualificateurs opaques sans prétendre les interpréter tous ni vérifier leur existence. `DublinCoreRecord.ark` reste une projection documentaire ; les identifiants complets sont conservés dans `identifiers`. `Document.views()` fait une requête Pagination et retourne les ordres effectivement énumérés dans la réponse, non les étiquettes imprimées ; les doublons d'ordre sont rejetés, mais deux étiquettes identiques restent possibles. Aucune image ni OCR n'est téléchargé. Une énumération vide ou partielle ne prouve pas l'absence de vues. Un canvas IIIF ne doit pas être assimilé automatiquement à une vue Gallica.
