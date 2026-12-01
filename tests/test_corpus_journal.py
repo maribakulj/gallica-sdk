@@ -163,11 +163,9 @@ def test_verified_legacy_image_is_migrated_without_network(
 
 
 def test_corpus_lock_rejects_second_writer_and_releases_on_exception(tmp_path: Path) -> None:
-    with pytest.raises(KeyboardInterrupt):
-        with _corpus_lock(tmp_path):
-            with pytest.raises(OSError, match="lock unavailable"):
-                with _corpus_lock(tmp_path):
-                    pytest.fail("second writer acquired the lock")
-            raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt), _corpus_lock(tmp_path):
+        with pytest.raises(OSError, match="lock unavailable"), _corpus_lock(tmp_path):
+            pytest.fail("second writer acquired the lock")
+        raise KeyboardInterrupt
     with _corpus_lock(tmp_path):
         assert (tmp_path / ".corpus.lock").exists()
