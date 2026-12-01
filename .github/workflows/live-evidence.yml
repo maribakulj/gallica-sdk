@@ -22,17 +22,27 @@ jobs:
           cache: pip
       - run: python -m pip install -e '.[dev]'
       - name: Run live suite and record service outcomes
+        id: live-tests
         run: |
           rm -f "$GALLICA_LIVE_EVIDENCE_PATH"
-          pytest -m live tests/test_live.py tests/test_live_usability.py
+          touch "$GALLICA_LIVE_EVIDENCE_PATH"
+          pytest -m live tests/test_live.py tests/test_live_usability.py --junitxml=live-test-results.xml
       - name: Generate evidence attestation
         run: python scripts/generate_evidence_attestation.py
-      - name: Upload evidence attestation
+      - name: Generate diagnostic report even on failure
+        if: always()
+        env:
+          LIVE_TEST_STEP_OUTCOME: ${{ steps.live-tests.outcome }}
+        run: python scripts/generate_live_report.py
+      - name: Upload live diagnostics
+        if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: gallica-evidence-attestation-${{ github.sha }}
+          name: gallica-live-validation-${{ github.sha }}
           path: |
             evidence-attestation.json
             live-evidence-results.jsonl
+            live-test-results.xml
+            live-run-report.json
           if-no-files-found: error
           retention-days: 30
