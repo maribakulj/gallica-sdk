@@ -37,11 +37,13 @@ def test_corpus_records_canonical_requests_and_preserves_source(
             return httpx.Response(200, content=ALTO)
         return httpx.Response(200, content=JPEG, headers={"Content-Type": "image/jpeg"})
 
-    with httpx.Client(transport=httpx.MockTransport(respond)) as http_client:
-        with Gallica(transport=Transport(client=http_client, intervals={})) as g:
-            corpus = g.corpus([ARK])
-            first = corpus.fetch(tmp_path, text=True, alto=True, images=True, views=[1])
-            second = corpus.fetch(tmp_path, text=True, alto=True, images=True, views=[1])
+    with (
+        httpx.Client(transport=httpx.MockTransport(respond)) as http_client,
+        Gallica(transport=Transport(client=http_client, intervals={})) as g,
+    ):
+        corpus = g.corpus([ARK])
+        first = corpus.fetch(tmp_path, text=True, alto=True, images=True, views=[1])
+        second = corpus.fetch(tmp_path, text=True, alto=True, images=True, views=[1])
 
     assert len(first.successes) == 1
     assert len(second.skipped) == 1
@@ -90,9 +92,11 @@ def test_old_metadata_projection_is_not_reused_as_new_contract(tmp_path: Path) -
         calls.append(str(request.url))
         return httpx.Response(200, text=RAW_XML)
 
-    with httpx.Client(transport=httpx.MockTransport(respond)) as http_client:
-        with Gallica(transport=Transport(client=http_client, intervals={})) as g:
-            report = g.corpus([ARK]).fetch(tmp_path)
+    with (
+        httpx.Client(transport=httpx.MockTransport(respond)) as http_client,
+        Gallica(transport=Transport(client=http_client, intervals={})) as g,
+    ):
+        report = g.corpus([ARK]).fetch(tmp_path)
     assert len(calls) == 1
     assert report.successes[0].artifacts[0].contract_version == 2
     assert json.loads(path.read_text(encoding="utf-8"))["raw_xml"] == RAW_XML
