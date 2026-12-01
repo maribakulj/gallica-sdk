@@ -145,7 +145,7 @@ def test_public_gallica_corpus_page_artifacts(tmp_path: Path) -> None:
         assert len(report.successes) == 1
         page_dir = tmp_path / "documents" / "bpt6k5619759j" / "pages" / "3"
         assert len((page_dir / "alto.xml").read_bytes()) > 1000
-        assert len((page_dir / "image-1000.jpg").read_bytes()) > 1000
+        assert len((page_dir / "image-800.jpg").read_bytes()) > 1000
 
         second = corpus.fetch(
             tmp_path,
