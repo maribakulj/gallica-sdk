@@ -22,7 +22,7 @@ No core user-facing method needs to be removed or renamed before `0.2.0`.
 - `Periodical`
 - `Corpus`
 
-`Gallica` remains synchronous and context-manager friendly. `Document` and `Page` remain lightweight handles whose network work happens only when an access method is called. `Periodical.issue()` continues to resolve an exact date to `Document | None`. `Corpus.fetch()` keeps explicit page views for ALTO/images and does not gain an implicit all-pages mode before the first release.
+`Gallica` remains synchronous and context-manager friendly. `Document` and `Page` remain lightweight handles whose network work happens only when an access method is called. `Periodical.issue()` resolves an exact date to `Document | None` only for a unique match or absence; ambiguity raises `GallicaResponseError`. `Periodical.issues(year)` and `issues_on(when)` preserve distinct reported matches. Document/corpus/periodical constructors reject qualified identifiers; `parse_identifier()` retains the selector and exposes an explicit document projection. `Document.view()` is the canonical local view constructor, `page()` remains its alias, and `views()` enumerates the explicit Pagination rows. `Corpus.fetch()` keeps explicit page views for ALTO/images and does not gain an implicit all-pages mode before the first release.
 
 `Document.page_count()` is intentionally retained even though it projects `Document.pagination().image_views`. It is a useful convenience method, while Pagination remains the single parsing contract underneath it.
 
