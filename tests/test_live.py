@@ -4,6 +4,7 @@ import json
 from datetime import date
 from pathlib import Path
 
+import httpx
 import pytest
 
 from gallica import Gallica, GallicaResponseError
@@ -60,21 +61,37 @@ def test_public_gallica_vertical_slice() -> None:
     record_live_evidence("live.vertical_slice", service_outcome="operational")
 
 
-def test_public_gallica_phase1_document_access() -> None:
-    text_outcome = "operational"
-    text_detail: str | None = None
+def test_public_gallica_text_access() -> None:
     with Gallica() as gallica:
         text_doc = gallica.document("bpt6k5460422k")
         try:
             text = text_doc.text()
-        except GallicaResponseError as exc:
-            assert "anti-bot challenge" in str(exc)
-            text_outcome = "environment-limited"
-            text_detail = "texteBrut returned the detected Gallica anti-bot challenge from this runner"
-        else:
             assert len(text) > 100
             assert len(text_doc.page(1).text()) > 10
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code != 403:
+                raise
+            record_live_evidence(
+                "live.text_access",
+                service_outcome="environment-limited",
+                detail="texteBrut returned HTTP 403 from this runner",
+            )
+            return
+        except GallicaResponseError as exc:
+            if "anti-bot challenge" not in str(exc):
+                raise
+            record_live_evidence(
+                "live.text_access",
+                service_outcome="environment-limited",
+                detail="texteBrut returned the detected Gallica anti-bot challenge from this runner",
+            )
+            return
+    record_live_evidence("live.text_access", service_outcome="operational")
 
+
+def test_public_gallica_phase1_document_access() -> None:
+    with Gallica() as gallica:
+        text_doc = gallica.document("bpt6k5460422k")
         search = text_doc.search_text("hugo", start_result=1)
         assert search.total >= 1
         assert len(search) >= 1
@@ -103,11 +120,6 @@ def test_public_gallica_phase1_document_access() -> None:
         assert issue.ark == "bpt6k5509212w"
 
     record_live_evidence("live.document_access", service_outcome="operational")
-    record_live_evidence(
-        "live.text_access",
-        service_outcome=text_outcome,
-        detail=text_detail,
-    )
 
 
 def test_public_gallica_corpus_v1(tmp_path: Path) -> None:
