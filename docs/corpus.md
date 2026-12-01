@@ -34,7 +34,7 @@ documents/<ark>/metadata.json
 documents/<ark>/text.txt
 ```
 
-`metadata.json` contient les champs Dublin Core structurés, `indexing_mode` et `ocr_quality` lorsqu'ils existent.
+`metadata.json` contient les champs Dublin Core structurés, `indexing_mode`, `ocr_quality` lorsqu'ils existent, et `raw_xml`, la chaîne XML source décodée par le client. Le JSON est une projection, pas une copie octet pour octet de la réponse HTTP. L'identité de contrat des métadonnées passe à 2 : les projections anciennes sans XML sont récupérées à nouveau à la prochaine demande explicite de métadonnées.
 
 ## ALTO et images
 
@@ -104,13 +104,22 @@ Le nouveau journal `artifact-events.jsonl` enregistre immédiatement chaque succ
     "width": 1000,
     "format": "jpg"
   },
-  "sdk_version": "0.2.0.dev0"
+  "sdk_version": "0.2.0rc1",
+  "ark": "bpt6k5738219s",
+  "source_service": "iiif-image",
+  "source_request_url": "https://gallica.bnf.fr/iiif/ark:/12148/bpt6k5738219s/f1/full/1000,/0/native.jpg",
+  "recorded_at": "2026-12-01T10:00:00Z",
+  "stored_media_type": "image/jpeg",
+  "transformation": "identity-bytes",
+  "contract_version": 1
 }
 ```
 
+`source_request_url` décrit l'URL de requête nominale issue des constructeurs communs au client HTTP ; ce n'est pas une observation de l'URL finale après redirection. `recorded_at` est l'instant UTC d'enregistrement de la preuve locale, pas une date de modification amont. `stored_media_type` décrit la représentation stockée, pas l'en-tête MIME HTTP : pour le texte OCR, HTML reconnaissable est identifié, sinon le type reste inconnu (`null`). Le nom historique `text.txt` demeure pour compatibilité ; son contenu n'est pas nécessairement du texte brut. `transformation` distingue les octets ALTO/images inchangés, la projection JSON avec XML décodé et le texte HTTP décodé/réencodé en UTF-8. Les champs absents des enregistrements historiques restent `null`, notamment lors d'une migration d'image. Une reprise ne modifie pas la date d'acquisition locale ni la provenance d'origine. Le SDK ne déduit pas de droits de réutilisation ni de fraîcheur amont à partir de ces champs.
+
 Le fingerprint représente la demande logique, pas le contenu. Le SHA-256 représente le contenu réellement écrit. Cette séparation permet de détecter à la fois un changement de paramètres et une corruption du fichier.
 
-Une exécution entièrement `skipped` n'ajoute pas de nouvel événement ni de ligne de synthèse. Le schéma de journalisation est versionné 3 ; les enregistrements historiques munis d'une preuve d'intégrité restent lisibles. Un verrou système sur `.corpus.lock` empêche deux écrivains de traiter simultanément le même répertoire. Le fichier de verrou persiste, mais le verrou est libéré à la fermeture du descripteur, y compris à la fin du processus. Ne pas supprimer ce fichier pendant une acquisition.
+Une exécution entièrement `skipped` n'ajoute pas de nouvel événement ni de ligne de synthèse. Le schéma de journalisation est versionné 4 ; les enregistrements historiques munis d'une preuve d'intégrité restent lisibles. Un verrou système sur `.corpus.lock` empêche deux écrivains de traiter simultanément le même répertoire. Le fichier de verrou persiste, mais le verrou est libéré à la fermeture du descripteur, y compris à la fin du processus. Ne pas supprimer ce fichier pendant une acquisition.
 
 ## Erreurs
 
