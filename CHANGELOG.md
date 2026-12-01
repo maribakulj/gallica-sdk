@@ -8,6 +8,9 @@ The project follows semantic versioning for public release candidates and releas
 
 ### Fixed
 
+- ALTO now requires a Layout containing a Page; blank pages remain supported.
+- IIIF image validation checks recognized binary signatures against the requested format and declared image media type; unsupported formats fail before network access. This is not a full image decoder.
+- IIIF Presentation rejects unrelated JSON, incompatible declared types and invalid canvas identifiers/types.
 - SRU protocol diagnostics, absent/invalid counters and responses with more records than declared now raise `GallicaResponseError` rather than silently accepting a misleading result.
 - ContentSearch rejects absent/invalid counters and responses with more items than declared; valid empty results remain supported.
 - OAIRecord without a Dublin Core element is rejected instead of yielding empty metadata.
