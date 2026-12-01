@@ -36,6 +36,7 @@ class EvidenceAttestationRecord(TypedDict):
     run_url: str
     confidence: str
     detail: NotRequired[str]
+    scope: NotRequired[str]
 
 
 class EvidenceAttestation(TypedDict):
@@ -87,12 +88,12 @@ EVIDENCE: tuple[EvidenceSpec, ...] = (
     {"id": "live.content_geometry", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_content_geometry", "description": "ContentSearch geometry live validation.", "scope": "bpt6k5460422k; hugo; view 173", "freshness_days": 14, "confidence": "high"},
     {"id": "live.content_pagination", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_content_pagination", "description": "ContentSearch iteration live validation.", "scope": "bpt6k5460422k; hugo; limit 3", "freshness_days": 14, "confidence": "high"},
     {"id": "live.issues", "kind": "live-test", "status": "declared", "target": "tests/test_live.py::test_public_gallica_issues", "description": "Dated Issues resolution live validation.", "scope": "cb32798952c; 1937-03-25; unique issue fixture", "freshness_days": 14, "confidence": "high"},
-    {"id": "live.text_access", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_text_access", "description": "Public validation for plain OCR texteBrut behavior, including explicit anti-bot challenge detection when cold runners are blocked.", "freshness_days": 14, "confidence": "high"},
-    {"id": "live.corpus_document", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_corpus_v1", "description": "Public corpus validation for metadata artifacts, provenance-aware resume and manifest stability.", "freshness_days": 14, "confidence": "high"},
-    {"id": "live.corpus_pages", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_corpus_page_artifacts", "description": "Public corpus validation for ALTO/image page artifacts and resume behavior.", "freshness_days": 14, "confidence": "high"},
-    {"id": "live.search_pagination", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live_usability.py::test_public_search_all_paginates_and_exposes_arks", "description": "Public validation for lazy SRU pagination and search-result ARK handoff to Corpus.", "freshness_days": 14, "confidence": "high"},
-    {"id": "live.search_categories", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live_usability.py::test_public_categories_exposes_search_refinements", "description": "Public validation for Categories search refinements, approximate counts and API-category to CQL-field mappings.", "freshness_days": 14, "confidence": "high"},
-    {"id": "live.iiif_presentation", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live_usability.py::test_public_iiif_presentation_manifest", "description": "Public validation for IIIF Presentation manifest access and explicit protocol-version detection.", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.text_access", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_text_access", "description": "Public validation for plain OCR texteBrut behavior, including explicit anti-bot challenge detection when cold runners are blocked.", "scope": "bpt6k5460422k; document OCR and view 1; detected denial is environment-limited", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.corpus_document", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_corpus_v1", "description": "Public corpus validation for metadata artifacts, provenance-aware resume and manifest stability.", "scope": "bpt6k5460422k; metadata JSON and checksum resume", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.corpus_pages", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live.py::test_public_gallica_corpus_page_artifacts", "description": "Public corpus validation for ALTO/image page artifacts and resume behavior.", "scope": "bpt6k5619759j; view 3; ALTO and JPEG width 800; checksum resume", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.search_pagination", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live_usability.py::test_public_search_all_paginates_and_exposes_arks", "description": "Public validation for lazy SRU pagination and search-result ARK handoff to Corpus.", "scope": "CQL gallica all Verdun; limit 3; page_size 2; ARK corpus handoff", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.search_categories", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live_usability.py::test_public_categories_exposes_search_refinements", "description": "Public validation for Categories search refinements, approximate counts and API-category to CQL-field mappings.", "scope": "CQL gallica all Verdun; language and typedoc categories", "freshness_days": 14, "confidence": "high"},
+    {"id": "live.iiif_presentation", "kind": "live-test", "status": "passing-in-ci", "target": "tests/test_live_usability.py::test_public_iiif_presentation_manifest", "description": "Public validation for IIIF Presentation manifest access and explicit protocol-version detection.", "scope": "btv1b550076223; document manifest; protocol detection", "freshness_days": 14, "confidence": "high"},
     {"id": "example.search_to_corpus", "kind": "example", "status": "checked-in", "target": "examples/search_to_corpus.py", "description": "Minimal search-to-corpus workflow intended for humans and coding agents.", "confidence": "reference"},
 )
 
@@ -273,6 +274,8 @@ def build_evidence_attestation(
             "run_url": run_url,
             "confidence": item.get("confidence", "high"),
         }
+        if "scope" in item:
+            record["scope"] = item["scope"]
         detail = observation.get("detail")
         if detail:
             record["detail"] = detail
@@ -350,6 +353,19 @@ def load_evidence_attestation(path: str | Path) -> EvidenceAttestation:
             "run_url": record_run_url,
             "confidence": str(raw["confidence"]),
         }
+        scope = raw.get("scope")
+        if scope is not None:
+            if not isinstance(scope, str):
+                raise ValueError(f"invalid scope for {evidence_id}")
+            record["scope"] = scope
+        if (
+            schema_version == "3.0"
+            and payload.get("sdk_version") == __version__
+            and payload.get("evidence_contract_version") == _EVIDENCE_CONTRACT_VERSION
+            and evidence_id in declared
+            and scope != declared[evidence_id].get("scope")
+        ):
+            raise ValueError(f"attestation record scope mismatch for {evidence_id}")
         detail = raw.get("detail")
         if detail is not None:
             record["detail"] = str(detail)
