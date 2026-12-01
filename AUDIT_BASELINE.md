@@ -43,3 +43,11 @@ python scripts/generate_docs.py --check
 ```
 
 Run the original non-live suite separately if measuring the baseline before the new regression file, preferably from a clean checkout of the baseline commit. Do not reduce coverage or suppress failures. Live runs are separate from synthetic tests and must respect confirmed upstream quotas.
+
+## Observed CI result (2026-12-01)
+
+[CI run 46679219109](https://github.com/maribakulj/gallica-sdk/actions/runs/46679219109) on audit commit `20e183a` confirmed all ten predicted red tests and both positive controls. The non-live suite reported 11 failed, 150 passed, 7 deselected; branch-inclusive coverage 89.39% (above 85% floor). The eleventh failure was the pre-existing `test_attestation_resolves_current_operational_freshness`, whose fixed September observation is compared to the actual current date. This is a time-dependent test defect, not evidence that the SDK freshness window is wrong.
+
+Ruff flagged an import order issue in the new test file (corrected separately). Mypy and the test matrix were not completed on this run. Package and platform smoke jobs passed. Live: 6 failed, 1 passed; HTTP 403 responses affected SRU, Categories, OCR and corpus retrieval. The notebooks job also failed on SRU HTTP 403. These observations refer to this GitHub runner, not universal availability. No new manual live probes were initiated.
+
+The audit regression tests remain deliberately red until their corresponding fixes. Focused fixes branch from main, carrying only relevant regression tests; this draft is a record of the defects, not a merge candidate.
