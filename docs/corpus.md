@@ -56,9 +56,9 @@ Disposition :
 
 ```text
 documents/<ark>/pages/1/alto.xml
-documents/<ark>/pages/1/image.jpg
+documents/<ark>/pages/1/image-1000.jpg
 documents/<ark>/pages/2/alto.xml
-documents/<ark>/pages/2/image.jpg
+documents/<ark>/pages/2/image-1000.jpg
 ```
 
 Les vues doivent être des entiers `>= 1`. Elles sont dédupliquées en conservant l'ordre. `alto=True` ou `images=True` sans `views` déclenche une `ValueError` : le SDK n'interprète jamais implicitement « toutes les pages ».
@@ -76,26 +76,26 @@ Pour être réutilisé, un artefact doit satisfaire simultanément :
 - la même taille en octets ;
 - le même SHA-256 que lors de son écriture validée.
 
-Par exemple, une image récupérée avec `image_width=800` n'est pas réutilisée si une exécution ultérieure demande `image_width=1000`, même si `image.jpg` existe encore au même chemin. Un fichier modifié ou tronqué est également récupéré à nouveau.
+Les images de largeurs différentes coexistent (`image-800.jpg`, `image-1000.jpg`, etc.). Un fichier modifié ou tronqué est récupéré à nouveau. Lors d'une reprise d'un corpus antérieur, un ancien `image.jpg` peut être copié vers le nouveau chemin si son fingerprint, ses paramètres, sa taille et son SHA-256 correspondent à la demande. Le fichier historique reste intact et la version du SDK ayant produit les octets est conservée.
 
 Un ancien `manifest.jsonl` ne contenant pas ces informations de provenance est traité comme non fiable pour la reprise : les artefacts sont régénérés avant d'être enregistrés dans le nouveau format.
 
-Les fichiers texte et binaires sont d'abord écrits dans un fichier temporaire dans le même répertoire, puis remplacés atomiquement avec `os.replace`. Un fichier final n'est donc pas créé avant la fin de son écriture.
+Les fichiers texte et binaires sont écrits dans un fichier temporaire unique du même répertoire, synchronisés avec `fsync`, puis remplacés atomiquement avec `os.replace`. Un événement de succès est ensuite ajouté et synchronisé dans `artifact-events.jsonl` avant de commencer l'artefact suivant. En cas d'interruption entre l'écriture du fichier et celle du journal, un fichier sans preuve concordante est récupéré à nouveau. Cette garantie concerne la reprise après interruption de processus sur un système de fichiers local, pas une transaction distribuée ni une garantie contre toute coupure électrique.
 
 ## Manifest
 
-Chaque tentative réellement exécutée ajoute une ligne à :
+Chaque document traité conserve sa ligne de synthèse dans :
 
 ```text
 manifest.jsonl
 ```
 
-Chaque ligne conserve les champs de rapport historiques et ajoute `artifacts`, contenant pour chaque ressource validée :
+Le nouveau journal `artifact-events.jsonl` enregistre immédiatement chaque succès ou échec d'artefact. La reprise consulte les deux fichiers, avec priorité au journal. Les lignes JSON non exploitables sont ignorées et une fin de ligne tronquée est isolée lors de la prochaine écriture. Les lignes de synthèse conservent leurs champs historiques, dont `artifacts`, contenant pour chaque ressource validée :
 
 ```json
 {
   "kind": "image",
-  "path": "documents/bpt6k5738219s/pages/1/image.jpg",
+  "path": "documents/bpt6k5738219s/pages/1/image-1000.jpg",
   "fingerprint": "...sha256...",
   "sha256": "...sha256 du contenu...",
   "size": 123456,
@@ -110,13 +110,13 @@ Chaque ligne conserve les champs de rapport historiques et ajoute `artifacts`, c
 
 Le fingerprint représente la demande logique, pas le contenu. Le SHA-256 représente le contenu réellement écrit. Cette séparation permet de détecter à la fois un changement de paramètres et une corruption du fichier.
 
-Une exécution entièrement `skipped` n'ajoute pas une nouvelle ligne, puisqu'aucune tentative réseau ou écriture n'a eu lieu.
+Une exécution entièrement `skipped` n'ajoute pas de nouvel événement ni de ligne de synthèse. Le schéma de journalisation est versionné 3 ; les enregistrements historiques munis d'une preuve d'intégrité restent lisibles. Un verrou système sur `.corpus.lock` empêche deux écrivains de traiter simultanément le même répertoire. Le fichier de verrou persiste, mais le verrou est libéré à la fermeture du descripteur, y compris à la fin du processus. Ne pas supprimer ce fichier pendant une acquisition.
 
 ## Erreurs
 
 Une exception ordinaire sur un ARK produit un `CorpusItemResult(status="error")` et le traitement continue avec l'ARK suivant. Seuls les artefacts dont la provenance a été établie pendant l'exécution ou validée à partir du manifest sont signalés comme valides dans le résultat.
 
-`KeyboardInterrupt`, `SystemExit` et les autres exceptions héritant directement de `BaseException` ne sont pas absorbées.
+`KeyboardInterrupt`, `SystemExit` et les autres exceptions héritant directement de `BaseException` ne sont pas absorbées. Une erreur de stockage (`OSError`), de journalisation ou de verrouillage interrompt l'acquisition plutôt que de produire un rapport de succès trompeur.
 
 ## Rapport
 
