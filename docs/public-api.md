@@ -82,7 +82,7 @@ The following exports remain public because the project explicitly serves agents
 - `EvidenceSpec`, `CapabilityEvidence`, `EvidenceAttestation`, `EvidenceAttestationRecord`, `EvidenceFreshness`;
 - `evidence()`, `capability_evidence()`, `build_evidence_attestation()`, `load_evidence_attestation()` and `evidence_freshness()`.
 
-Low-level CI collection helpers such as `record_live_evidence()` are deliberately not re-exported from the package root. They remain implementation tooling rather than a general user contract.
+Attestations now use schema 3.0 with SDK version and evidence-contract revision; older timezone-aware attestations are historical and do not establish current applicability. `EvidenceFreshness` adds an applicability field and an invalid temporal state. Low-level CI collection helpers such as `record_live_evidence()` are deliberately not re-exported from the package root. They remain implementation tooling rather than a general user contract.
 
 ### Constants and version: KEEP
 
