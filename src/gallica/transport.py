@@ -263,22 +263,32 @@ class Transport:
                 received = len(response.content)
             try:
                 raw_length = response.headers.get("Content-Length", "")
+                oversized = False
                 if raw_length.isascii() and raw_length.isdecimal():
                     # Avoid int conversion limits for maliciously long headers.
                     significant = raw_length.lstrip("0") or "0"
                     maximum = str(self._max_response_bytes)
-                    if len(significant) > len(maximum) or (
+                    oversized = len(significant) > len(maximum) or (
                         len(significant) == len(maximum) and significant > maximum
-                    ):
-                        raise GallicaError("HTTP response exceeds maximum response bytes")
-                for chunk in response.iter_bytes():
-                    received += 0 if buffered else len(chunk)
-                    if (
-                        len(decoded) + len(chunk) > self._max_response_bytes
-                        or response.num_bytes_downloaded > self._max_response_bytes
-                    ):
-                        raise GallicaError("HTTP response exceeds maximum response bytes")
-                    decoded.extend(chunk)
+                    )
+                if not oversized:
+                    for chunk in response.iter_bytes():
+                        received += 0 if buffered else len(chunk)
+                        if (
+                            len(decoded) + len(chunk) > self._max_response_bytes
+                            or response.num_bytes_downloaded > self._max_response_bytes
+                        ):
+                            oversized = True
+                            break
+                        decoded.extend(chunk)
+                if oversized and response.is_success:
+                    raise GallicaError("HTTP response exceeds maximum response bytes")
+                # Oversized error bodies must not hide a 403 or suppress a 429
+                # cooldown. Retain the status and headers, discard the body.
+                extensions = dict(response.extensions)
+                if oversized:
+                    decoded.clear()
+                    extensions["gallica_body_discarded"] = True
                 # Reconstruct a buffered response with decoded content. Do not
                 # decode Content-Encoding a second time; preserve original headers.
                 headers = response.headers.copy()
@@ -289,7 +299,7 @@ class Transport:
                     headers=headers,
                     content=bytes(decoded),
                     request=response.request,
-                    extensions=response.extensions,
+                    extensions=extensions,
                     history=response.history,
                     default_encoding=response.default_encoding,
                 )
