@@ -3,6 +3,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
+from ._pagination import validate_page
 from .exceptions import GallicaResponseError
 from .models import (
     ContentSearchItem,
@@ -54,7 +55,10 @@ def _parse_nonnegative_count(raw: str, *, field: str) -> int:
     return count
 
 
-def parse_sru(xml: str, *, fallback_query: str) -> SearchResults:
+def parse_sru(
+    xml: str, *, fallback_query: str, start_record: int | None = None,
+    maximum_records: int | None = None,
+) -> SearchResults:
     root = _parse_xml(xml, expected_root="searchRetrieveResponse")
     # SRU may return protocol diagnostics even with HTTP 200 and zero records.
     # Do not silently drop either request-level or record-level diagnostics.
@@ -83,6 +87,38 @@ def parse_sru(xml: str, *, fallback_query: str) -> SearchResults:
 
     if len(records) > total:
         raise GallicaResponseError("SRU returned more records than numberOfRecords")
+    if start_record is not None:
+        validate_page(
+            service="SRU", start=start_record, total=total,
+            count=len(records), maximum=maximum_records if maximum_records is not None else 50,
+        )
+        wrappers = [
+            record
+            for container in root if _local_name(container.tag) == "records"
+            for record in container if _local_name(record.tag) == "record"
+        ]
+        if wrappers and len(wrappers) != len(records):
+            raise GallicaResponseError("SRU record wrappers and parsed records disagree")
+        for index, record in enumerate(wrappers):
+            positions = [child for child in record if _local_name(child.tag) == "recordPosition"]
+            if positions and (
+                len(positions) != 1
+                or _parse_nonnegative_count(
+                    positions[0].text or "", field="SRU recordPosition"
+                ) != start_record + index
+            ):
+                raise GallicaResponseError("SRU recordPosition disagrees with requested offset")
+    next_positions = [child for child in root if _local_name(child.tag) == "nextRecordPosition"]
+    if next_positions:
+        if len(next_positions) != 1:
+            raise GallicaResponseError("SRU has duplicate nextRecordPosition")
+        next_position = _parse_nonnegative_count(
+            next_positions[0].text or "", field="SRU nextRecordPosition"
+        )
+        if next_position < 1 or next_position > total or not records or (
+            start_record is not None and next_position != start_record + len(records)
+        ):
+            raise GallicaResponseError("SRU nextRecordPosition disagrees with returned page")
     return SearchResults(query=query, total=total, records=tuple(records), raw_xml=xml)
 
 
@@ -164,7 +200,9 @@ def _legacy_alto_id(element: ET.Element | None) -> str | None:
     return value or None
 
 
-def parse_content_search(xml: str, *, fallback_query: str) -> ContentSearchResults:
+def parse_content_search(
+    xml: str, *, fallback_query: str, start_result: int | None = None,
+) -> ContentSearchResults:
     root = _parse_xml(xml, expected_root="results")
     total_raw = root.attrib.get("countResults")
     if total_raw is None:
@@ -214,6 +252,11 @@ def parse_content_search(xml: str, *, fallback_query: str) -> ContentSearchResul
 
     if len(items) > total:
         raise GallicaResponseError("ContentSearch returned more items than countResults")
+    if start_result is not None:
+        validate_page(
+            service="ContentSearch", start=start_result, total=total,
+            count=len(items), maximum=10,
+        )
     return ContentSearchResults(query=query, total=total, items=tuple(items), raw_xml=xml)
 
 
