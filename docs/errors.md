@@ -105,3 +105,9 @@ La référence programmable est la meilleure source pour distinguer :
 ## Limites locales du transport
 
 Un corps HTTP de succès dépassant `max_response_bytes` lève `GallicaError` plutôt que de retourner une représentation tronquée. Les réponses HTTP d'erreur gardent leur statut et leurs en-têtes même lorsque leur corps est trop volumineux ; dans ce cas l'extension httpx `gallica_body_discarded` vaut `True`. Les limites locales ne sont pas des réponses d'absence documentaire. Voir [quotas](quotas.md).
+
+## Parcours paginés
+
+`search_all()` et `search_text_all()` vérifient les compteurs annoncés, les tailles des pages et les offsets. Une page vide avant la fin annoncée, un compteur qui change pendant le parcours ou une page de résultats strictement identique déjà rencontrée déclenche `GallicaResponseError`. Les résultats déjà rendus avant une erreur ne sont pas annulés : ils doivent être considérés comme un parcours partiel, pas comme un corpus exhaustif. Un `limit` explicite permet toujours de s'arrêter volontairement sans requête supplémentaire. Les pages courtes non vides sont suivies à partir du nombre réellement reçu.
+
+SRU 1.2 peut fournir `recordPosition` et `nextRecordPosition` (voir [spécification SRU 1.2](https://loc.gov/standards/sru/sru-1-2.html)). Lorsqu'ils sont présents, ils doivent correspondre à la position demandée et aux notices retournées ; le marqueur de continuation est omis à la fin. Les marqueurs absents restent admissibles. La détection d'une page identique est conservatrice : deux pages véritablement distinctes mais indiscernables dans les champs modélisés sont traitées comme ambiguës, et non dédupliquées silencieusement. Même avec un compteur stable, aucune garantie de snapshot, d'unicité individuelle ou de complétude absolue n'est possible sur un index distant mutable.
