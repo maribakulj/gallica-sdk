@@ -18,7 +18,7 @@ Les intervalles suivants constituent une politique conservatrice du SDK, et non 
 
 Toutes les dimensions applicables sont cumulées : le prochain départ est autorisé lorsque chacune est satisfaite. Une tentative de retry réserve elle aussi un créneau. Le limiteur utilise une horloge monotone et des réservations synchronisées entre instances de transport au sein du même processus.
 
-Les intervalles ne garantissent pas le respect d'un quota partagé par adresse IP entre processus, machines ou autres logiciels. Ils s'appliquent aux réservations avant les appels HTTP, non à chaque redirection interne de httpx. Le SDK ne promet pas de contrôler les instants exacts d'arrivée des requêtes côté serveur. Les quotas en octets et le plafonnement des réponses téléchargées ne sont pas encore implémentés.
+Les intervalles ne garantissent pas le respect d'un quota partagé par adresse IP entre processus, machines ou autres logiciels. Ils s'appliquent aux réservations avant les appels HTTP, non à chaque redirection interne de httpx. Le SDK ne promet pas de contrôler les instants exacts d'arrivée des requêtes côté serveur. Le transport applique aussi les protections volumétriques locales décrites ci-dessous.
 
 ## Configuration avancée
 
@@ -42,6 +42,16 @@ with Gallica(transport=Transport(limiter=limiter)) as gallica:
 ```
 
 Une politique personnalisée remplace la politique par défaut ; elle doit contenir toutes les dimensions requises. Une valeur d'intervalle nulle ne crée pas de restriction supplémentaire. L'ancien paramètre `Transport(intervals=...)` conserve son comportement par instance et par bucket pour les usages historiques et les tests hors réseau. Il ne faut pas l'utiliser pour contourner les limites du fournisseur. Les deux modes ne peuvent pas être combinés.
+
+## Volumes téléchargés
+
+Par défaut, le limiteur partagé comptabilise les octets du corps des réponses finales IIIF Image (images et info.json) sur une fenêtre glissante de 60 secondes. Les tentatives IIIF utilisant le même limiteur sont sérialisées. La taille est enregistrée à la fin de chaque tentative, y compris si une lecture échoue ; le compteur utilise les octets téléchargés rapportés par httpx, ou la taille du contenu déjà tamponné si le transport ne fournit pas de compteur. Lorsque le volume atteint 10 000 000 octets, le départ de la prochaine tentative IIIF attend l'expiration des événements nécessaires.
+
+Ce seuil est une politique d'admission conservatrice configurable via `RequestLimiter(image_window_bytes=...)`, pas une garantie de conformité à un quota BnF de 10 Mo/min. Une réponse de taille inconnue peut faire franchir le seuil avant que sa taille soit connue. Les octets de protocoles, les redirections internes, les autres processus et les données déjà mises en tampon par les couches réseau ne sont pas contrôlés. Le mode historique `Transport(intervals=...)` ne participe pas à cette fenêtre.
+
+Indépendamment, `Transport(max_response_bytes=...)` plafonne par défaut à 64 Mio la taille du corps de réponse finale accepté par le SDK. Le transport vérifie les Content-Length numériques et lit progressivement les corps ; il rejette les succès dont le contenu décodé ou les octets rapportés excèdent la limite. Les corps d'erreur surdimensionnés sont abandonnés avec le marqueur `gallica_body_discarded` dans les extensions httpx, mais le statut HTTP et les en-têtes sont conservés pour respecter notamment les 429. Les réponses ordinaires gardent leurs en-têtes et leur contenu décodé sans double décompression.
+
+Cette protection borne la quantité de contenu accepté, pas la mémoire totale du processus ni la taille d'un bloc décompressé alloué temporairement par httpx. Elle ne constitue pas un limiteur instantané du débit serveur. La [documentation publique BnF](https://api.bnf.fr/fr/node/232) mentionne aussi une limite de bande passante IIIF HD de 832 Ko/s ; le SDK ne mesure pas ce débit côté serveur.
 
 ## Retries et refus d'accès
 
