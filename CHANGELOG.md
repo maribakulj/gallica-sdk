@@ -8,6 +8,8 @@ The project follows semantic versioning for public release candidates and releas
 
 ### Added
 
+- Default shared limiters meter completed IIIF Image response bodies in a rolling 60-second window (10,000,000-byte admission threshold); image attempts are serialized and failed reads are counted when observable. A response may cross the admission threshold before its size is known.
+- Transport accepts at most 64 MiB per final response by default, checks Content-Length and streamed decoded/downloaded byte counts, and preserves HTTP status/Retry-After for oversized error bodies. Configurable local protections, not an IP-wide provider quota guarantee.
 - Capability parameters are derived from Python signatures, including argument kind, defaults and return annotations. Semantic declarations, service links and evidence links share one registry. Optional numeric bounds and conditional corpus service requirements are machine-readable. The documentation generator also synchronizes the checked-in JSON reference.
 - `parse_identifier()` and `GallicaIdentifier` preserve opaque selectors; `Document.view()` and `views()` distinguish explicit digital view orders from logical printed labels.
 - `Periodical.issues(year)` and `issues_on(when)` return distinct reported issues rather than discarding same-day multiplicity.
