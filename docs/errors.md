@@ -101,3 +101,7 @@ La référence programmable est la meilleure source pour distinguer :
 - capacité supportée ;
 - service connu mais non supporté ;
 - preuve live récente ou devenue stale.
+
+## Limites locales du transport
+
+Un corps HTTP de succès dépassant `max_response_bytes` lève `GallicaError` plutôt que de retourner une représentation tronquée. Les réponses HTTP d'erreur gardent leur statut et leurs en-têtes même lorsque leur corps est trop volumineux ; dans ce cas l'extension httpx `gallica_body_discarded` vaut `True`. Les limites locales ne sont pas des réponses d'absence documentaire. Voir [quotas](quotas.md).
