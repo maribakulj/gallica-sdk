@@ -84,9 +84,8 @@ def test_oversized_content_length_rejects_without_reading_stream() -> None:
     stream = Chunks([b"1234", b"5678"])
     with httpx.Client(transport=httpx.MockTransport(
         lambda request: httpx.Response(200, headers={"Content-Length": "8"}, stream=stream)
-    )) as http:
-        with pytest.raises(GallicaError, match="maximum response bytes"):
-            Transport(client=http, intervals={}, max_response_bytes=5).get(IMAGE)
+    )) as http, pytest.raises(GallicaError, match="maximum response bytes"):
+        Transport(client=http, intervals={}, max_response_bytes=5).get(IMAGE)
     assert stream.read_count == 0
     assert stream.closed
 
@@ -141,9 +140,8 @@ def test_decoded_expansion_cannot_bypass_body_limit() -> None:
         lambda request: httpx.Response(
             200, headers={"Content-Encoding": "gzip"}, stream=Chunks([compressed])
         )
-    )) as http:
-        with pytest.raises(GallicaError, match="maximum response bytes"):
-            Transport(client=http, intervals={}, max_response_bytes=100).get(SEARCH)
+    )) as http, pytest.raises(GallicaError, match="maximum response bytes"):
+        Transport(client=http, intervals={}, max_response_bytes=100).get(SEARCH)
 
 
 def test_retry_response_body_counts_against_window() -> None:
