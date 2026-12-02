@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Mapping
+from collections import deque
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from threading import Lock
@@ -15,6 +17,9 @@ from ._version import __version__
 from .exceptions import GallicaError
 
 _RETRYABLE = {429, 500, 502, 503, 504}
+_DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024 * 1024
+_DEFAULT_IMAGE_WINDOW_BYTES = 10_000_000
+_IMAGE_WINDOW_SECONDS = 60.0
 # Conservative client policy, not a declaration of provider quotas.
 # The shared process coordinator applies all applicable intervals cumulatively.
 _POLICY_INTERVALS = {
@@ -51,13 +56,24 @@ class RequestLimiter:
         self,
         *,
         intervals: Mapping[str, float] | None = None,
+        image_window_bytes: int | None = _DEFAULT_IMAGE_WINDOW_BYTES,
         clock: Callable[[], float] = time.monotonic,
         sleeper: Callable[[float], None] = time.sleep,
     ) -> None:
         selected = _POLICY_INTERVALS if intervals is None else intervals
         if any(not math.isfinite(value) or value < 0 for value in selected.values()):
             raise ValueError("rate-limit intervals must be finite and >= 0")
+        if image_window_bytes is not None and (
+            isinstance(image_window_bytes, bool)
+            or not isinstance(image_window_bytes, int)
+            or image_window_bytes < 1
+        ):
+            raise ValueError("image_window_bytes must be a positive integer or None")
         self._intervals = dict(selected)
+        self._image_window_bytes = image_window_bytes
+        self._image_events: deque[tuple[float, int]] = deque()
+        self._image_bytes = 0
+        self._image_lock = Lock()
         self._clock = clock
         self._sleep = sleeper
         self._last: dict[str, float] = {}
@@ -99,6 +115,40 @@ class RequestLimiter:
             self._blocked_until = max(self._blocked_until, self._clock() + seconds)
 
 
+    def _expire_image_events(self, now: float) -> None:
+        while self._image_events and self._image_events[0][0] <= now - _IMAGE_WINDOW_SECONDS:
+            _, size = self._image_events.popleft()
+            self._image_bytes -= size
+
+    @contextmanager
+    def image_transfer(self, url: str) -> Iterator[None]:
+        """Serialize metered IIIF Image attempts and admit against prior body volume.
+
+        A response's size is not known in advance. The current attempt may cross
+        the threshold; subsequent attempts wait for the rolling window to clear.
+        """
+        if self._image_window_bytes is None or _family(url) != "iiif-image":
+            yield
+            return
+        with self._image_lock:
+            while True:
+                now = self._clock()
+                self._expire_image_events(now)
+                if self._image_bytes < self._image_window_bytes:
+                    break
+                self._sleep(self._image_events[0][0] + _IMAGE_WINDOW_SECONDS - now)
+            yield
+
+    def record_image_bytes(self, url: str, size: int) -> None:
+        # Called within image_transfer's serialized scope, even on a failed read.
+        if self._image_window_bytes is None or _family(url) != "iiif-image" or size == 0:
+            return
+        now = self._clock()
+        self._expire_image_events(now)
+        self._image_events.append((now, size))
+        self._image_bytes += size
+
+
 _SHARED_LIMITER = RequestLimiter()
 
 
@@ -115,6 +165,7 @@ class Transport:
         sleeper: Callable[[float], None] = time.sleep,
         limiter: RequestLimiter | None = None,
         max_retry_wait: float = 60.0,
+        max_response_bytes: int = _DEFAULT_MAX_RESPONSE_BYTES,
     ) -> None:
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and > 0")
@@ -122,6 +173,12 @@ class Transport:
             raise ValueError("retries must be an integer between 0 and 10")
         if not math.isfinite(max_retry_wait) or max_retry_wait < 0:
             raise ValueError("max_retry_wait must be finite and >= 0")
+        if (
+            isinstance(max_response_bytes, bool)
+            or not isinstance(max_response_bytes, int)
+            or max_response_bytes < 1
+        ):
+            raise ValueError("max_response_bytes must be a positive integer")
         if limiter is not None and intervals is not None:
             raise ValueError("provide either limiter or legacy intervals, not both")
         if intervals is not None and any(
@@ -149,6 +206,7 @@ class Transport:
         self._last_call: dict[str, float] = {}
         self._sleep = sleeper
         self._max_retry_wait = max_retry_wait
+        self._max_response_bytes = max_response_bytes
 
     def close(self) -> None:
         if self._owns_client:
@@ -194,6 +252,55 @@ class Transport:
                     return math.inf
         return cls._backoff(attempt)
 
+    def _read_response(self, url: str, params: Mapping[str, Any] | None) -> httpx.Response:
+        with self._client.stream("GET", url, params=params) as response:
+            decoded = bytearray()
+            received = 0
+            # Mock transports may return already-buffered content. Count its
+            # length conservatively when the transport has no wire-byte counter.
+            buffered = response.is_stream_consumed
+            if buffered:
+                received = len(response.content)
+            try:
+                raw_length = response.headers.get("Content-Length", "")
+                if raw_length.isascii() and raw_length.isdecimal():
+                    # Avoid int conversion limits for maliciously long headers.
+                    significant = raw_length.lstrip("0") or "0"
+                    maximum = str(self._max_response_bytes)
+                    if len(significant) > len(maximum) or (
+                        len(significant) == len(maximum) and significant > maximum
+                    ):
+                        raise GallicaError("HTTP response exceeds maximum response bytes")
+                for chunk in response.iter_bytes():
+                    received += 0 if buffered else len(chunk)
+                    if (
+                        len(decoded) + len(chunk) > self._max_response_bytes
+                        or response.num_bytes_downloaded > self._max_response_bytes
+                    ):
+                        raise GallicaError("HTTP response exceeds maximum response bytes")
+                    decoded.extend(chunk)
+                # Reconstruct a buffered response with decoded content. Do not
+                # decode Content-Encoding a second time; preserve original headers.
+                headers = response.headers.copy()
+                headers.pop("Content-Encoding", None)
+                headers.pop("Content-Length", None)
+                result = httpx.Response(
+                    response.status_code,
+                    headers=headers,
+                    content=bytes(decoded),
+                    request=response.request,
+                    extensions=response.extensions,
+                    history=response.history,
+                    default_encoding=response.default_encoding,
+                )
+                result.headers = response.headers.copy()
+                return result
+            finally:
+                if self._limiter is not None:
+                    self._limiter.record_image_bytes(
+                        url, response.num_bytes_downloaded or received
+                    )
+
     def get(
         self,
         url: str,
@@ -203,12 +310,17 @@ class Transport:
     ) -> httpx.Response:
         last_response: httpx.Response | None = None
         for attempt in range(self._retries + 1):
-            if self._limiter is not None:
-                self._limiter.acquire(url, bucket, max_cooldown_wait=self._max_retry_wait)
-            else:
-                self._throttle(bucket)
             try:
-                response = self._client.get(url, params=params)
+                transfer = (
+                    self._limiter.image_transfer(url)
+                    if self._limiter is not None else nullcontext()
+                )
+                with transfer:
+                    if self._limiter is not None:
+                        self._limiter.acquire(url, bucket, max_cooldown_wait=self._max_retry_wait)
+                    else:
+                        self._throttle(bucket)
+                    response = self._read_response(url, params)
             except httpx.TransportError:
                 delay = self._backoff(attempt)
                 if attempt >= self._retries or delay > self._max_retry_wait:
