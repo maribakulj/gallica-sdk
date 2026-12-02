@@ -103,3 +103,19 @@ def test_reference_response_through_real_transport(case: dict[str, Any]) -> None
             assert expected["outcome"] == "success"
             assert _exercise(g, case["operation"], body) == expected["value"]
     assert len(calls) == 1
+
+
+def test_live_selection_keeps_candidates_and_captures_distinct() -> None:
+    inventory = json.loads(FIXTURES.with_name("live-selection.json").read_text(encoding="utf-8"))
+    assert inventory["kind"] == "live-resource-selection-plan"
+    seeds = inventory["seeds"]
+    assert len({seed["ark"] for seed in seeds}) == len(seeds)
+    assert sum(item["target"] for item in inventory["target_strata"]) == 40
+    captures = inventory["verified_captures"]
+    assert all(capture["ark"] and capture["sha256"] and capture["observed_at"] for capture in captures)
+    captured_arks = {capture["ark"] for capture in captures}
+    for seed in seeds:
+        assert seed["source"]
+        if seed["status"] == "historical-test-seed":
+            assert not seed["captures"]
+            assert seed["ark"] not in captured_arks
