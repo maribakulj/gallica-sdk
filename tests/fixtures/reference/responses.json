@@ -1,0 +1,577 @@
+{
+  "schema_version": 1,
+  "description": "Synthetic protocol cases; not captured Gallica responses. Fictional identifiers and signature-only image bytes are intentional.",
+  "cases": [
+    {
+      "id": "sru-valid",
+      "operation": "search",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<searchRetrieveResponse xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:oai_dc=\"http://www.openarchives.org/OAI/2.0/oai_dc/\"><numberOfRecords>1</numberOfRecords><records><record><recordData><oai_dc:dc><dc:title>Notice synthétique</dc:title><dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6kfixture1</dc:identifier></oai_dc:dc></recordData></record></records></searchRetrieveResponse>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "total": 1,
+          "count": 1,
+          "arks": [
+            "bpt6kfixture1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "sru-empty",
+      "operation": "search",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<searchRetrieveResponse xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:oai_dc=\"http://www.openarchives.org/OAI/2.0/oai_dc/\"><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "total": 0,
+          "count": 0,
+          "arks": []
+        }
+      }
+    },
+    {
+      "id": "sru-diagnostic",
+      "operation": "search",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<searchRetrieveResponse xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:oai_dc=\"http://www.openarchives.org/OAI/2.0/oai_dc/\"><numberOfRecords>0</numberOfRecords><diagnostics><diagnostic><message>Invalid query</message></diagnostic></diagnostics></searchRetrieveResponse>",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "sru-forbidden",
+      "operation": "search",
+      "origin": "synthetic",
+      "status": 403,
+      "media_type": "text/html",
+      "body": "<html>Forbidden</html>",
+      "expected": {
+        "outcome": "http-error",
+        "status": 403
+      }
+    },
+    {
+      "id": "categories-valid",
+      "operation": "categories",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/json",
+      "body": "[{\"value\":\"language\",\"cleanValue\":\"fre\",\"howMany\":3,\"libelleValue\":\"Français\"}]",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "count": 1,
+          "categories": [
+            "language"
+          ]
+        }
+      }
+    },
+    {
+      "id": "categories-empty",
+      "operation": "categories",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/json",
+      "body": "[]",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "count": 0,
+          "categories": []
+        }
+      }
+    },
+    {
+      "id": "categories-html",
+      "operation": "categories",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "text/html",
+      "body": "<html>Service unavailable</html>",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "metadata-ocr",
+      "operation": "metadata",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<results xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:oai_dc=\"http://www.openarchives.org/OAI/2.0/oai_dc/\"><notice><record><metadata><oai_dc:dc><dc:title>Notice synthétique</dc:title><dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6kfixture1</dc:identifier></oai_dc:dc></metadata></record></notice><mode_indexation>OCR</mode_indexation><nqamoyen>92.57</nqamoyen></results>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "title": "Notice synthétique",
+          "mode": "OCR",
+          "quality": 92.57
+        }
+      }
+    },
+    {
+      "id": "metadata-no-ocr-fields",
+      "operation": "metadata",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<results xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:oai_dc=\"http://www.openarchives.org/OAI/2.0/oai_dc/\"><notice><record><metadata><oai_dc:dc><dc:title>Notice synthétique</dc:title><dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6kfixture1</dc:identifier></oai_dc:dc></metadata></record></notice></results>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "title": "Notice synthétique",
+          "mode": null,
+          "quality": null
+        }
+      }
+    },
+    {
+      "id": "metadata-missing-record",
+      "operation": "metadata",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<results/>",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "pagination-unpaginated",
+      "operation": "pagination",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<livre><structure><nbVueImages>3</nbVueImages></structure><pages><page><ordre>1</ordre><numero>NP</numero></page><page><ordre>2</ordre><numero>NP</numero></page><page><ordre>3</ordre><numero>NP</numero></page></pages></livre>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "count": 3,
+          "orders": [
+            1,
+            2,
+            3
+          ],
+          "labels": [
+            "NP",
+            "NP",
+            "NP"
+          ]
+        }
+      }
+    },
+    {
+      "id": "pagination-mixed-labels",
+      "operation": "pagination",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<livre><structure><nbVueImages>8</nbVueImages></structure><pages><page><ordre>2</ordre><numero>IV</numero></page><page><ordre>7</ordre><numero>1</numero></page></pages></livre>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "count": 8,
+          "orders": [
+            2,
+            7
+          ],
+          "labels": [
+            "IV",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "pagination-duplicate-order",
+      "operation": "pagination",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<livre><structure><nbVueImages>2</nbVueImages></structure><pages><page><ordre>1</ordre><numero>I</numero></page><page><ordre>1</ordre><numero>II</numero></page></pages></livre>",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "pagination-count-only",
+      "operation": "pagination",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<livre><structure><nbVueImages>3</nbVueImages></structure><pages></pages></livre>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "count": 3,
+          "orders": [],
+          "labels": []
+        }
+      }
+    },
+    {
+      "id": "toc-legacy-html",
+      "operation": "toc",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "text/html",
+      "body": "<html><body>Table</body></html>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "format": "html",
+          "well_formed": null
+        }
+      }
+    },
+    {
+      "id": "toc-tei",
+      "operation": "toc",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<TEI xmlns=\"http://www.tei-c.org/ns/1.0\"><text/></TEI>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "format": "tei",
+          "well_formed": true
+        }
+      }
+    },
+    {
+      "id": "toc-incomplete-tei",
+      "operation": "toc",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<TEI><text>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "format": "tei",
+          "well_formed": false
+        }
+      }
+    },
+    {
+      "id": "text-html",
+      "operation": "text",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "text/html; charset=utf-8",
+      "body": "<html><body>Texte OCR é</body></html>",
+      "expected": {
+        "outcome": "success",
+        "value": "<html><body>Texte OCR é</body></html>"
+      }
+    },
+    {
+      "id": "text-plain",
+      "operation": "text",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "text/plain; charset=utf-8",
+      "body": "Texte OCR é",
+      "expected": {
+        "outcome": "success",
+        "value": "Texte OCR é"
+      }
+    },
+    {
+      "id": "text-challenge",
+      "operation": "text",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "text/html",
+      "body": "<html><altcha-widget></altcha-widget></html>",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "alto-blank",
+      "operation": "alto",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<alto xmlns=\"http://www.loc.gov/standards/alto/ns-v4#\"><Layout><Page ID=\"P1\"/></Layout></alto>",
+      "expected": {
+        "outcome": "success",
+        "value": "identity-bytes"
+      }
+    },
+    {
+      "id": "alto-text-block",
+      "operation": "alto",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<alto xmlns=\"http://www.loc.gov/standards/alto/ns-v4#\"><Layout><Page ID=\"P1\" WIDTH=\"100\" HEIGHT=\"100\"><PrintSpace><TextBlock><TextLine><String CONTENT=\"Bonjour\"/></TextLine></TextBlock></PrintSpace></Page></Layout></alto>",
+      "expected": {
+        "outcome": "success",
+        "value": "identity-bytes"
+      }
+    },
+    {
+      "id": "alto-missing-layout",
+      "operation": "alto",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<alto/>",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "image-info-v2",
+      "operation": "info",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/json",
+      "body": "{\"@context\":\"http://iiif.io/api/image/2/context.json\",\"@id\":\"https://example.test/iiif/1\",\"width\":1200,\"height\":800}",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "version": "2",
+          "width": 1200,
+          "height": 800
+        }
+      }
+    },
+    {
+      "id": "image-info-v3",
+      "operation": "info",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/json",
+      "body": "{\"@context\":\"http://iiif.io/api/image/3/context.json\",\"id\":\"https://example.test/iiif/1\",\"width\":1200,\"height\":800}",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "version": "3",
+          "width": 1200,
+          "height": 800
+        }
+      }
+    },
+    {
+      "id": "image-info-unknown",
+      "operation": "info",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/json",
+      "body": "{\"width\":1200,\"height\":800}",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "version": "unknown",
+          "width": 1200,
+          "height": 800
+        }
+      }
+    },
+    {
+      "id": "manifest-v2",
+      "operation": "manifest",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/json",
+      "body": "{\"@context\":\"http://iiif.io/api/presentation/2/context.json\",\"@id\":\"https://example.test/manifest\",\"@type\":\"sc:Manifest\",\"sequences\":[{\"canvases\":[{\"@id\":\"https://example.test/canvas/1\",\"@type\":\"sc:Canvas\"}]}]}",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "version": "2",
+          "count": 1
+        }
+      }
+    },
+    {
+      "id": "manifest-v3",
+      "operation": "manifest",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/json",
+      "body": "{\"@context\":\"http://iiif.io/api/presentation/3/context.json\",\"id\":\"https://example.test/manifest\",\"type\":\"Manifest\",\"items\":[{\"id\":\"https://example.test/canvas/1\",\"type\":\"Canvas\"}]}",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "version": "3",
+          "count": 1
+        }
+      }
+    },
+    {
+      "id": "manifest-invalid-canvas",
+      "operation": "manifest",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/json",
+      "body": "{\"@context\":\"http://iiif.io/api/presentation/3/context.json\",\"id\":\"https://example.test/manifest\",\"type\":\"Manifest\",\"items\":[{\"type\":\"Canvas\"}]}",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "manifest-unrelated-json",
+      "operation": "manifest",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/json",
+      "body": "{\"message\":\"error\"}",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "image-jpeg-signature",
+      "operation": "image",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "image/jpeg",
+      "body": "",
+      "expected": {
+        "outcome": "success",
+        "value": "identity-bytes"
+      },
+      "body_hex": "ffd8ff66697874757265"
+    },
+    {
+      "id": "image-false-mime",
+      "operation": "image",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "image/jpeg",
+      "body": "not an image",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "image-wrong-format",
+      "operation": "image",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "image/png",
+      "body": "",
+      "expected": {
+        "outcome": "invalid-response"
+      },
+      "body_hex": "89504e470d0a1a0a66697874757265"
+    },
+    {
+      "id": "content-empty",
+      "operation": "content",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<results countResults=\"0\"/>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "total": 0,
+          "count": 0,
+          "pages": [],
+          "matches": 0
+        }
+      }
+    },
+    {
+      "id": "content-excerpt",
+      "operation": "content",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<results countResults=\"1\"><item><p_id>PAG_1</p_id><content>Hugo</content></item></results>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "total": 1,
+          "count": 1,
+          "pages": [
+            "PAG_1"
+          ],
+          "matches": 0
+        }
+      }
+    },
+    {
+      "id": "content-geometry",
+      "operation": "content",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<results countResults=\"1\"><item><p_id>PAG_1</p_id><p_width>100</p_width><p_height>100</p_height><altoid><altoidstring hpos=\"1\" vpos=\"2\" width=\"3\" height=\"4\">A1</altoidstring></altoid></item></results>",
+      "expected": {
+        "outcome": "success",
+        "value": {
+          "total": 1,
+          "count": 1,
+          "pages": [
+            "PAG_1"
+          ],
+          "matches": 1
+        }
+      }
+    },
+    {
+      "id": "content-counter-missing",
+      "operation": "content",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<results/>",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    },
+    {
+      "id": "issues-none",
+      "operation": "issues",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<issues/>",
+      "expected": {
+        "outcome": "success",
+        "value": []
+      }
+    },
+    {
+      "id": "issues-same-date",
+      "operation": "issues",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<issues><issue ark=\"bpt6kfixture1\" dayOfYear=\"60\"/><issue ark=\"bpt6kfixture2\" dayOfYear=\"60\"/></issues>",
+      "expected": {
+        "outcome": "success",
+        "value": [
+          "bpt6kfixture1",
+          "bpt6kfixture2"
+        ]
+      }
+    },
+    {
+      "id": "issues-invalid-day",
+      "operation": "issues",
+      "origin": "synthetic",
+      "status": 200,
+      "media_type": "application/xml",
+      "body": "<issues><issue ark=\"bpt6kfixture1\" dayOfYear=\"367\"/></issues>",
+      "expected": {
+        "outcome": "invalid-response"
+      }
+    }
+  ]
+}
