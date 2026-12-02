@@ -9,6 +9,7 @@ from typing import Literal, Self, cast
 import httpx
 
 from ._artifact_sources import BASE_URL, alto_request, image_url, metadata_request, text_url
+from ._pagination import TraversalGuard
 from .agent import CapabilitySpec
 from .agent import capabilities as capability_contracts
 from .ark import ark_uri, normalize_ark
@@ -465,7 +466,10 @@ class Gallica:
                 "maximumRecords": str(maximum_records),
             },
         )
-        return parse_sru(response.text, fallback_query=query)
+        return parse_sru(
+            response.text, fallback_query=query,
+            start_record=start_record, maximum_records=maximum_records,
+        )
 
     def categories(self, query: str) -> Categories:
         """Return Categories refinements for an SRU/CQL query."""
@@ -490,11 +494,16 @@ class Gallica:
             raise ValueError("page_size must be between 1 and 50")
         yielded = 0
         start_record = 1
+        guard = TraversalGuard("SRU")
         while True:
             requested = page_size if limit is None else min(page_size, limit - yielded)
             if requested <= 0:
                 return
             page = self.search(query, start_record=start_record, maximum_records=requested)
+            guard.observe(
+                start=start_record, total=page.total,
+                records=[record.as_dict() for record in page.records], maximum=requested,
+            )
             if not page.records:
                 return
             for record in page.records:
@@ -558,7 +567,9 @@ class Gallica:
                 raise ValueError("start_result must be >= 1")
             params["startResult"] = str(start_result)
         response = self._transport.get(f"{BASE_URL}/services/ContentSearch", params=params)
-        return parse_content_search(response.text, fallback_query=query)
+        return parse_content_search(
+            response.text, fallback_query=query, start_result=start_result or 1
+        )
 
     def _alto(self, ark: str, view: int) -> bytes:
         if view < 1:
