@@ -88,11 +88,11 @@ def test_public_iiif_presentation_manifest() -> None:
             )
             return
 
-        assert manifest.version == "2"
+        assert manifest.version in {"2", "3"}
         assert manifest.identifier is not None
         assert manifest.context
         assert manifest.canvas_count is not None
         assert manifest.canvas_count > 0
-        assert "presentation/2" in " ".join(manifest.context).lower()
+        assert f"presentation/{manifest.version}/" in " ".join(manifest.context).lower()
 
     record_live_evidence("live.iiif_presentation", service_outcome="operational")
