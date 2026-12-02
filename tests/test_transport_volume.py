@@ -170,3 +170,27 @@ def test_invalid_byte_limits(value: int) -> None:
         Transport(max_response_bytes=value)
     with pytest.raises(ValueError, match="image_window_bytes"):
         RequestLimiter(image_window_bytes=value)
+
+
+def test_oversized_429_retains_status_and_shared_cooldown() -> None:
+    clock = Clock()
+    limiter = RequestLimiter(intervals={}, clock=clock.read, sleeper=clock.sleep)
+    stream = Chunks([b"too much"])
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/SRU":
+            return httpx.Response(
+                429, headers={"Content-Length": "8", "Retry-After": "9"}, stream=stream
+            )
+        return httpx.Response(200, content=b"ok")
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        first = Transport(client=http, limiter=limiter, retries=0, max_response_bytes=4)
+        second = Transport(client=http, limiter=limiter)
+        with pytest.raises(httpx.HTTPStatusError) as caught:
+            first.get(SEARCH)
+        assert caught.value.response.status_code == 429
+        assert caught.value.response.extensions["gallica_body_discarded"] is True
+        assert second.get(INFO).content == b"ok"
+    assert stream.read_count == 0
+    assert clock.sleeps == [9]
