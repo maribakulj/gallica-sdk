@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING
 
+from ._pagination import TraversalGuard
 from .models import (
     ContentSearchItem,
     ContentSearchResults,
@@ -81,11 +82,16 @@ class Document:
 
         yielded = 0
         start_result = 1
+        guard = TraversalGuard("ContentSearch")
         while True:
             result_page = self.search_text(
                 query,
                 page=page,
                 start_result=start_result,
+            )
+            guard.observe(
+                start=start_result, total=result_page.total,
+                records=[asdict(item) for item in result_page.items], maximum=10,
             )
             if not result_page.items:
                 return
