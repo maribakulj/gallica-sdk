@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "kind": "live-resource-selection-plan",
+  "provenance": "Identifiers are taken from checked-in historical live tests, not newly acquired or independently verified records.",
+  "last_attempt": {
+    "date": "2026-12-02",
+    "run_url": "https://github.com/maribakulj/gallica-sdk/actions/runs/46855839491",
+    "outcome": "runner-access-restricted",
+    "diagnostic_artifact": "https://github.com/maribakulj/gallica-sdk/actions/runs/46855839491/artifacts/15590168514"
+  },
+  "target_strata": [
+    {
+      "id": "ocr-monographs",
+      "target": 6
+    },
+    {
+      "id": "manuscripts",
+      "target": 5
+    },
+    {
+      "id": "periodicals",
+      "target": 6
+    },
+    {
+      "id": "iconographic",
+      "target": 5
+    },
+    {
+      "id": "without-ocr",
+      "target": 4
+    },
+    {
+      "id": "complex-pagination",
+      "target": 5
+    },
+    {
+      "id": "iiif-variants",
+      "target": 5
+    },
+    {
+      "id": "unavailable-or-atypical",
+      "target": 4
+    }
+  ],
+  "seeds": [
+    {
+      "ark": "bpt6k5738219s",
+      "roles": [
+        "pagination",
+        "metadata"
+      ],
+      "source": "test_public_gallica_pagination / test_public_gallica_oai_record",
+      "status": "historical-test-seed",
+      "stratum": null,
+      "captures": []
+    },
+    {
+      "ark": "bpt6k97540464",
+      "roles": [
+        "toc-tei"
+      ],
+      "source": "test_public_gallica_toc",
+      "status": "historical-test-seed",
+      "stratum": null,
+      "captures": []
+    },
+    {
+      "ark": "bpt6k5619759j",
+      "roles": [
+        "alto",
+        "image",
+        "corpus"
+      ],
+      "source": "test_public_gallica_alto / test_public_gallica_corpus_page_artifacts",
+      "status": "historical-test-seed",
+      "stratum": null,
+      "captures": []
+    },
+    {
+      "ark": "btv1b53066668g",
+      "roles": [
+        "iiif-info",
+        "iiif-image"
+      ],
+      "source": "test_public_gallica_iiif_info / test_public_gallica_iiif_image",
+      "status": "historical-test-seed",
+      "stratum": null,
+      "captures": []
+    },
+    {
+      "ark": "bpt6k5460422k",
+      "roles": [
+        "text",
+        "content-search",
+        "metadata"
+      ],
+      "source": "test_public_gallica_text_access / test_public_gallica_content_search / test_public_gallica_corpus_v1",
+      "status": "historical-test-seed",
+      "stratum": null,
+      "captures": []
+    },
+    {
+      "ark": "cb32798952c",
+      "roles": [
+        "periodical-resolution"
+      ],
+      "source": "test_public_gallica_issues",
+      "status": "historical-test-seed",
+      "stratum": null,
+      "captures": []
+    },
+    {
+      "ark": "bpt6k5509212w",
+      "roles": [
+        "expected-dated-issue"
+      ],
+      "source": "test_public_gallica_issues",
+      "status": "historical-test-seed",
+      "stratum": null,
+      "captures": []
+    },
+    {
+      "ark": "btv1b550076223",
+      "roles": [
+        "iiif-presentation"
+      ],
+      "source": "test_public_iiif_presentation_manifest",
+      "status": "historical-test-seed",
+      "stratum": null,
+      "captures": []
+    }
+  ],
+  "verified_captures": []
+}
