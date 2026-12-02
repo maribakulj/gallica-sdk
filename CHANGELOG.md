@@ -18,6 +18,7 @@ The project follows semantic versioning for public release candidates and releas
 
 ### Fixed
 
+- SRU and ContentSearch validate requested page sizes/offsets and reject premature empty pages. Iterators reject changing totals and repeated indistinguishable pages rather than silently ending an incomplete traversal. SRU validates optional record/continuation positions against the returned page; no snapshot guarantee is implied.
 - Default transports share process-local cumulative request pacing across global, search, document, IIIF Presentation, text and HD image dimensions. Every retry reserves a slot. Explicit legacy intervals remain instance-local.
 - Bound retry counts and retry waits, reject invalid settings, propagate finite HTTP 429 cooldowns across shared clients and fail without retrying early when the server wait exceeds the local budget. No claim of IP-wide or byte-quota enforcement.
 - Separate SRU, Pagination, Toc, OAIRecord, ALTO, IIIF information/image, ContentSearch excerpts/geometry/iteration and Issues probes. Primitive contracts link only their corresponding evidence; corpus composition has separate evidence. Attestation contract revision 2 binds explicit fixture scopes and does not promote legacy aggregate observations.
