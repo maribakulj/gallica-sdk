@@ -37,6 +37,14 @@
 - [x] release-candidate workflow retaining the exact validated wheel/sdist artifacts;
 - [x] desired `main` repository ruleset versioned and tested in `repository-policy/main-ruleset.json`.
 
+## Stabilization gate (2026-12-02)
+
+The audit correction stack has not been merged into `main`. The pagination-branch CI at commit `7a4d9440457454a5eb880c6a6328e35f01fa73aa` ran 292 deterministic tests with 91.39% coverage, passed Ruff/mypy and Python 3.11–3.14, Windows/macOS smoke checks and package validation. The same [run](https://github.com/maribakulj/gallica-sdk/actions/runs/46855839491) failed live and notebook jobs. Eleven independent primitive live probes returned HTTP 403. Three live tests passed, including expected access-denial handling; this is not proof of service availability.
+
+The [reference corpus protocol](reference-corpus.md) distinguishes 40 synthetic response cases and workflow tests from the still-unacquired target of 40 real resources. The new reference branch has not yet been validated. Do not equate synthetic fixtures with recorded responses or promote the current candidate based on offline coverage alone.
+
+Before release, review the full stacked diff, resolve CI regressions, integrate reviewed PRs in dependency order, confirm quota policy with authoritative documentation, obtain authorized live validation and real-resource captures, and re-run the release checks against the exact integrated candidate. Do not publish or tag from a draft correction branch. Current request pacing and byte limits are local process policies, not IP-wide hard guarantees.
+
 ## Blocking the first stable public release
 
 - [ ] apply the desired repository ruleset or equivalent branch protection to `main` and verify that GitHub enforces it;
