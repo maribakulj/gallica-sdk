@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import re
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
@@ -16,15 +18,57 @@ from .models import (
 )
 
 _DC_NS = "http://purl.org/dc/elements/1.1/"
+_LATIN1_DECLARATION_RE = re.compile(
+    rb"""^(\s*<\?xml[^>]*?encoding\s*=\s*["'])(iso-8859-1|latin-?1)(["'])""",
+    re.IGNORECASE,
+)
+_LINE_BREAK_RE = re.compile(r"[ \t]*<br\s*/?>", re.IGNORECASE)
+_PAGE_BREAK_RE = re.compile(r"\s*</br>\s*", re.IGNORECASE)
 
 
 def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _parse_xml(xml: str, *, expected_root: str) -> ET.Element:
+def fix_declared_encoding(content: bytes) -> bytes:
+    """Correct an XML declaration that announces ISO-8859-1 for UTF-8 content.
+
+    Some Gallica services label UTF-8 documents as ISO-8859-1, which turns every
+    accented character into mojibake when the declaration is trusted. Only the
+    declaration is rewritten, and only when the body is valid UTF-8 containing
+    non-ASCII bytes (genuine ISO-8859-1 French text is not valid UTF-8).
+    """
+    match = _LATIN1_DECLARATION_RE.match(content)
+    if match is None or content.isascii():
+        return content
     try:
-        root = ET.fromstring(xml)
+        content.decode("utf-8")
+    except UnicodeDecodeError:
+        return content
+    return match.group(1) + b"UTF-8" + match.group(3) + content[match.end() :]
+
+
+def plain_text(raw: str) -> str:
+    """Convert Gallica ``texteBrut`` markup into plain text.
+
+    Lines end with ``<br/>`` and pages are separated by ``</BR>``. Lines become
+    ``\n`` and pages are separated by a form feed (``\f``). Other characters are
+    kept as they are, since OCR text may itself contain ``<``.
+    """
+    pages = []
+    for page in _PAGE_BREAK_RE.split(raw):
+        text = _LINE_BREAK_RE.sub("\n", page)
+        text = "\n".join(line.rstrip() for line in text.split("\n")).strip("\n")
+        pages.append(text)
+    while pages and not pages[-1]:
+        pages.pop()
+    return "\f".join(pages)
+
+
+def _parse_xml(xml: str | bytes, *, expected_root: str) -> ET.Element:
+    payload = fix_declared_encoding(xml) if isinstance(xml, bytes) else xml
+    try:
+        root = ET.fromstring(payload)
     except ET.ParseError as exc:
         raise GallicaResponseError(f"invalid XML response for {expected_root}") from exc
     if _local_name(root.tag) != expected_root:
@@ -32,6 +76,16 @@ def _parse_xml(xml: str, *, expected_root: str) -> ET.Element:
             f"unexpected XML root {_local_name(root.tag)!r}; expected {expected_root!r}"
         )
     return root
+
+
+def _xml_text(xml: str | bytes) -> str:
+    if isinstance(xml, str):
+        return xml
+    fixed = fix_declared_encoding(xml)
+    try:
+        return fixed.decode("utf-8")
+    except UnicodeDecodeError:
+        return fixed.decode("latin-1")
 
 
 def _dc_record(element: ET.Element) -> DublinCoreRecord:
@@ -44,7 +98,7 @@ def _dc_record(element: ET.Element) -> DublinCoreRecord:
     return DublinCoreRecord({name: tuple(items) for name, items in values.items()})
 
 
-def parse_sru(xml: str, *, fallback_query: str) -> SearchResults:
+def parse_sru(xml: str | bytes, *, fallback_query: str) -> SearchResults:
     root = _parse_xml(xml, expected_root="searchRetrieveResponse")
     total = 0
     query = fallback_query
@@ -62,10 +116,10 @@ def parse_sru(xml: str, *, fallback_query: str) -> SearchResults:
         elif name == "dc" and element.tag.endswith("}dc"):
             records.append(_dc_record(element))
 
-    return SearchResults(query=query, total=total, records=tuple(records), raw_xml=xml)
+    return SearchResults(query=query, total=total, records=tuple(records), raw_xml=_xml_text(xml))
 
 
-def parse_oai_record(xml: str, *, ark: str) -> DocumentMetadata:
+def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
     root = _parse_xml(xml, expected_root="results")
     dc_element: ET.Element | None = None
     indexing_mode: str | None = None
@@ -89,7 +143,7 @@ def parse_oai_record(xml: str, *, ark: str) -> DocumentMetadata:
         record=record,
         indexing_mode=indexing_mode,
         ocr_quality=ocr_quality,
-        raw_xml=xml,
+        raw_xml=_xml_text(xml),
     )
 
 
@@ -141,7 +195,48 @@ def _legacy_alto_id(element: ET.Element | None) -> str | None:
     return value or None
 
 
-def parse_content_search(xml: str, *, fallback_query: str) -> ContentSearchResults:
+def _parse_content_search_json(content: str | bytes, *, fallback_query: str) -> ContentSearchResults:
+    try:
+        payload: object = json.loads(content)
+    except ValueError as exc:
+        raise GallicaResponseError("ContentSearch response is not valid JSON") from exc
+    if not isinstance(payload, dict):
+        raise GallicaResponseError("ContentSearch JSON response is not an object")
+    total = payload.get("countResults")
+    if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+        raise GallicaResponseError("ContentSearch countResults is not a non-negative integer")
+    raw_items = payload.get("items", [])
+    if not isinstance(raw_items, list):
+        raise GallicaResponseError("ContentSearch items is not an array")
+    items: list[ContentSearchItem] = []
+    for index, raw in enumerate(raw_items):
+        if not isinstance(raw, dict):
+            raise GallicaResponseError(f"ContentSearch item {index} is not an object")
+        page_id = raw.get("id")
+        content_html = raw.get("content")
+        items.append(
+            ContentSearchItem(
+                page_id=page_id if isinstance(page_id, str) and page_id else None,
+                content_html=content_html if isinstance(content_html, str) and content_html else None,
+                alto_id=None,
+                score=None,
+            )
+        )
+    query = payload.get("query")
+    raw_text = content if isinstance(content, str) else content.decode("utf-8", errors="replace")
+    return ContentSearchResults(
+        query=query.strip() if isinstance(query, str) and query.strip() else fallback_query,
+        total=total,
+        items=tuple(items),
+        raw_xml=raw_text,
+    )
+
+
+def parse_content_search(xml: str | bytes, *, fallback_query: str) -> ContentSearchResults:
+    """Parse a ContentSearch response, served either as XML or as JSON."""
+    head = xml.lstrip()[:1]
+    if head in ("{", b"{"):
+        return _parse_content_search_json(xml, fallback_query=fallback_query)
     root = _parse_xml(xml, expected_root="results")
     total_raw = root.attrib.get("countResults", "0")
     try:
@@ -190,7 +285,9 @@ def parse_content_search(xml: str, *, fallback_query: str) -> ContentSearchResul
             )
         )
 
-    return ContentSearchResults(query=query, total=total, items=tuple(items), raw_xml=xml)
+    return ContentSearchResults(
+        query=query, total=total, items=tuple(items), raw_xml=_xml_text(xml)
+    )
 
 
 def _pagination_optional_text(parent: ET.Element, name: str) -> str | None:
@@ -223,7 +320,7 @@ def _pagination_optional_bool(parent: ET.Element, name: str) -> bool | None:
     raise GallicaResponseError(f"Pagination {name} is not a boolean")
 
 
-def parse_pagination(xml: str) -> Pagination:
+def parse_pagination(xml: str | bytes) -> Pagination:
     root = _parse_xml(xml, expected_root="livre")
     structure = next(
         (element for element in root if _local_name(element.tag) == "structure"),
@@ -261,5 +358,5 @@ def parse_pagination(xml: str) -> Pagination:
         image_views=image_views,
         audio_views=_pagination_optional_int(structure, "nbVueAudio"),
         pages=tuple(pages),
-        raw_xml=xml,
+        raw_xml=_xml_text(xml),
     )

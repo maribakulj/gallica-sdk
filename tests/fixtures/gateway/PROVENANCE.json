@@ -1,0 +1,164 @@
+[
+  {
+    "file": "sru_search.xml",
+    "url": "https://openapi.bnf.fr/recherche/sru/gallica/1.0.0/sru?operation=searchRetrieve&version=1.2&query=dc.title+all+%22Etretat%22&startRecord=1&maximumRecords=3",
+    "status": 200,
+    "content_type": "application/xml",
+    "size": 10093,
+    "sha256": "79528fc79aeb4fc75daa606d184951987699afb76b482320abcca174234ed731",
+    "captured_at": "2026-12-04T23:32:58Z"
+  },
+  {
+    "file": "sru_invalid_query.xml",
+    "url": "https://openapi.bnf.fr/recherche/sru/gallica/1.0.0/sru?operation=searchRetrieve&version=1.2&query=dc.title+all+%22&maximumRecords=1",
+    "status": 500,
+    "content_type": "application/json; charset=UTF-8",
+    "size": 163,
+    "sha256": "535c9aaf0d157aca3c9688bfc38d6fbad0a822eef40cd42a9914488e662a837c",
+    "captured_at": "2026-12-04T23:33:01Z"
+  },
+  {
+    "file": "categories.json",
+    "url": "https://openapi.bnf.fr/recherche/sru/gallica/1.0.0/categories?SRU=%28dc.title+all+%22Etretat%22%29",
+    "status": 200,
+    "content_type": "application/json;charset=UTF-8",
+    "size": 8557,
+    "sha256": "32582013546337081058121520cb4f6d20ec1300489e67d3adde6c541a10d7d4",
+    "captured_at": "2026-12-04T23:33:04Z"
+  },
+  {
+    "file": "oairecord.xml",
+    "url": "https://openapi.bnf.fr/document/oaidc/gallica/1.0.0/OAIRecord?ark=ark%3A%2F12148%2Fbpt6k5738219s",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 3230,
+    "sha256": "166072ab005788f1c5d802ce25b404ddb9e0e1d7d7a891533620d4545c763431",
+    "captured_at": "2026-12-04T23:33:07Z"
+  },
+  {
+    "file": "pagination.xml",
+    "url": "https://openapi.bnf.fr/document/pagination/gallica/1.0.0/Pagination?ark=ark%3A%2F12148%2Fbpt6k5738219s",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 87596,
+    "sha256": "4f31d1f9e017f31430d16a8f8d156a7d80be37d89faf29fb00108a298ecacb86",
+    "captured_at": "2026-12-04T23:33:12Z"
+  },
+  {
+    "file": "toc.xml",
+    "url": "https://openapi.bnf.fr/document/tdm/gallica/1.0.0/Toc?ark=ark%3A%2F12148%2Fbpt6k5738219s",
+    "status": 200,
+    "content_type": "application/xml",
+    "size": 659,
+    "sha256": "16185952e1050a6be55f6dd63115798137cb9b6b85fc914c60e722cc85d1e7e8",
+    "captured_at": "2026-12-04T23:33:15Z"
+  },
+  {
+    "file": "issues_years.xml",
+    "url": "https://openapi.bnf.fr/date/periodique/gallica/1.0.0/Issues?ark=ark%3A%2F12148%2Fcb344551004%2Fdate",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 218,
+    "sha256": "0e16b7762fe0bc71a61751e51fd7437db9bd245dc67eb54fb0fc1343ea39b9fe",
+    "captured_at": "2026-12-04T23:33:19Z"
+  },
+  {
+    "file": "issues_1840.xml",
+    "url": "https://openapi.bnf.fr/date/periodique/gallica/1.0.0/Issues?ark=ark%3A%2F12148%2Fcb344551004%2Fdate&date=1840",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 7334,
+    "sha256": "d64f7249ba34daf72c203dff43bdf8b1758755bd5a7bb33dfee8c71634a89832",
+    "captured_at": "2026-12-04T23:33:24Z"
+  },
+  {
+    "file": "content_search_occurrences.json",
+    "url": "https://openapi.bnf.fr/occurence/texte/gallica/1.0.0/ContentSearch?ark=ark%3A%2F12148%2Fbpt6k5738219s&query=falaises",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 5311,
+    "sha256": "5d8069889d6e91118028065c3d60c7408e01e1cd78d5ee9b28d7960204bfd7c1",
+    "captured_at": "2026-12-04T23:33:27Z"
+  },
+  {
+    "file": "content_search_positions.xml",
+    "url": "https://openapi.bnf.fr/position/texte/gallica/1.0.0/ContentSearch?ark=ark%3A%2F12148%2Fbpt6k5738219s&query=Etretat&page=10",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 577,
+    "sha256": "5713d3de1dac6763796dc25875060855c54820bbb1b971865258c1ae8f39a1d6",
+    "captured_at": "2026-12-04T23:33:30Z"
+  },
+  {
+    "file": "text_view.txt",
+    "url": "https://openapi.bnf.fr/texte/brut/gallica/1.0.0/ark:/12148/bpt6k5738219s/f10.texteBrut",
+    "status": 200,
+    "content_type": "text/plain",
+    "size": 27,
+    "sha256": "c2580dc1ef532fbd705c1db0873fc4b119979d14aaf72cfd08ac34bf8d182e76",
+    "captured_at": "2026-12-04T23:33:34Z"
+  },
+  {
+    "file": "text_view_missing.json",
+    "url": "https://openapi.bnf.fr/texte/brut/gallica/1.0.0/ark:/12148/bpt6k5738219s/f99999.texteBrut",
+    "status": 200,
+    "content_type": "text/plain; charset=UTF-8",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "captured_at": "2026-12-04T23:33:37Z"
+  },
+  {
+    "file": "alto_prod.xml",
+    "url": "https://openapi.bnf.fr/texte/ocr/gallica/1.0.0/RequestDigitalElement?O=bpt6k5738219s&E=ALTO&Deb=10",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 4437,
+    "sha256": "2329950bad53151f5645e0058e6bd7c46b4c583a86b10e627dafc97272953dcc",
+    "captured_at": "2026-12-04T23:33:40Z"
+  },
+  {
+    "file": "iiif_info.json",
+    "url": "https://openapi.bnf.fr/image/iiif/gallica/1.0.0/image/v3/ark:/12148/bpt6k5738219s/f10/info.json",
+    "status": 200,
+    "content_type": "application/ld+json;profile=\"http://iiif.io/api/image/3/context.json\"; charset=UTF-8",
+    "size": 339,
+    "sha256": "c6a609b1f727937becb0e3fdf47fcd18246491e3ccd5795ff4bd586a141998a4",
+    "captured_at": "2026-12-04T23:33:45Z"
+  },
+  {
+    "file": "iiif_image.jpg",
+    "url": "https://openapi.bnf.fr/image/iiif/gallica/1.0.0/image/v3/ark:/12148/bpt6k5738219s/f10/full/200,/0/default.jpg",
+    "status": 200,
+    "content_type": "image/jpeg",
+    "size": 3609,
+    "sha256": "70fb6c295fbb12a446f6452e5da40957097c24e6a852e10cebfbea5f9893e86e",
+    "captured_at": "2026-12-04T23:33:48Z"
+  },
+  {
+    "file": "iiif_manifest.json",
+    "url": "https://openapi.bnf.fr/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/btv1b8427279v/manifest.json",
+    "status": 200,
+    "content_type": "application/ld+json;profile=\"http://iiif.io/api/presentation/3/context.json\"; charset=UTF-8",
+    "size": 57428,
+    "sha256": "7f1d6c0d7570f7b2138c4e5d5459231cf67a9cbc25e12731ec66abf7fcd4894d",
+    "captured_at": "2026-12-04T23:33:52Z"
+  },
+  {
+    "file": "iiif_alto.xml",
+    "url": "https://openapi.bnf.fr/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/bpt6k5738219s/f10/alto.xml",
+    "status": 200,
+    "content_type": "application/xml;charset=ISO-8859-1",
+    "size": 3701,
+    "sha256": "e5ffd1b66c923755e9e2e0ba304717315412a2f0f395c32406eead85a59b863a",
+    "captured_at": "2026-12-04T23:33:55Z"
+  },
+  {
+    "file": "precomputed_thumbnail.jpg",
+    "url": "https://openapi.bnf.fr/image/gallica/1.0.0/ark:/12148/btv1b8427279v/f1.thumbnail",
+    "status": 200,
+    "content_type": "image/jpeg;charset=UTF-8",
+    "size": 2912,
+    "sha256": "2a78b7d0654cb3ac01f50e3cbfc789736ff9ed2b69fe17862da279b213ec8fe0",
+    "captured_at": "2026-12-04T23:33:58Z"
+  }
+]

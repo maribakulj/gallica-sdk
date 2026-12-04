@@ -16,6 +16,7 @@ from .models import (
 
 if TYPE_CHECKING:
     from .client import Gallica
+    from .routes import PrecomputedSize
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +45,13 @@ class Document:
         return self._gallica._iiif_manifest(self.ark)
 
     def text(self) -> str:
-        """Return the document OCR text through Gallica's .texteBrut representation."""
+        """Return the OCR text of the whole document as plain text.
+
+        Lines are separated by ``\\n`` and pages by a form feed (``\\f``). This uses
+        the whole-document plain-text service, which the BnF marks as deprecated
+        and paces strictly; for large corpora prefer :meth:`Page.text` or
+        :meth:`Page.alto`.
+        """
         return self._gallica._text(self.ark)
 
     def search_text(
@@ -111,12 +118,24 @@ class Page:
     number: int
 
     def text(self) -> str:
-        """Return OCR text for this single Gallica view."""
-        return self._gallica._text(self.ark, start_view=self.number, nviews=1)
+        """Return the OCR text of this view as plain text (``""`` when it has none)."""
+        return self._gallica._text(self.ark, view=self.number)
 
     def alto(self) -> bytes:
-        """Return the raw ALTO XML bytes for this view."""
+        """Return the ALTO XML bytes of this view, as produced by the BnF.
+
+        When the service declares ISO-8859-1 for UTF-8 content, the XML declaration
+        is corrected to UTF-8; the content itself is never modified.
+        """
         return self._gallica._alto(self.ark, self.number)
+
+    def iiif_alto(self) -> bytes:
+        """Return the ALTO (Library of Congress ALTO v3) published with the IIIF manifest."""
+        return self._gallica._iiif_alto(self.ark, self.number)
+
+    def precomputed_image(self, size: PrecomputedSize = "thumbnail") -> bytes:
+        """Return one of the ready-made renditions: thumbnail, lowres, medres or highres."""
+        return self._gallica._precomputed_image(self.ark, self.number, size)
 
     def iiif_info(self) -> IIIFImageInfo:
         """Return typed IIIF Image API info.json metadata for this view."""

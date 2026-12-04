@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="no"?>
+<alto xmlns="http://bibnum.bnf.fr/ns/alto_prod" xmlns:xlink="http://www.w3.org/TR/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ID="alto.5738219" xsi:schemaLocation="http://bibnum.bnf.fr/ns/alto_prod http://bibnum.bnf.fr/ns/alto_prod.xsd">
+    <Description>
+        <MeasurementUnit>pixel</MeasurementUnit>
+        <sourceImageInformation>
+            <fileName>00000010.tif</fileName>
+        </sourceImageInformation>
+        <OCRProcessing ID="OCR_1">
+            <ocrProcessingStep>
+                <processingDateTime>2009-10-02</processingDateTime>
+                <processingStepDescription>[002_TOTAL_CHARS] TOTAL CAR. {14}</processingStepDescription>
+                <processingStepDescription>[003_TOTAL_CHARS_USED] TOTAL CAR. COMPTABILISES {13}</processingStepDescription>
+                <processingStepDescription>[004_TOTAL_CHARS_SUSPECTS_USED] TOTAL CAR. SUSPECTS COMPTABILISES {0}</processingStepDescription>
+                <processingStepDescription>[005_TOTAL_CHARS_UNUSED] TOTAL CAR. NON COMPTABILISES {1}</processingStepDescription>
+                <processingStepDescription>[006_TOTAL_CHARS_SUSPECTS_UNUSED] TOTAL CAR. SUSPECTS NON COMPTABILISES {1}</processingStepDescription>
+                <processingStepDescription>[007_TOTAL_STRINGS] TOTAL STRINGS {2}</processingStepDescription>
+                <processingStepDescription>[010_CHARS_NON-ISO] CARS NON-ISO {0}</processingStepDescription>
+                <processingStepDescription>[011_CHARS_PUNCTUATION] CARS PONCTUATION {1}</processingStepDescription>
+                <processingStepDescription>[012_CHARS_DIGITS] CARS CHIFFRES {0}</processingStepDescription>
+                <processingStepDescription>[013_CHARS_SUSPECT] CARS SUSPECTS {1}</processingStepDescription>
+                <processingStepDescription>[021_CHARS_UNUSED_BY_CHAR] CARS NC PAR SA CATEGORIE {1}</processingStepDescription>
+                <processingStepDescription>[022_CHARS_UNUSED_BY_BLOCK] CARS NC PAR SON BLOC {0}</processingStepDescription>
+                <processingStepDescription>TOB 92.855 %</processingStepDescription>
+                <processingStepDescription>TOP 100 %</processingStepDescription>
+                <processingStepSettings>OCR BRUT 86.355 %</processingStepSettings>
+                <processingSoftware>
+                    <softwareCreator>Isako ©</softwareCreator>
+                    <softwareName>Isako © - Document Conversion System [DCS]®</softwareName>
+                    <softwareVersion>1.0.5.4</softwareVersion>
+                    <applicationDescription>Intelligent content detection, conversion and structuring for Books, Dictionaries, Periodicals, Newspapers and Magazines. Document Conversion System DCS®. Keywords : OCR, Mets / ALTO, METAe, Library of Congress, British Library , Bibliothèque Nationale de France</applicationDescription>
+                </processingSoftware>
+            </ocrProcessingStep>
+        </OCRProcessing>
+    </Description>
+    <Styles>
+        <TextStyle FONTFAMILY="TIMES NEW ROMAN" FONTSIZE="19" ID="TXT_1"/>
+        <ParagraphStyle ALIGN="Left" ID="TXT_2"/>
+    </Styles>
+    <Layout>
+        <Page HEIGHT="2103" ID="PAG_00000010" PHYSICAL_IMG_NR="1" WIDTH="1252">
+            <PrintSpace HEIGHT="70" HPOS="110" ID="PAG_00000010_PrintSpace" VPOS="882" WIDTH="808">
+                <TextBlock HEIGHT="70" HPOS="110" ID="PAG_00000010_TB000001" STYLEREFS="TXT_2" VPOS="882" WIDTH="808">
+                    <TextLine HEIGHT="70" HPOS="110" ID="PAG_00000010_TL000001" STYLEREFS="TXT_1" VPOS="882" WIDTH="808">
+                        <String CONTENT="PLAGE" HEIGHT="56" HPOS="110" ID="PAG_00000010_ST000001" STYLEREFS="TXT_1" VPOS="896" WC="1" WD="true" WIDTH="266"/>
+                        <SP HPOS="375" ID="PAG_00000010_SP000001" VPOS="896" WIDTH="73"/>
+                        <String CONTENT="D'ÉTRETAT" HEIGHT="70" HPOS="447" ID="PAG_00000010_ST000002" STYLEREFS="TXT_1" VPOS="882" WC="0.99" WD="false" WIDTH="471"/>
+                    </TextLine>
+                </TextBlock>
+            </PrintSpace>
+        </Page>
+    </Layout>
+    <!-- ### COVERAGE INFO START ###
+	<CoverageInfo>
+		<BLOCKS>
+			<BLOCK Id="PAG_00000010_CB000001" Type="Text" HEIGHT="74" WIDTH="839" HPOS="95" VPOS="882" ProcIndex="1" ProcParams="" ProcId="OriginalBlocks_Out_2" />
+		</BLOCKS>
+	</CoverageInfo>
+### COVERAGE INFO END ### -->
+</alto>

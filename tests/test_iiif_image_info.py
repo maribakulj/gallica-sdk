@@ -57,7 +57,9 @@ def test_iiif_image_info_detects_v2_and_preserves_raw_json() -> None:
     assert info.width == 1200
     assert info.height == 1800
     assert info.raw_json == response.text
-    assert transport.last_url == "https://gallica.bnf.fr/iiif/ark:/12148/bpt6k1/f1/info.json"
+    assert transport.last_url == (
+        "https://openapi.bnf.fr/image/iiif/gallica/1.0.0/image/v3/ark:/12148/bpt6k1/f1/info.json"
+    )
 
 
 def test_iiif_image_info_detects_v3() -> None:
