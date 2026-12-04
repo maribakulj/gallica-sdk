@@ -66,7 +66,7 @@ def test_document_and_page_vertical_slice() -> None:
 
     image_call = next(call for call in transport.calls if "/iiif/" in call[0] and not call[0].endswith("info.json"))
     assert "/full/1000,/0/native.jpg" in image_call[0]
-    assert image_call[2] == "default"
+    assert image_call[2] == "iiif_image"
 
 
 def test_search_returns_typed_repeated_dublin_core_records() -> None:
@@ -89,8 +89,8 @@ def test_search_returns_typed_repeated_dublin_core_records() -> None:
         raise AssertionError("maximum_records=51 should be rejected")
 
 
-def test_hd_image_uses_hd_rate_bucket() -> None:
+def test_every_image_width_uses_the_image_volume_bucket() -> None:
     transport = FakeTransport()
     gallica = Gallica(transport=transport)  # type: ignore[arg-type]
     gallica.document("bpt6k5738219s").page(1).image(width=3000)
-    assert transport.calls[-1][2] == "iiif_hd"
+    assert transport.calls[-1][2] == "iiif_image"

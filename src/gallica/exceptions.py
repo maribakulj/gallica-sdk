@@ -1,6 +1,98 @@
+"""Exceptions raised by gallica-sdk.
+
+Every error raised by the SDK for a network, HTTP or payload problem derives from
+:class:`GallicaError`, so callers never need to import ``httpx`` to handle them.
+Invalid arguments are still reported with :class:`ValueError` before any request.
+"""
+
+from __future__ import annotations
+
+
 class GallicaError(Exception):
     """Base exception for errors detected by gallica-sdk."""
 
+    #: Whether repeating the same request later may succeed.
+    retryable: bool = False
+
+
+class GallicaConnectionError(GallicaError):
+    """The service could not be reached (DNS, TLS, connection reset, timeout)."""
+
+    retryable = True
+
+
+class GallicaHTTPError(GallicaError):
+    """The service answered with an HTTP error status."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int,
+        url: str,
+        reference: str | None = None,
+        detail: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.url = url
+        #: Error reference returned by the service, useful when reporting a problem.
+        self.reference = reference
+        #: Short service-provided explanation, when one was returned.
+        self.detail = detail
+
+
+class GallicaNotFoundError(GallicaHTTPError):
+    """The requested document, view or resource does not exist (HTTP 404)."""
+
+
+class GallicaGoneError(GallicaHTTPError):
+    """The document was withdrawn and is no longer available online (HTTP 410)."""
+
+
+class GallicaAccessError(GallicaHTTPError):
+    """Access to the document is restricted (HTTP 401 or 403)."""
+
+
+class GallicaBlockedError(GallicaAccessError):
+    """The request was intercepted by an anti-bot challenge instead of the service."""
+
+
+class GallicaRateLimitError(GallicaHTTPError):
+    """The service asked the client to slow down (HTTP 429) for longer than allowed."""
+
+    retryable = True
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int,
+        url: str,
+        retry_after: float | None = None,
+        reference: str | None = None,
+        detail: str | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            status_code=status_code,
+            url=url,
+            reference=reference,
+            detail=detail,
+        )
+        #: Seconds the service asked to wait, when it said so.
+        self.retry_after = retry_after
+
+
+class GallicaServerError(GallicaHTTPError):
+    """The service failed with an HTTP 5xx status."""
+
+    retryable = True
+
 
 class GallicaResponseError(GallicaError):
-    """Raised when Gallica returns an HTTP success with an invalid payload."""
+    """The service answered successfully but the payload is not what was expected."""
+
+
+class GallicaQueryError(GallicaResponseError):
+    """The service rejected a search query and returned a diagnostic."""

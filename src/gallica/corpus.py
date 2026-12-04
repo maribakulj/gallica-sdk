@@ -9,10 +9,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, cast
 
-import httpx
-
 from ._version import __version__
 from .ark import normalize_ark
+from .exceptions import GallicaError
 
 if TYPE_CHECKING:
     from .client import Gallica
@@ -21,7 +20,6 @@ CorpusStatus = Literal["success", "error", "skipped"]
 ArtifactKind = Literal["metadata", "text", "alto", "image"]
 _ARTIFACT_CONTRACT_VERSION = 1
 _MANIFEST_VERSION = 2
-_RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
 
 
 @dataclass(frozen=True, slots=True)
@@ -291,10 +289,7 @@ class Corpus:
         )
 
     @staticmethod
-    def _failure_for(request: _ArtifactRequest, exc: Exception) -> CorpusArtifactFailure:
-        retryable = isinstance(exc, httpx.TransportError)
-        if isinstance(exc, httpx.HTTPStatusError):
-            retryable = exc.response.status_code in _RETRYABLE_HTTP_STATUSES
+    def _failure_for(request: _ArtifactRequest, exc: GallicaError) -> CorpusArtifactFailure:
         return CorpusArtifactFailure(
             kind=request.kind,
             path=request.relative_path,
@@ -302,7 +297,7 @@ class Corpus:
             parameters=request.parameters,
             error_type=type(exc).__name__,
             message=str(exc),
-            retryable=retryable,
+            retryable=exc.retryable,
             sdk_version=__version__,
         )
 
@@ -440,7 +435,7 @@ class Corpus:
                 try:
                     self._fetch_artifact(request, doc)
                     current[request.relative_path] = self._record_for(request)
-                except Exception as exc:  # noqa: BLE001 - per-artifact isolation is the contract
+                except GallicaError as exc:
                     failure_details.append(self._failure_for(request, exc))
 
             item = CorpusItemResult(

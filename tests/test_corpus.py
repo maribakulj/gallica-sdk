@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from gallica.corpus import Corpus
+from gallica.exceptions import GallicaResponseError
 from gallica.models import DocumentMetadata, DublinCoreRecord
 
 
@@ -30,7 +31,7 @@ class FakeDocument:
     def metadata(self) -> DocumentMetadata:
         self.calls.append((self.ark, "metadata"))
         if self.ark == "badark":
-            raise RuntimeError("metadata unavailable")
+            raise GallicaResponseError("metadata unavailable")
         return DocumentMetadata(
             ark=self.ark,
             record=DublinCoreRecord(
@@ -156,7 +157,7 @@ def test_corpus_failure_does_not_stop_following_arks(tmp_path: Path) -> None:
     report = corpus.fetch(tmp_path, metadata=True)
     assert len(report.failures) == 1
     assert report.failures[0].ark == "badark"
-    assert "RuntimeError" in (report.failures[0].error or "")
+    assert "GallicaResponseError" in (report.failures[0].error or "")
     assert len(report.successes) == 1
     assert report.successes[0].ark == "bpt6k2"
     assert (tmp_path / "documents" / "bpt6k2" / "metadata.json").is_file()

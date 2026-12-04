@@ -59,7 +59,7 @@ def test_categories_exposes_typed_values_and_cql_mapping() -> None:
         (
             "https://gallica.bnf.fr/services/Categories",
             {"SRU": '(gallica all "toto")'},
-            "default",
+            "search",
         )
     ]
 
