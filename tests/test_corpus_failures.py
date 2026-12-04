@@ -3,9 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import httpx
+import pytest
 
 from gallica.corpus import Corpus
+from gallica.exceptions import GallicaConnectionError, GallicaResponseError
 from gallica.models import DocumentMetadata, DublinCoreRecord
+from gallica.transport import http_error
 
 
 def _metadata(ark: str) -> DocumentMetadata:
@@ -30,7 +33,7 @@ class MetadataFailureDocument:
 
     def metadata(self) -> DocumentMetadata:
         self.calls.append("metadata")
-        raise ValueError("metadata malformed")
+        raise GallicaResponseError("metadata malformed")
 
     def text(self) -> str:
         self.calls.append("text")
@@ -57,8 +60,7 @@ class FlakyTextDocument:
     def text(self) -> str:
         self.owner.calls.append("text")
         if self.owner.fail_text:
-            request = httpx.Request("GET", "https://gallica.bnf.fr/ark:/12148/example.texteBrut")
-            raise httpx.ConnectError("temporary connection failure", request=request)
+            raise GallicaConnectionError("temporary connection failure")
         return "OCR recovered on retry"
 
 
@@ -89,11 +91,11 @@ def test_failure_of_one_artifact_does_not_hide_later_artifacts(tmp_path: Path) -
     assert len(item.failure_details) == 1
     failure = item.failure_details[0]
     assert failure.kind == "metadata"
-    assert failure.error_type == "ValueError"
+    assert failure.error_type == "GallicaResponseError"
     assert failure.message == "metadata malformed"
     assert failure.retryable is False
     assert item.retryable is False
-    assert "metadata: ValueError" in (item.error or "")
+    assert "metadata: GallicaResponseError" in (item.error or "")
 
 
 def test_resume_reuses_successes_and_retries_only_failed_artifacts(tmp_path: Path) -> None:
@@ -124,8 +126,7 @@ def test_http_status_failure_classifies_only_transient_statuses_as_retryable(tmp
 
         def metadata(self) -> DocumentMetadata:
             request = httpx.Request("GET", "https://gallica.bnf.fr/services/OAIRecord")
-            response = httpx.Response(self.status, request=request)
-            raise httpx.HTTPStatusError("status failure", request=request, response=response)
+            raise http_error(httpx.Response(self.status, request=request))
 
     class StatusGallica:
         def __init__(self, status: int) -> None:
@@ -139,3 +140,17 @@ def test_http_status_failure_classifies_only_transient_statuses_as_retryable(tmp
 
     assert transient.fetch(tmp_path / "transient", metadata=True).failures[0].retryable is True
     assert permanent.fetch(tmp_path / "permanent", metadata=True).failures[0].retryable is False
+
+
+def test_programming_errors_are_not_recorded_as_artifact_failures(tmp_path: Path) -> None:
+    class BrokenDocument:
+        def metadata(self) -> DocumentMetadata:
+            raise TypeError("bug in caller code")
+
+    class BrokenGallica:
+        def document(self, ark: str) -> BrokenDocument:
+            return BrokenDocument()
+
+    corpus = Corpus(BrokenGallica(), ["bpt6k1"])  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="bug in caller code"):
+        corpus.fetch(tmp_path, metadata=True)

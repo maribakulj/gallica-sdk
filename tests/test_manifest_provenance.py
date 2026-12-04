@@ -4,11 +4,14 @@ import json
 from pathlib import Path
 
 from gallica.corpus import Corpus
+from gallica.exceptions import GallicaServerError
 
 
 class FailingPage:
     def image(self, *, width: int = 1000, fmt: str = "jpg") -> bytes:
-        raise RuntimeError(f"image failed at width={width} fmt={fmt}")
+        raise GallicaServerError(
+            f"image failed at width={width} fmt={fmt}", status_code=500, url="https://example.test/"
+        )
 
 
 class FailingDocument:

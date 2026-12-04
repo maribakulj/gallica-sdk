@@ -51,18 +51,18 @@ class FakeTransport:
         raise AssertionError(f"Unexpected URL: {url}")
 
 
-def test_document_and_page_text_use_text_rate_bucket() -> None:
+def test_document_and_page_text_use_their_own_rate_buckets() -> None:
     transport = FakeTransport()
     gallica = Gallica(transport=transport)  # type: ignore[arg-type]
     doc = gallica.document("bpt6k5460422k")
 
     assert doc.text() == "OCR text"
     assert transport.calls[-1][0].endswith("bpt6k5460422k.texteBrut")
-    assert transport.calls[-1][2] == "text"
+    assert transport.calls[-1][2] == "text_document"
 
     assert doc.page(3).text() == "OCR text"
     assert transport.calls[-1][0].endswith("bpt6k5460422k/f3n1.texteBrut")
-    assert transport.calls[-1][2] == "text"
+    assert transport.calls[-1][2] == "text_view"
 
 
 def test_content_search_preserves_legacy_alto_id_and_parameters() -> None:

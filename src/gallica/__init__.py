@@ -21,7 +21,19 @@ from .evidence import (
     evidence_freshness,
     load_evidence_attestation,
 )
-from .exceptions import GallicaError, GallicaResponseError
+from .exceptions import (
+    GallicaAccessError,
+    GallicaBlockedError,
+    GallicaConnectionError,
+    GallicaError,
+    GallicaGoneError,
+    GallicaHTTPError,
+    GallicaNotFoundError,
+    GallicaQueryError,
+    GallicaRateLimitError,
+    GallicaResponseError,
+    GallicaServerError,
+)
 from .models import (
     CATEGORY_CQL_FIELDS,
     Categories,
@@ -41,6 +53,7 @@ from .models import (
 from .operational import OperationalContract, operational_contract, operational_contracts
 from .periodical import Periodical
 from .reference import ReferenceSpec, programmable_reference
+from .transport import RateLimiter, Transport, shared_rate_limiter
 
 __all__ = [
     "CATEGORY_CQL_FIELDS",
@@ -64,8 +77,17 @@ __all__ = [
     "EvidenceFreshness",
     "EvidenceSpec",
     "Gallica",
+    "GallicaAccessError",
+    "GallicaBlockedError",
+    "GallicaConnectionError",
     "GallicaError",
+    "GallicaGoneError",
+    "GallicaHTTPError",
+    "GallicaNotFoundError",
+    "GallicaQueryError",
+    "GallicaRateLimitError",
     "GallicaResponseError",
+    "GallicaServerError",
     "IIIFImageInfo",
     "IIIFPresentationManifest",
     "OperationalContract",
@@ -73,9 +95,11 @@ __all__ = [
     "Pagination",
     "PaginationPage",
     "Periodical",
+    "RateLimiter",
     "ReferenceSpec",
     "SearchResults",
     "TocDocument",
+    "Transport",
     "__version__",
     "build_evidence_attestation",
     "capabilities",
@@ -86,4 +110,5 @@ __all__ = [
     "operational_contract",
     "operational_contracts",
     "programmable_reference",
+    "shared_rate_limiter",
 ]

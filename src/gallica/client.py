@@ -399,6 +399,7 @@ class Gallica:
             raise ValueError("maximum_records must be between 1 and 50")
         response = self._transport.get(
             f"{BASE_URL}/SRU",
+            bucket="search",
             params={
                 "operation": "searchRetrieve",
                 "version": "1.2",
@@ -416,6 +417,7 @@ class Gallica:
         response = self._transport.get(
             f"{BASE_URL}/services/Categories",
             params={"SRU": f"({query})"},
+            bucket="search",
         )
         return _validate_categories(response, query=query)
 
@@ -483,13 +485,15 @@ class Gallica:
         root = f"{BASE_URL}/ark:/12148/{normalize_ark(ark)}"
         if start_view is None:
             url = f"{root}.texteBrut"
+            bucket = "text_document"
         else:
             if start_view < 1:
                 raise ValueError("start_view must be >= 1")
             if nviews is None or nviews < 1:
                 raise ValueError("nviews must be >= 1 when start_view is provided")
             url = f"{root}/f{start_view}n{nviews}.texteBrut"
-        return _validate_text(self._transport.get(url, bucket="text"))
+            bucket = "text_view"
+        return _validate_text(self._transport.get(url, bucket=bucket))
 
     def _content_search(
         self,
@@ -517,6 +521,7 @@ class Gallica:
         response = self._transport.get(
             f"{BASE_URL}/RequestDigitalElement",
             params={"O": normalize_ark(ark), "E": "ALTO", "Deb": str(view)},
+            bucket="alto",
         )
         return _validate_alto(response)
 
@@ -554,16 +559,6 @@ class Gallica:
         response = self._transport.get(f"{BASE_URL}/iiif/{ark_uri(ark)}/f{view}/info.json")
         return _validate_iiif_info(response)
 
-    @staticmethod
-    def _iiif_bucket(size: str) -> str:
-        if size == "full":
-            return "iiif_hd"
-        token = size.split(",", 1)[0].lstrip("!^")
-        try:
-            return "iiif_hd" if int(token) > 1000 else "default"
-        except ValueError:
-            return "default"
-
     def _image(
         self,
         ark: str,
@@ -583,5 +578,5 @@ class Gallica:
             f"{BASE_URL}/iiif/{ark_uri(ark)}/f{view}/full/"
             f"{quote(size, safe=',!^')}/0/native.{fmt}"
         )
-        response = self._transport.get(url, bucket=self._iiif_bucket(size))
+        response = self._transport.get(url, bucket="iiif_image")
         return _validate_image(response)
