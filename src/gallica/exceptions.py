@@ -96,3 +96,12 @@ class GallicaResponseError(GallicaError):
 
 class GallicaQueryError(GallicaResponseError):
     """The service rejected a search query and returned a diagnostic."""
+
+
+class GallicaIncompleteResultsError(GallicaResponseError):
+    """A paginated traversal ended before reaching the number of results announced."""
+
+    def __init__(self, message: str, *, expected: int, received: int) -> None:
+        super().__init__(message)
+        self.expected = expected
+        self.received = received

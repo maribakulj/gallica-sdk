@@ -153,8 +153,8 @@ def test_iiif_info_requires_dimensions() -> None:
 def test_issues_rejects_malformed_xml_and_wrong_root() -> None:
     malformed = Gallica(transport=StaticTransport(_response(b"<issues>")))  # type: ignore[arg-type]
     with pytest.raises(GallicaResponseError, match="not valid XML"):
-        malformed.periodical("cb1").issue(date(1937, 3, 25))
+        malformed.periodical("cb10").issue(date(1937, 3, 25))
 
     wrong_root = Gallica(transport=StaticTransport(_response(b"<html/>")))  # type: ignore[arg-type]
     with pytest.raises(GallicaResponseError, match="unexpected root"):
-        wrong_root.periodical("cb1").issue(date(1937, 3, 25))
+        wrong_root.periodical("cb10").issue(date(1937, 3, 25))

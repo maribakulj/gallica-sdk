@@ -58,6 +58,7 @@ EXPECTED_ROOT_EXPORTS = (
     "GallicaError",
     "GallicaGoneError",
     "GallicaHTTPError",
+    "GallicaIncompleteResultsError",
     "GallicaNotFoundError",
     "GallicaQueryError",
     "GallicaRateLimitError",
