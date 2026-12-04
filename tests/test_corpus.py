@@ -2,172 +2,359 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TypeVar
 
-from gallica.corpus import Corpus
-from gallica.exceptions import GallicaResponseError
-from gallica.models import DocumentMetadata, DublinCoreRecord
+import httpx
+import pytest
+
+from gallica import Gallica, Transport
+from gallica.corpus import JOURNAL_NAME, MANIFEST_NAME, Corpus, CorpusLockedError, _directory_lock
+from gallica.exceptions import GallicaNotFoundError, GallicaResponseError, GallicaServerError
+from gallica.models import DocumentMetadata, DublinCoreRecord, Pagination
+from gallica.routes import Routes
+
+T = TypeVar("T")
+
+PAGINATION_XML = (
+    '<?xml version="1.0" encoding="UTF-8"?><livre><structure><nbVueImages>3</nbVueImages>'
+    "</structure><pages>"
+    + "".join(f"<page><numero>{n}</numero><ordre>{n}</ordre></page>" for n in (1, 2, 3))
+    + "</pages></livre>"
+)
+
+
+class Crash(Exception):
+    """Stands for an interruption that is not a service error."""
 
 
 class FakePage:
-    def __init__(self, ark: str, number: int, calls: list[tuple[str, str]]) -> None:
-        self.ark = ark
+    def __init__(self, document: FakeDocument, number: int) -> None:
+        self.document = document
         self.number = number
-        self.calls = calls
+
+    def text(self) -> str:
+        return self.document.serve(f"text:{self.number}", f"Texte de la vue {self.number}")
 
     def alto(self) -> bytes:
-        self.calls.append((self.ark, f"alto:{self.number}"))
-        return f"<alto view='{self.number}'/>".encode()
+        return self.document.serve(f"alto:{self.number}", f"<alto v='{self.number}'/>".encode())
 
     def image(self, *, width: int = 1000, fmt: str = "jpg") -> bytes:
-        self.calls.append((self.ark, f"image:{self.number}:{width}:{fmt}"))
-        return f"JPEG {self.number} {width}".encode()
+        return self.document.serve(
+            f"image:{self.number}:{width}", f"JPEG {self.number} {width} {fmt}".encode()
+        )
 
 
 class FakeDocument:
-    def __init__(self, ark: str, calls: list[tuple[str, str]]) -> None:
+    def __init__(self, gallica: FakeGallica, ark: str) -> None:
+        self.gallica = gallica
         self.ark = ark
-        self.calls = calls
+
+    def serve(self, what: str, value: T) -> T:
+        key = f"{self.ark}:{what}"
+        self.gallica.calls.append(key)
+        failure = self.gallica.failures.get(key)
+        if failure is not None:
+            raise failure
+        return value
 
     def metadata(self) -> DocumentMetadata:
-        self.calls.append((self.ark, "metadata"))
-        if self.ark == "bpt6k0bad":
-            raise GallicaResponseError("metadata unavailable")
-        return DocumentMetadata(
-            ark=self.ark,
-            record=DublinCoreRecord(
-                fields={
-                    "title": (f"Title {self.ark}",),
-                    "identifier": (f"https://gallica.bnf.fr/ark:/12148/{self.ark}",),
-                }
+        return self.serve(
+            "metadata",
+            DocumentMetadata(
+                ark=self.ark,
+                record=DublinCoreRecord(fields={"title": (f"Titre {self.ark}",)}),
+                indexing_mode="OCR",
+                ocr_quality=95.0,
+                raw_xml="<results/>",
             ),
-            indexing_mode="OCR",
-            ocr_quality=95.0,
-            raw_xml="<results/>",
         )
 
-    def text(self) -> str:
-        self.calls.append((self.ark, "text"))
-        return f"Text for {self.ark}"
+    def pagination(self) -> Pagination:
+        from gallica.parsing import parse_pagination
+
+        return self.serve("pagination", parse_pagination(PAGINATION_XML))
 
     def page(self, number: int) -> FakePage:
-        return FakePage(self.ark, number, self.calls)
+        return FakePage(self, number)
 
 
 class FakeGallica:
+    routes = Routes()
+
     def __init__(self) -> None:
-        self.calls: list[tuple[str, str]] = []
+        self.calls: list[str] = []
+        self.failures: dict[str, BaseException] = {}
 
     def document(self, ark: str) -> FakeDocument:
-        return FakeDocument(ark, self.calls)
+        return FakeDocument(self, ark)
 
 
-def test_corpus_normalizes_and_deduplicates_arks() -> None:
-    corpus = Corpus(FakeGallica(), ["ark:/12148/bpt6k1", "bpt6k1", "bpt6k2"])  # type: ignore[arg-type]
+def _corpus(gallica: FakeGallica, *arks: str) -> Corpus:
+    return Corpus(gallica, arks)  # type: ignore[arg-type]
+
+
+def _journal(root: Path) -> list[dict[str, object]]:
+    events: list[dict[str, object]] = []
+    for line in (root / JOURNAL_NAME).read_text(encoding="utf-8").splitlines():
+        try:
+            events.append(json.loads(line))
+        except ValueError:
+            continue
+    return events
+
+
+def test_arks_are_normalized_and_deduplicated() -> None:
+    corpus = _corpus(FakeGallica(), "ark:/12148/bpt6k1", "bpt6k1", "bpt6k2")
     assert corpus.arks == ("bpt6k1", "bpt6k2")
+    assert len(corpus) == 2
 
 
-def test_corpus_fetch_writes_manifest_and_resumes(tmp_path: Path) -> None:
+def test_fetch_writes_files_journal_and_manifest(tmp_path: Path) -> None:
+    report = _corpus(FakeGallica(), "bpt6k1").fetch(tmp_path, text=True, alto=True, views=[2])
+
+    item = report.items[0]
+    document = tmp_path / "documents" / "bpt6k1"
+    assert item.status == "success"
+    assert json.loads((document / "metadata.json").read_text(encoding="utf-8"))["fields"] == {
+        "title": ["Titre bpt6k1"]
+    }
+    assert (document / "pages" / "2" / "text.txt").read_text(encoding="utf-8") == "Texte de la vue 2"
+    assert (document / "pages" / "2" / "alto.xml").read_bytes() == b"<alto v='2'/>"
+    assert item.text_paths == (str(document / "pages" / "2" / "text.txt"),)
+    assert [event["event"] for event in _journal(tmp_path)] == ["stored", "stored", "stored"]
+    summary = json.loads((tmp_path / MANIFEST_NAME).read_text(encoding="utf-8"))
+    assert summary["_manifest_version"] == 3
+    assert summary["status"] == "success"
+    assert report.journal_path == str(tmp_path / JOURNAL_NAME)
+
+
+def test_records_describe_provenance(tmp_path: Path) -> None:
+    report = _corpus(FakeGallica(), "bpt6k1").fetch(
+        tmp_path, metadata=False, text=True, images=True, views=[4], image_width=600
+    )
+
+    text, image = report.items[0].artifacts
+    assert text.source_url == (
+        "https://openapi.bnf.fr/texte/brut/gallica/1.0.0/ark:/12148/bpt6k1/f4.texteBrut"
+    )
+    assert text.media_type == "text/plain; charset=utf-8"
+    assert image.source_url.endswith("/ark:/12148/bpt6k1/f4/full/600,/0/default.jpg")
+    assert image.media_type == "image/jpeg"
+    assert image.retrieved_at.endswith("Z")
+    assert image.ark == "bpt6k1"
+    assert image.size == len(b"JPEG 4 600 jpg")
+
+
+def test_recorded_source_urls_are_the_urls_actually_requested(tmp_path: Path) -> None:
+    requested: list[str] = []
+    bodies = {
+        "OAIRecord": (
+            (
+                b'<results xmlns:dc="http://purl.org/dc/elements/1.1/" '
+                b'xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/"><oai_dc:dc>'
+                b"<dc:title>T</dc:title></oai_dc:dc></results>"
+            ),
+            "text/xml",
+        ),
+        "Pagination": (PAGINATION_XML.encode(), "text/xml"),
+        "texteBrut": (b"ligne<br/>", "text/plain"),
+        "RequestDigitalElement": (b"<alto/>", "text/xml"),
+        "default.jpg": (b"\xff\xd8\xff\xe0JFIF", "image/jpeg"),
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requested.append(str(request.url))
+        for marker, (content, media_type) in bodies.items():
+            if marker in request.url.path:
+                return httpx.Response(200, content=content, headers={"Content-Type": media_type})
+        return httpx.Response(404)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    gallica = Gallica(transport=Transport(client=client, intervals={}, sleeper=lambda _: None))
+    report = gallica.corpus(["bpt6k1"]).fetch(
+        tmp_path, text=True, alto=True, images=True, views="all", image_width=300
+    )
+
+    assert report.items[0].status == "success", report.items[0].error
+    assert [record.source_url for record in report.items[0].artifacts] == requested
+
+
+def test_views_all_reads_the_pagination_once_and_stores_it(tmp_path: Path) -> None:
     gallica = FakeGallica()
-    corpus = Corpus(gallica, ["bpt6k1", "bpt6k2"])  # type: ignore[arg-type]
+    corpus = _corpus(gallica, "bpt6k1")
 
-    first = corpus.fetch(tmp_path, metadata=True, text=True)
-    assert len(first.successes) == 2
-    assert not first.failures
-    assert (tmp_path / "documents" / "bpt6k1" / "metadata.json").is_file()
-    assert (tmp_path / "documents" / "bpt6k1" / "text.txt").read_text(encoding="utf-8") == "Text for bpt6k1"
+    first = corpus.fetch(tmp_path, metadata=False, text=True, views="all")
+    second = corpus.fetch(tmp_path, metadata=False, text=True, views="all")
 
-    metadata = json.loads((tmp_path / "documents" / "bpt6k1" / "metadata.json").read_text(encoding="utf-8"))
-    assert metadata["fields"]["title"] == ["Title bpt6k1"]
-
-    manifest_lines = (tmp_path / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
-    assert len(manifest_lines) == 2
-    assert json.loads(manifest_lines[0])["status"] == "success"
-
-    call_count = len(gallica.calls)
-    second = corpus.fetch(tmp_path, metadata=True, text=True, resume=True)
-    assert len(second.skipped) == 2
-    assert len(gallica.calls) == call_count
-    assert len((tmp_path / "manifest.jsonl").read_text(encoding="utf-8").splitlines()) == 2
+    assert len(first.items[0].text_paths) == 3
+    assert (tmp_path / "documents" / "bpt6k1" / "pagination.xml").is_file()
+    assert gallica.calls.count("bpt6k1:pagination") == 1
+    assert second.items[0].status == "skipped"
 
 
-def test_corpus_resume_fetches_only_missing_artifact(tmp_path: Path) -> None:
+def test_page_artifacts_need_views(tmp_path: Path) -> None:
+    corpus = _corpus(FakeGallica(), "bpt6k1")
+    with pytest.raises(ValueError, match="views"):
+        corpus.fetch(tmp_path, text=True)
+    with pytest.raises(ValueError, match="views"):
+        corpus.fetch(tmp_path, alto=True, views="some")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="at least one"):
+        corpus.fetch(tmp_path, metadata=False)
+
+
+def test_resume_reuses_verified_files_without_requests(tmp_path: Path) -> None:
     gallica = FakeGallica()
-    corpus = Corpus(gallica, ["bpt6k1"])  # type: ignore[arg-type]
-    corpus.fetch(tmp_path, metadata=True, text=False)
+    corpus = _corpus(gallica, "bpt6k1", "bpt6k2")
+    corpus.fetch(tmp_path, text=True, views=[1])
     gallica.calls.clear()
 
-    report = corpus.fetch(tmp_path, metadata=True, text=True, resume=True)
-    assert report.items[0].status == "success"
-    assert gallica.calls == [("bpt6k1", "text")]
+    report = corpus.fetch(tmp_path, text=True, views=[1])
 
-
-def test_corpus_fetches_explicit_alto_and_images(tmp_path: Path) -> None:
-    gallica = FakeGallica()
-    corpus = Corpus(gallica, ["bpt6k1"])  # type: ignore[arg-type]
-
-    report = corpus.fetch(
-        tmp_path,
-        metadata=False,
-        alto=True,
-        images=True,
-        views=[2, 1, 2],
-        image_width=800,
-    )
-    assert len(report.successes) == 1
-    item = report.successes[0]
-    assert len(item.alto_paths) == 2
-    assert len(item.image_paths) == 2
-    assert (tmp_path / "documents" / "bpt6k1" / "pages" / "2" / "alto.xml").read_bytes() == b"<alto view='2'/>"
-    assert (tmp_path / "documents" / "bpt6k1" / "pages" / "1" / "image.jpg").read_bytes() == b"JPEG 1 800"
-    assert gallica.calls == [
-        ("bpt6k1", "alto:2"),
-        ("bpt6k1", "alto:1"),
-        ("bpt6k1", "image:2:800:jpg"),
-        ("bpt6k1", "image:1:800:jpg"),
-    ]
-
-    gallica.calls.clear()
-    second = corpus.fetch(
-        tmp_path,
-        metadata=False,
-        alto=True,
-        images=True,
-        views=[2, 1],
-        image_width=800,
-        resume=True,
-    )
-    assert len(second.skipped) == 1
     assert gallica.calls == []
+    assert [item.status for item in report] == ["skipped", "skipped"]
+    assert len(report.items[0].artifacts) == 2
 
 
-def test_corpus_page_artifacts_require_explicit_views(tmp_path: Path) -> None:
-    corpus = Corpus(FakeGallica(), ["bpt6k1"])  # type: ignore[arg-type]
-    try:
-        corpus.fetch(tmp_path, metadata=False, alto=True)
-    except ValueError as exc:
-        assert "views must be provided" in str(exc)
-    else:
-        raise AssertionError("page artifacts without views should be rejected")
-
-
-def test_corpus_failure_does_not_stop_following_arks(tmp_path: Path) -> None:
+def test_resume_refetches_missing_and_corrupted_files(tmp_path: Path) -> None:
     gallica = FakeGallica()
-    corpus = Corpus(gallica, ["bpt6k0bad", "bpt6k2"])  # type: ignore[arg-type]
+    corpus = _corpus(gallica, "bpt6k1")
+    corpus.fetch(tmp_path, text=True, views=[1, 2])
+    document = tmp_path / "documents" / "bpt6k1"
+    (document / "metadata.json").unlink()
+    (document / "pages" / "1" / "text.txt").write_text("Texte de la vue X", encoding="utf-8")
+    gallica.calls.clear()
 
-    report = corpus.fetch(tmp_path, metadata=True)
-    assert len(report.failures) == 1
-    assert report.failures[0].ark == "bpt6k0bad"
-    assert "GallicaResponseError" in (report.failures[0].error or "")
-    assert len(report.successes) == 1
-    assert report.successes[0].ark == "bpt6k2"
-    assert (tmp_path / "documents" / "bpt6k2" / "metadata.json").is_file()
+    report = corpus.fetch(tmp_path, text=True, views=[1, 2])
+
+    assert gallica.calls == ["bpt6k1:metadata", "bpt6k1:text:1"]
+    assert report.items[0].status == "success"
+    assert (document / "pages" / "1" / "text.txt").read_text(encoding="utf-8") == "Texte de la vue 1"
 
 
-def test_corpus_requires_at_least_one_artifact(tmp_path: Path) -> None:
-    corpus = Corpus(FakeGallica(), ["bpt6k1"])  # type: ignore[arg-type]
-    try:
-        corpus.fetch(tmp_path, metadata=False, text=False)
-    except ValueError as exc:
-        assert "at least one artifact" in str(exc)
-    else:
-        raise AssertionError("empty corpus fetch should be rejected")
+def test_without_resume_everything_is_fetched_again(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    corpus = _corpus(gallica, "bpt6k1")
+    corpus.fetch(tmp_path)
+    corpus.fetch(tmp_path, resume=False)
+    assert gallica.calls == ["bpt6k1:metadata", "bpt6k1:metadata"]
+
+
+def test_interrupted_run_keeps_every_artifact_stored_before_the_interruption(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    gallica.failures["bpt6k1:alto:2"] = Crash("power cut")
+    corpus = _corpus(gallica, "bpt6k1")
+
+    with pytest.raises(Crash):
+        corpus.fetch(tmp_path, alto=True, views=[1, 2, 3])
+
+    stored = [event["artifact"]["path"] for event in _journal(tmp_path)]  # type: ignore[index]
+    assert stored == ["documents/bpt6k1/metadata.json", "documents/bpt6k1/pages/1/alto.xml"]
+    assert not (tmp_path / MANIFEST_NAME).exists()
+    assert not list(tmp_path.rglob("*.tmp"))
+
+    del gallica.failures["bpt6k1:alto:2"]
+    gallica.calls.clear()
+    report = corpus.fetch(tmp_path, alto=True, views=[1, 2, 3])
+
+    assert gallica.calls == ["bpt6k1:alto:2", "bpt6k1:alto:3"]
+    assert report.items[0].status == "success"
+
+
+def test_torn_last_journal_line_is_ignored_and_isolated(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    corpus = _corpus(gallica, "bpt6k1")
+    corpus.fetch(tmp_path, text=True, views=[1])
+    with (tmp_path / JOURNAL_NAME).open("ab") as stream:
+        stream.write(b'{"event": "stored", "artifact": {"path": "documents/bpt6k1/pa')
+    gallica.calls.clear()
+
+    report = corpus.fetch(tmp_path, text=True, views=[1, 2])
+
+    assert gallica.calls == ["bpt6k1:text:2"]
+    assert report.items[0].status == "success"
+    events = _journal(tmp_path)  # the torn line itself is skipped
+    assert events[-1]["artifact"]["path"] == "documents/bpt6k1/pages/2/text.txt"  # type: ignore[index]
+
+
+def test_image_widths_are_kept_side_by_side(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    corpus = _corpus(gallica, "bpt6k1")
+
+    corpus.fetch(tmp_path, metadata=False, images=True, views=[1], image_width=500)
+    corpus.fetch(tmp_path, metadata=False, images=True, views=[1], image_width=1200)
+    gallica.calls.clear()
+    again = corpus.fetch(tmp_path, metadata=False, images=True, views=[1], image_width=500)
+
+    page = tmp_path / "documents" / "bpt6k1" / "pages" / "1"
+    assert (page / "image-500.jpg").read_bytes() == b"JPEG 1 500 jpg"
+    assert (page / "image-1200.jpg").read_bytes() == b"JPEG 1 1200 jpg"
+    assert gallica.calls == []
+    assert again.items[0].status == "skipped"
+
+
+def test_one_failed_artifact_does_not_hide_the_others(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    gallica.failures["bpt6k1:metadata"] = GallicaResponseError("metadata unavailable")
+    gallica.failures["bpt6k1:image:2:1000"] = GallicaServerError(
+        "busy", status_code=503, url="https://openapi.bnf.fr/x"
+    )
+    gallica.failures["bpt6k2:alto:1"] = GallicaNotFoundError(
+        "absent", status_code=404, url="https://openapi.bnf.fr/y"
+    )
+
+    report = _corpus(gallica, "bpt6k1", "bpt6k2").fetch(
+        tmp_path, alto=True, images=True, views=[1, 2]
+    )
+
+    first, second = report.items
+    assert first.status == second.status == "error"
+    assert len(first.alto_paths) == 2 and len(first.image_paths) == 1
+    assert [(f.kind, f.retryable, f.status_code) for f in first.failure_details] == [
+        ("metadata", False, None),
+        ("image", True, 503),
+    ]
+    assert report.retryable == (first,)
+    assert second.metadata_path is not None
+    failed = [event for event in _journal(tmp_path) if event["event"] == "failed"]
+    assert len(failed) == 3
+
+
+def test_resume_retries_only_failed_artifacts(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    gallica.failures["bpt6k1:text:2"] = GallicaServerError("busy", status_code=503, url="u")
+    corpus = _corpus(gallica, "bpt6k1")
+    corpus.fetch(tmp_path, text=True, views=[1, 2])
+    gallica.failures.clear()
+    gallica.calls.clear()
+
+    report = corpus.fetch(tmp_path, text=True, views=[1, 2])
+
+    assert gallica.calls == ["bpt6k1:text:2"]
+    assert report.items[0].status == "success"
+
+
+def test_programming_errors_propagate(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    gallica.failures["bpt6k1:metadata"] = TypeError("bug")
+    with pytest.raises(TypeError):
+        _corpus(gallica, "bpt6k1").fetch(tmp_path)
+
+
+def test_a_second_writer_is_refused(tmp_path: Path) -> None:
+    with _directory_lock(tmp_path), pytest.raises(CorpusLockedError):
+        _corpus(FakeGallica(), "bpt6k1").fetch(tmp_path)
+    assert _corpus(FakeGallica(), "bpt6k1").fetch(tmp_path).items[0].status == "success"
+
+
+def test_records_from_an_older_layout_are_not_trusted(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    corpus = _corpus(gallica, "bpt6k1")
+    corpus.fetch(tmp_path)
+    old = _journal(tmp_path)[0]
+    del old["artifact"]["source_url"]  # type: ignore[attr-defined]
+    (tmp_path / JOURNAL_NAME).write_text(json.dumps(old) + "\n", encoding="utf-8")
+    gallica.calls.clear()
+
+    corpus.fetch(tmp_path)
+
+    assert gallica.calls == ["bpt6k1:metadata"]

@@ -57,7 +57,7 @@ def test_required_agent_safeguards_are_machine_readable() -> None:
     by_id = {spec["id"]: spec for spec in capabilities()}
     assert "maximum_records must be between 1 and 50" in by_id["search"]["constraints"]
     assert "width > 1000 uses the HD rate bucket" in by_id["page_image"]["constraints"]
-    assert "there is no implicit all-pages mode" in by_id["corpus_fetch"]["constraints"]
+    assert "one writer per directory" in by_id["corpus_fetch"]["constraints"]
 
 
 def test_recipes_only_reference_known_capabilities() -> None:
