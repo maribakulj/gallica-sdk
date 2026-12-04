@@ -1,0 +1,122 @@
+"""Capture real responses from the BnF API gateway as offline test fixtures.
+
+Run rarely and by hand: ``python scripts/capture_gateway_fixtures.py``. Requests are
+sequential and spaced; the script records URL, status, media type, size and SHA-256
+of every capture in ``tests/fixtures/gateway/PROVENANCE.json``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "tests" / "fixtures" / "gateway"
+BASE = "https://openapi.bnf.fr"
+SPACING_SECONDS = 3.0
+USER_AGENT = "gallica-sdk-fixtures (+https://github.com/maribakulj/gallica-sdk)"
+
+DOC = "bpt6k5738219s"
+IMAGES_DOC = "btv1b8427279v"
+PERIODICAL = "cb344551004"
+
+CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
+    (
+        "sru_search.xml",
+        f"{BASE}/recherche/sru/gallica/1.0.0/sru",
+        {
+            "operation": "searchRetrieve",
+            "version": "1.2",
+            "query": 'dc.title all "Etretat"',
+            "startRecord": "1",
+            "maximumRecords": "3",
+        },
+    ),
+    (
+        "sru_invalid_query.json",
+        f"{BASE}/recherche/sru/gallica/1.0.0/sru",
+        {
+            "operation": "searchRetrieve",
+            "version": "1.2",
+            "query": 'dc.title all "',
+            "startRecord": "1",
+            "maximumRecords": "1",
+        },
+    ),
+    ("categories.json", f"{BASE}/recherche/sru/gallica/1.0.0/categories", {"SRU": '(dc.title all "Etretat")'}),
+    ("oairecord.xml", f"{BASE}/document/oaidc/gallica/1.0.0/OAIRecord", {"ark": f"ark:/12148/{DOC}"}),
+    ("pagination.xml", f"{BASE}/document/pagination/gallica/1.0.0/Pagination", {"ark": f"ark:/12148/{DOC}"}),
+    ("toc.xml", f"{BASE}/document/tdm/gallica/1.0.0/Toc", {"ark": f"ark:/12148/{DOC}"}),
+    ("issues_years.xml", f"{BASE}/date/periodique/gallica/1.0.0/Issues", {"ark": f"ark:/12148/{PERIODICAL}/date"}),
+    (
+        "issues_1840.xml",
+        f"{BASE}/date/periodique/gallica/1.0.0/Issues",
+        {"ark": f"ark:/12148/{PERIODICAL}/date", "date": "1840"},
+    ),
+    (
+        "content_search_occurrences.xml",
+        f"{BASE}/occurence/texte/gallica/1.0.0/ContentSearch",
+        {"ark": f"ark:/12148/{DOC}", "query": "falaises"},
+    ),
+    (
+        "content_search_positions.xml",
+        f"{BASE}/position/texte/gallica/1.0.0/ContentSearch",
+        {"ark": f"ark:/12148/{DOC}", "query": "Etretat", "page": "10"},
+    ),
+    ("text_view.txt", f"{BASE}/texte/brut/gallica/1.0.0/ark:/12148/{DOC}/f10.texteBrut", None),
+    ("text_view_missing.txt", f"{BASE}/texte/brut/gallica/1.0.0/ark:/12148/{DOC}/f99999.texteBrut", None),
+    (
+        "alto_prod.xml",
+        f"{BASE}/texte/ocr/gallica/1.0.0/RequestDigitalElement",
+        {"O": DOC, "E": "ALTO", "Deb": "10"},
+    ),
+    ("iiif_info.json", f"{BASE}/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{DOC}/f10/info.json", None),
+    ("iiif_image.jpg", f"{BASE}/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{DOC}/f10/full/200,/0/default.jpg", None),
+    (
+        "iiif_manifest.json",
+        f"{BASE}/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/{IMAGES_DOC}/manifest.json",
+        None,
+    ),
+    (
+        "iiif_alto.xml",
+        f"{BASE}/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/{DOC}/f10/alto.xml",
+        None,
+    ),
+    ("precomputed_thumbnail.jpg", f"{BASE}/image/gallica/1.0.0/ark:/12148/{IMAGES_DOC}/f1.thumbnail", None),
+)
+
+
+def main() -> int:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    records: list[dict[str, object]] = []
+    with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=60, follow_redirects=True) as client:
+        for index, (name, url, params) in enumerate(CAPTURES):
+            if index:
+                time.sleep(SPACING_SECONDS)
+            response = client.get(url, params=params)
+            (OUTPUT / name).write_bytes(response.content)
+            record = {
+                "file": name,
+                "url": str(response.url),
+                "status": response.status_code,
+                "content_type": response.headers.get("Content-Type"),
+                "size": len(response.content),
+                "sha256": hashlib.sha256(response.content).hexdigest(),
+                "captured_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }
+            records.append(record)
+            print(name, record["status"], record["content_type"], record["size"], file=sys.stderr)
+    (OUTPUT / "PROVENANCE.json").write_text(
+        json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

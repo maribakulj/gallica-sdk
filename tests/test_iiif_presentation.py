@@ -57,7 +57,7 @@ def test_document_iiif_manifest_parses_presentation_v2_without_normalizing() -> 
     assert manifest.canvas_count == 2
     assert json.loads(manifest.raw_json) == payload
     assert transport.urls == [
-        "https://gallica.bnf.fr/iiif/ark:/12148/btv1b1/manifest.json"
+        "https://openapi.bnf.fr/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/btv1b1/manifest.json"
     ]
 
 

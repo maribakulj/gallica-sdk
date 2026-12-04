@@ -5,13 +5,12 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Iterator
 from datetime import date, timedelta
 from typing import Literal, Self, cast
-from urllib.parse import quote
 
 import httpx
 
 from .agent import CapabilitySpec
 from .agent import capabilities as capability_contracts
-from .ark import ark_uri, normalize_ark
+from .ark import normalize_ark
 from .corpus import Corpus
 from .document import Document
 from .exceptions import GallicaResponseError
@@ -27,11 +26,17 @@ from .models import (
     SearchResults,
     TocDocument,
 )
-from .parsing import parse_content_search, parse_oai_record, parse_pagination, parse_sru
+from .parsing import (
+    fix_declared_encoding,
+    parse_content_search,
+    parse_oai_record,
+    parse_pagination,
+    parse_sru,
+    plain_text,
+)
 from .periodical import Periodical
+from .routes import GATEWAY_URL, PRECOMPUTED_SIZES, PrecomputedSize, Routes
 from .transport import Transport
-
-BASE_URL = "https://gallica.bnf.fr"
 
 
 def _local_name(tag: str) -> str:
@@ -87,15 +92,16 @@ def _validate_categories(response: httpx.Response, *, query: str) -> Categories:
 
 def _validate_alto(response: httpx.Response) -> bytes:
     _reject_html(response, service="ALTO")
+    content = fix_declared_encoding(response.content)
     try:
-        root = ET.fromstring(response.content)
+        root = ET.fromstring(content)
     except ET.ParseError as exc:
         raise GallicaResponseError("ALTO response is not valid XML") from exc
     if _local_name(root.tag).lower() != "alto":
         raise GallicaResponseError(
             f"ALTO response has unexpected root {_local_name(root.tag)!r}"
         )
-    return response.content
+    return content
 
 
 def _validate_image(response: httpx.Response) -> bytes:
@@ -122,18 +128,22 @@ def _validate_image(response: httpx.Response) -> bytes:
 
 
 def _validate_text(response: httpx.Response) -> str:
-    if not response.content.strip():
-        raise GallicaResponseError("plain OCR text response is empty")
-    final_path = response.url.path.lower()
-    prefix = response.content[:16384].lower()
-    if "/altcha" in final_path or b"altcha-widget" in prefix or b"/search/altcha" in prefix:
-        raise GallicaResponseError("plain OCR text request was redirected to an anti-bot challenge")
-    return response.text
+    """Return plain text; an empty body means the view has no OCR text."""
+    if _looks_like_html(response.content):
+        raise GallicaResponseError("plain OCR text request returned an HTML page")
+    return plain_text(response.text)
 
 
 def _looks_like_tei(content: bytes) -> bool:
     prefix = content.lstrip()[:4096]
     return re.search(br"<(?:[A-Za-z0-9_.-]+:)?TEI(?:\.2)?(?:\s|>)", prefix, re.IGNORECASE) is not None
+
+
+def _decoded_xml(content: bytes) -> str:
+    try:
+        return content.decode("utf-8")
+    except UnicodeDecodeError:
+        return content.decode("latin-1")
 
 
 def _validate_toc(response: httpx.Response) -> TocDocument:
@@ -142,19 +152,20 @@ def _validate_toc(response: httpx.Response) -> TocDocument:
     if _looks_like_html(response.content):
         return TocDocument(format="html", raw=response.text, well_formed=None)
 
-    looks_tei = _looks_like_tei(response.content)
+    content = fix_declared_encoding(response.content)
+    looks_tei = _looks_like_tei(content)
     try:
-        root = ET.fromstring(response.content)
+        root = ET.fromstring(content)
     except ET.ParseError as exc:
         if looks_tei:
-            return TocDocument(format="tei", raw=response.text, well_formed=False)
+            return TocDocument(format="tei", raw=_decoded_xml(content), well_formed=False)
         raise GallicaResponseError("Toc response is neither recognizable HTML nor TEI") from exc
 
     if _local_name(root.tag) not in {"TEI.2", "TEI"}:
         raise GallicaResponseError(
             f"Toc response has unexpected XML root {_local_name(root.tag)!r}"
         )
-    return TocDocument(format="tei", raw=response.text, well_formed=True)
+    return TocDocument(format="tei", raw=_decoded_xml(content), well_formed=True)
 
 
 def _iiif_contexts(raw_context: object) -> tuple[str, ...]:
@@ -359,9 +370,20 @@ def _validate_iiif_info(response: httpx.Response) -> IIIFImageInfo:
 
 
 class Gallica:
-    """Entry point for the public Gallica APIs."""
+    """Entry point for Gallica services, reached through the BnF API gateway.
 
-    def __init__(self, transport: Transport | None = None) -> None:
+    ``base_url`` defaults to the official gateway; override it only for tests or a
+    compatible mirror. Every request goes through ``transport``, whose default
+    shares one polite rate limiter with every other client of the process.
+    """
+
+    def __init__(
+        self,
+        transport: Transport | None = None,
+        *,
+        base_url: str = GATEWAY_URL,
+    ) -> None:
+        self._routes = Routes(base_url)
         self._transport = transport or Transport()
 
     def close(self) -> None:
@@ -398,8 +420,7 @@ class Gallica:
         if not 1 <= maximum_records <= 50:
             raise ValueError("maximum_records must be between 1 and 50")
         response = self._transport.get(
-            f"{BASE_URL}/SRU",
-            bucket="search",
+            self._routes.sru,
             params={
                 "operation": "searchRetrieve",
                 "version": "1.2",
@@ -407,15 +428,16 @@ class Gallica:
                 "startRecord": str(start_record),
                 "maximumRecords": str(maximum_records),
             },
+            bucket="search",
         )
-        return parse_sru(response.text, fallback_query=query)
+        return parse_sru(response.content, fallback_query=query)
 
     def categories(self, query: str) -> Categories:
         """Return Categories refinements for an SRU/CQL query."""
         if not query.strip():
             raise ValueError("query must not be empty")
         response = self._transport.get(
-            f"{BASE_URL}/services/Categories",
+            self._routes.categories,
             params={"SRU": f"({query})"},
             bucket="search",
         )
@@ -450,48 +472,50 @@ class Gallica:
             if start_record > page.total:
                 return
 
+    @staticmethod
+    def _ark_param(ark: str) -> str:
+        return f"ark:/12148/{normalize_ark(ark)}"
+
     def _metadata(self, ark: str) -> DocumentMetadata:
         normalized = normalize_ark(ark)
         response = self._transport.get(
-            f"{BASE_URL}/services/OAIRecord", params={"ark": normalized}
+            self._routes.oai_record, params={"ark": self._ark_param(normalized)}, bucket="document"
         )
-        return parse_oai_record(response.text, ark=normalized)
+        return parse_oai_record(response.content, ark=normalized)
 
     def _pagination(self, ark: str) -> Pagination:
         response = self._transport.get(
-            f"{BASE_URL}/services/Pagination", params={"ark": normalize_ark(ark)}
+            self._routes.pagination, params={"ark": self._ark_param(ark)}, bucket="document"
         )
         if _looks_like_html(response.content):
             raise GallicaResponseError("Pagination returned HTML instead of XML")
-        return parse_pagination(response.text)
+        return parse_pagination(response.content)
 
     def _page_count(self, ark: str) -> int:
         return self._pagination(ark).image_views
 
     def _toc(self, ark: str) -> TocDocument:
         response = self._transport.get(
-            f"{BASE_URL}/services/Toc",
-            params={"ark": f"ark:/12148/{normalize_ark(ark)}"},
+            self._routes.toc, params={"ark": self._ark_param(ark)}, bucket="document"
         )
         return _validate_toc(response)
 
     def _iiif_manifest(self, ark: str) -> IIIFPresentationManifest:
         response = self._transport.get(
-            f"{BASE_URL}/iiif/{ark_uri(ark)}/manifest.json"
+            f"{self._routes.iiif_presentation(normalize_ark(ark))}/manifest.json",
+            bucket="iiif_presentation",
         )
         return _validate_iiif_manifest(response)
 
-    def _text(self, ark: str, *, start_view: int | None = None, nviews: int | None = None) -> str:
-        root = f"{BASE_URL}/ark:/12148/{normalize_ark(ark)}"
-        if start_view is None:
-            url = f"{root}.texteBrut"
+    def _text(self, ark: str, *, view: int | None = None) -> str:
+        normalized = normalize_ark(ark)
+        if view is None:
+            url = self._routes.text_document(normalized)
             bucket = "text_document"
         else:
-            if start_view < 1:
-                raise ValueError("start_view must be >= 1")
-            if nviews is None or nviews < 1:
-                raise ValueError("nviews must be >= 1 when start_view is provided")
-            url = f"{root}/f{start_view}n{nviews}.texteBrut"
+            if view < 1:
+                raise ValueError("view must be >= 1")
+            url = self._routes.text_view(normalized, view)
             bucket = "text_view"
         return _validate_text(self._transport.get(url, bucket=bucket))
 
@@ -503,32 +527,44 @@ class Gallica:
         page: int | None = None,
         start_result: int | None = None,
     ) -> ContentSearchResults:
-        params = {"ark": normalize_ark(ark), "query": query}
+        params = {"ark": self._ark_param(ark), "query": query}
+        url = self._routes.content_search_occurrences
         if page is not None:
             if page < 1:
                 raise ValueError("page must be >= 1")
             params["page"] = str(page)
+            url = self._routes.content_search_positions
         if start_result is not None:
             if start_result < 1:
                 raise ValueError("start_result must be >= 1")
             params["startResult"] = str(start_result)
-        response = self._transport.get(f"{BASE_URL}/services/ContentSearch", params=params)
-        return parse_content_search(response.text, fallback_query=query)
+        response = self._transport.get(url, params=params, bucket="document")
+        return parse_content_search(response.content, fallback_query=query)
 
     def _alto(self, ark: str, view: int) -> bytes:
         if view < 1:
             raise ValueError("view must be >= 1")
         response = self._transport.get(
-            f"{BASE_URL}/RequestDigitalElement",
+            self._routes.alto,
             params={"O": normalize_ark(ark), "E": "ALTO", "Deb": str(view)},
+            bucket="alto",
+        )
+        return _validate_alto(response)
+
+    def _iiif_alto(self, ark: str, view: int) -> bytes:
+        if view < 1:
+            raise ValueError("view must be >= 1")
+        response = self._transport.get(
+            f"{self._routes.iiif_presentation(normalize_ark(ark))}/f{view}/alto.xml",
             bucket="alto",
         )
         return _validate_alto(response)
 
     def _issue_for_date(self, ark: str, when: date) -> str | None:
         response = self._transport.get(
-            f"{BASE_URL}/services/Issues",
-            params={"ark": f"ark:/12148/{normalize_ark(ark)}/date", "date": str(when.year)},
+            self._routes.issues,
+            params={"ark": f"{self._ark_param(ark)}/date", "date": str(when.year)},
+            bucket="document",
         )
         try:
             root = ET.fromstring(response.content)
@@ -556,7 +592,10 @@ class Gallica:
     def _iiif_info(self, ark: str, view: int) -> IIIFImageInfo:
         if view < 1:
             raise ValueError("view must be >= 1")
-        response = self._transport.get(f"{BASE_URL}/iiif/{ark_uri(ark)}/f{view}/info.json")
+        response = self._transport.get(
+            f"{self._routes.iiif_image(normalize_ark(ark), view)}/info.json",
+            bucket="iiif_info",
+        )
         return _validate_iiif_info(response)
 
     def _image(
@@ -573,10 +612,17 @@ class Gallica:
             raise ValueError("width must be >= 1")
         if not re.fullmatch(r"[A-Za-z0-9]+", fmt):
             raise ValueError("invalid IIIF image format")
-        size = f"{width},"
-        url = (
-            f"{BASE_URL}/iiif/{ark_uri(ark)}/f{view}/full/"
-            f"{quote(size, safe=',!^')}/0/native.{fmt}"
-        )
+        url = f"{self._routes.iiif_image(normalize_ark(ark), view)}/full/{width},/0/default.{fmt}"
         response = self._transport.get(url, bucket="iiif_image")
+        return _validate_image(response)
+
+    def _precomputed_image(self, ark: str, view: int, size: PrecomputedSize) -> bytes:
+        if view < 1:
+            raise ValueError("view must be >= 1")
+        if size not in PRECOMPUTED_SIZES:
+            raise ValueError(f"size must be one of {', '.join(PRECOMPUTED_SIZES)}")
+        response = self._transport.get(
+            self._routes.precomputed_image(normalize_ark(ark), view, size),
+            bucket="image_precomputed",
+        )
         return _validate_image(response)

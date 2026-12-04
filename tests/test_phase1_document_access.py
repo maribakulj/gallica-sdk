@@ -20,7 +20,7 @@ class FakeTransport:
         request = httpx.Request("GET", url, params=params)
         if url.endswith(".texteBrut"):
             return httpx.Response(200, text="OCR text", request=request)
-        if url.endswith("/services/ContentSearch"):
+        if url.endswith("/ContentSearch"):
             page = normalized.get("page") if normalized is not None else None
             start_result = normalized.get("startResult") if normalized is not None else None
             query = normalized.get("query") if normalized is not None else None
@@ -45,7 +45,7 @@ class FakeTransport:
                 return httpx.Response(200, text=xml, request=request)
             xml = """<results countResults="1"><query>hugo</query><items><item score="0.75"><altoid>A1</altoid><p_id>PAG_357</p_id><p_width/><p_height/><content>HUGO</content></item></items></results>"""
             return httpx.Response(200, text=xml, request=request)
-        if url.endswith("/services/Issues"):
+        if url.endswith("/Issues"):
             xml = b'<issues><issue ark="ark:/12148/bpt6k5509212w" dayOfYear="84"/></issues>'
             return httpx.Response(200, content=xml, request=request)
         raise AssertionError(f"Unexpected URL: {url}")
@@ -61,7 +61,7 @@ def test_document_and_page_text_use_their_own_rate_buckets() -> None:
     assert transport.calls[-1][2] == "text_document"
 
     assert doc.page(3).text() == "OCR text"
-    assert transport.calls[-1][0].endswith("bpt6k5460422k/f3n1.texteBrut")
+    assert transport.calls[-1][0].endswith("bpt6k5460422k/f3.texteBrut")
     assert transport.calls[-1][2] == "text_view"
 
 
@@ -79,7 +79,7 @@ def test_content_search_preserves_legacy_alto_id_and_parameters() -> None:
     assert result.items[0].score == 0.75
     assert "countResults" in result.raw_xml
     _, params, _ = transport.calls[-1]
-    assert params == {"ark": "bpt6k5460422k", "query": "hugo", "startResult": "1"}
+    assert params == {"ark": "ark:/12148/bpt6k5460422k", "query": "hugo", "startResult": "1"}
 
 
 def test_content_search_page_parses_master_dimensions_and_all_word_rectangles() -> None:

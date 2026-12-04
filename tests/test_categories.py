@@ -57,7 +57,7 @@ def test_categories_exposes_typed_values_and_cql_mapping() -> None:
 
     assert transport.calls == [
         (
-            "https://gallica.bnf.fr/services/Categories",
+            "https://openapi.bnf.fr/recherche/sru/gallica/1.0.0/categories",
             {"SRU": '(gallica all "toto")'},
             "search",
         )

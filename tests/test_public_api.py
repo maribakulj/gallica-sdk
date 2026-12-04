@@ -176,7 +176,10 @@ def test_typed_result_fields_are_the_audited_release_schema() -> None:
 
 
 def test_core_constructor_and_factory_shapes_are_stable() -> None:
-    assert _parameter_shape(Gallica) == (("transport", "POSITIONAL_OR_KEYWORD", None),)
+    assert _parameter_shape(Gallica) == (
+        ("transport", "POSITIONAL_OR_KEYWORD", None),
+        ("base_url", "KEYWORD_ONLY", "https://openapi.bnf.fr"),
+    )
     assert _parameter_shape(Gallica.close) == ()
     assert _parameter_shape(Gallica.capabilities) == ()
     assert _parameter_shape(Gallica.document) == (("ark", "POSITIONAL_OR_KEYWORD", "<required>"),)

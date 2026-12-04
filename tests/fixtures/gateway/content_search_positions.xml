@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<results ResultsGenerationSearchTime="0:00:00.032" countResults="1" searchTime="32">
+    <query>Etretat</query>
+    <items>
+        <item>
+            <altoid countResults="1">
+                <altoidstring height="70" highlightStyle="0" hpos="447" vpos="882" width="471">PAG_00000010_ST000002</altoidstring>
+            </altoid>
+            <p_id>PAG_10</p_id>
+            <p_width>1252</p_width>
+            <p_height>2103</p_height>
+            <content/>
+            <events/>
+        </item>
+    </items>
+</results>

@@ -77,22 +77,22 @@ def test_image_accepts_jpeg_signature_without_content_type() -> None:
     assert gallica.document("bpt6k1").page(1).image() == payload
 
 
-def test_text_rejects_empty_success_payload() -> None:
-    gallica = Gallica(transport=StaticTransport(_response(b"", url="https://gallica.bnf.fr/ark:/12148/bpt6k1.texteBrut")))  # type: ignore[arg-type]
-    with pytest.raises(GallicaResponseError, match="empty"):
-        gallica.document("bpt6k1").text()
+def test_text_of_a_view_without_ocr_is_empty() -> None:
+    gallica = Gallica(transport=StaticTransport(_response(b"", content_type="text/plain")))  # type: ignore[arg-type]
+    assert gallica.document("bpt6k1").page(2).text() == ""
 
 
-def test_text_accepts_legitimate_html_representation() -> None:
+def test_text_rejects_an_html_page_instead_of_plain_text() -> None:
     payload = b"<html><body><p>Rappel de votre demande</p><p>OCR text</p></body></html>"
-    gallica = Gallica(transport=StaticTransport(_response(payload, content_type="text/html; charset=utf-8", url="https://gallica.bnf.fr/ark:/12148/bpt6k1.texteBrut")))  # type: ignore[arg-type]
-    assert "OCR text" in gallica.document("bpt6k1").text()
-
-
-def test_text_rejects_altcha_challenge() -> None:
-    gallica = Gallica(transport=StaticTransport(_response(b"<html><body><altcha-widget></altcha-widget></body></html>", content_type="text/html", url="https://gallica.bnf.fr/services/engine/search/altcha")))  # type: ignore[arg-type]
-    with pytest.raises(GallicaResponseError, match="anti-bot challenge"):
+    gallica = Gallica(transport=StaticTransport(_response(payload, content_type="text/html; charset=utf-8")))  # type: ignore[arg-type]
+    with pytest.raises(GallicaResponseError, match="HTML page"):
         gallica.document("bpt6k1").text()
+
+
+def test_text_markup_becomes_plain_text_with_page_breaks() -> None:
+    raw = "TITRE <br/><br/></BR>Premiere ligne <br/>seconde ligne <br/><br/>a < b <br/><br/></BR>"
+    gallica = Gallica(transport=StaticTransport(_response(raw.encode(), content_type="text/plain")))  # type: ignore[arg-type]
+    assert gallica.document("bpt6k1").text() == "TITRE\fPremiere ligne\nseconde ligne\n\na < b"
 
 
 def test_sru_rejects_html_root_even_with_http_200() -> None:
