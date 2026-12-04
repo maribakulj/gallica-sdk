@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -12,6 +13,10 @@ from gallica import (
     operational_contracts,
 )
 
+_NOW = datetime.now(UTC).replace(microsecond=0)
+_OBSERVED_AT = (_NOW - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+_GENERATED_AT = _NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
+
 
 def _observations(*, limited: set[str] | None = None) -> tuple[dict[str, str], ...]:
     limited_ids = limited or set()
@@ -21,7 +26,7 @@ def _observations(*, limited: set[str] | None = None) -> tuple[dict[str, str], .
             "service_outcome": (
                 "environment-limited" if item["id"] in limited_ids else "operational"
             ),
-            "observed_at": "2026-09-05T10:00:00Z",
+            "observed_at": _OBSERVED_AT,
         }
         for item in evidence()
         if item["kind"] == "live-test"
@@ -60,7 +65,7 @@ def test_attestation_resolves_current_operational_freshness() -> None:
         commit="b" * 40,
         run_url="https://github.com/example/repo/actions/runs/99",
         observations=_observations(),
-        generated_at="2026-09-05T10:01:00Z",
+        generated_at=_GENERATED_AT,
     )
     contract = operational_contract("page_alto", attestation=attestation)
     assert contract["freshness"]
@@ -73,7 +78,7 @@ def test_text_limitation_does_not_downgrade_content_search() -> None:
         commit="c" * 40,
         run_url="https://github.com/example/repo/actions/runs/100",
         observations=_observations(limited={"live.text_access"}),
-        generated_at="2026-09-05T10:01:00Z",
+        generated_at=_GENERATED_AT,
     )
 
     text_contract = operational_contract("document_text", attestation=attestation)

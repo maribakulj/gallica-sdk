@@ -16,7 +16,7 @@ def project_metadata() -> dict[str, object]:
     data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
     project = data.get("project")
     if not isinstance(project, dict):
-        raise ValueError("pyproject.toml has no [project] table")
+        raise TypeError("pyproject.toml has no [project] table")
     return project
 
 
@@ -54,7 +54,7 @@ def validate(*, tag: str | None = None, require_release: bool = False) -> str:
     _validate_license(project)
 
     if tag is not None:
-        normalized_tag = tag[1:] if tag.startswith("v") else tag
+        normalized_tag = tag.removeprefix("v")
         if normalized_tag != version:
             raise ValueError(f"tag {tag!r} does not match project version {version!r}")
         require_release = True
