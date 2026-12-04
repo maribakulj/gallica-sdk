@@ -30,7 +30,7 @@ class FakeDocument:
 
     def metadata(self) -> DocumentMetadata:
         self.calls.append((self.ark, "metadata"))
-        if self.ark == "badark":
+        if self.ark == "bpt6k0bad":
             raise GallicaResponseError("metadata unavailable")
         return DocumentMetadata(
             ark=self.ark,
@@ -152,11 +152,11 @@ def test_corpus_page_artifacts_require_explicit_views(tmp_path: Path) -> None:
 
 def test_corpus_failure_does_not_stop_following_arks(tmp_path: Path) -> None:
     gallica = FakeGallica()
-    corpus = Corpus(gallica, ["badark", "bpt6k2"])  # type: ignore[arg-type]
+    corpus = Corpus(gallica, ["bpt6k0bad", "bpt6k2"])  # type: ignore[arg-type]
 
     report = corpus.fetch(tmp_path, metadata=True)
     assert len(report.failures) == 1
-    assert report.failures[0].ark == "badark"
+    assert report.failures[0].ark == "bpt6k0bad"
     assert "GallicaResponseError" in (report.failures[0].error or "")
     assert len(report.successes) == 1
     assert report.successes[0].ark == "bpt6k2"

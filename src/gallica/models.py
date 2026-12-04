@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from .ark import normalize_ark
+
 CATEGORY_CQL_FIELDS: dict[str, str] = {
     "provenance": "provenance",
     "language": "dc.language",
@@ -42,12 +44,24 @@ class DublinCoreRecord:
 
     @property
     def ark(self) -> str | None:
-        marker = "/ark:/12148/"
+        """The first Gallica ARK among the record's identifiers, if any."""
+        arks = self.gallica_arks
+        return arks[0] if arks else None
+
+    @property
+    def gallica_arks(self) -> tuple[str, ...]:
+        """Every Gallica ARK found in the record's identifiers, in order."""
+        found: list[str] = []
         for identifier in self.identifiers:
-            if marker in identifier:
-                tail = identifier.split(marker, 1)[1]
-                return tail.split("/", 1)[0]
-        return None
+            if "ark:/12148/" not in identifier:
+                continue
+            try:
+                ark = normalize_ark(identifier)
+            except ValueError:
+                continue
+            if ark not in found:
+                found.append(ark)
+        return tuple(found)
 
     def as_dict(self) -> dict[str, object]:
         return {

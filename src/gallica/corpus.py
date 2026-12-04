@@ -133,7 +133,7 @@ class Corpus:
         seen: set[int] = set()
         normalized: list[int] = []
         for view in views:
-            if view < 1:
+            if isinstance(view, bool) or not isinstance(view, int) or view < 1:
                 raise ValueError("views must contain only integers >= 1")
             if view not in seen:
                 seen.add(view)
@@ -312,10 +312,7 @@ class Corpus:
     def _fetch_artifact(self, request: _ArtifactRequest, doc: object) -> None:
         from .document import Document
 
-        if not isinstance(doc, Document):
-            typed_doc = cast("Document", doc)
-        else:
-            typed_doc = doc
+        typed_doc = cast("Document", doc)
         if request.kind == "metadata":
             self._write_atomic(request.path, self._metadata_json(typed_doc.metadata()))
         elif request.kind == "text":
@@ -355,8 +352,8 @@ class Corpus:
             raise ValueError("at least one artifact must be requested")
         if (alto or images) and not normalized_views:
             raise ValueError("views must be provided when requesting ALTO or images")
-        if image_width < 1:
-            raise ValueError("image_width must be >= 1")
+        if isinstance(image_width, bool) or not isinstance(image_width, int) or image_width < 1:
+            raise ValueError("image_width must be an integer >= 1")
 
         root = Path(output)
         manifest = root / "manifest.jsonl"

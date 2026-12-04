@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from .exceptions import GallicaIncompleteResultsError, GallicaResponseError
 from .models import (
     ContentSearchItem,
     ContentSearchResults,
@@ -21,7 +22,9 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class Document:
-    _gallica: Gallica
+    """One Gallica document, identified by its ARK."""
+
+    _gallica: Gallica = field(repr=False, compare=False)
     ark: str
 
     def metadata(self) -> DocumentMetadata:
@@ -88,14 +91,29 @@ class Document:
 
         yielded = 0
         start_result = 1
+        previous: tuple[str | None, ...] | None = None
         while True:
             result_page = self.search_text(
                 query,
                 page=page,
                 start_result=start_result,
             )
+            expected = result_page.total if limit is None else min(limit, result_page.total)
             if not result_page.items:
+                if yielded < expected:
+                    raise GallicaIncompleteResultsError(
+                        f"ContentSearch announced {result_page.total} results "
+                        f"but stopped after {yielded}",
+                        expected=expected,
+                        received=yielded,
+                    )
                 return
+            signature = tuple(repr(item) for item in result_page.items)
+            if signature == previous:
+                raise GallicaResponseError(
+                    f"ContentSearch returned the same page twice (startResult={start_result})"
+                )
+            previous = signature
             for item in result_page.items:
                 yield item
                 yielded += 1
@@ -106,6 +124,8 @@ class Document:
                 return
 
     def page(self, number: int) -> Page:
+        if isinstance(number, bool) or not isinstance(number, int):
+            raise TypeError("page number must be an integer")
         if number < 1:
             raise ValueError("page number must be >= 1")
         return Page(self._gallica, self.ark, number)
@@ -113,7 +133,9 @@ class Document:
 
 @dataclass(frozen=True, slots=True)
 class Page:
-    _gallica: Gallica
+    """One view (physical page image) of a document, numbered from 1."""
+
+    _gallica: Gallica = field(repr=False, compare=False)
     ark: str
     number: int
 

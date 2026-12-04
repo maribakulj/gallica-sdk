@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import threading
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Iterator
 from datetime import date, timedelta
@@ -13,7 +14,7 @@ from .agent import capabilities as capability_contracts
 from .ark import normalize_ark
 from .corpus import Corpus
 from .document import Document
-from .exceptions import GallicaResponseError
+from .exceptions import GallicaError, GallicaIncompleteResultsError, GallicaResponseError
 from .models import (
     Categories,
     CategoryValue,
@@ -369,6 +370,9 @@ def _validate_iiif_info(response: httpx.Response) -> IIIFImageInfo:
     )
 
 
+_ISSUES_CACHE_SIZE = 64
+
+
 class Gallica:
     """Entry point for Gallica services, reached through the BnF API gateway.
 
@@ -385,6 +389,8 @@ class Gallica:
     ) -> None:
         self._routes = Routes(base_url)
         self._transport = transport or Transport()
+        self._issues_cache: dict[tuple[str, int], tuple[tuple[date, str], ...]] = {}
+        self._issues_cache_lock = threading.Lock()
 
     def close(self) -> None:
         self._transport.close()
@@ -456,13 +462,27 @@ class Gallica:
             raise ValueError("page_size must be between 1 and 50")
         yielded = 0
         start_record = 1
+        previous: tuple[str, ...] | None = None
         while True:
             requested = page_size if limit is None else min(page_size, limit - yielded)
             if requested <= 0:
                 return
             page = self.search(query, start_record=start_record, maximum_records=requested)
+            expected = page.total if limit is None else min(limit, page.total)
             if not page.records:
+                if yielded < expected:
+                    raise GallicaIncompleteResultsError(
+                        f"SRU announced {page.total} records but stopped after {yielded}",
+                        expected=expected,
+                        received=yielded,
+                    )
                 return
+            signature = tuple(repr(sorted(record.fields.items())) for record in page.records)
+            if signature == previous:
+                raise GallicaResponseError(
+                    f"SRU returned the same page twice (startRecord={start_record})"
+                )
+            previous = signature
             for record in page.records:
                 yield record
                 yielded += 1
@@ -560,12 +580,11 @@ class Gallica:
         )
         return _validate_alto(response)
 
-    def _issue_for_date(self, ark: str, when: date) -> str | None:
-        response = self._transport.get(
-            self._routes.issues,
-            params={"ark": f"{self._ark_param(ark)}/date", "date": str(when.year)},
-            bucket="document",
-        )
+    def _issues_root(self, ark: str, year: int | None) -> ET.Element:
+        params = {"ark": f"{self._ark_param(ark)}/date"}
+        if year is not None:
+            params["date"] = str(year)
+        response = self._transport.get(self._routes.issues, params=params, bucket="document")
         try:
             root = ET.fromstring(response.content)
         except ET.ParseError as exc:
@@ -574,20 +593,66 @@ class Gallica:
             raise GallicaResponseError(
                 f"Issues response has unexpected root {_local_name(root.tag)!r}"
             )
-        for element in root.iter():
+        return root
+
+    def _issue_years(self, ark: str) -> tuple[int, ...]:
+        years: list[int] = []
+        for element in self._issues_root(ark, None).iter():
+            if _local_name(element.tag) != "year":
+                continue
+            try:
+                years.append(int((element.text or "").strip()))
+            except ValueError as exc:
+                raise GallicaResponseError("Issues year is not an integer") from exc
+        return tuple(sorted(set(years)))
+
+    def _issues_for_year(self, ark: str, year: int) -> tuple[tuple[date, str], ...]:
+        if isinstance(year, bool) or not isinstance(year, int) or not 1 <= year <= 9999:
+            raise ValueError("year must be an integer between 1 and 9999")
+        key = (normalize_ark(ark), year)
+        with self._issues_cache_lock:
+            cached = self._issues_cache.get(key)
+        if cached is not None:
+            return cached
+        issues: list[tuple[date, str]] = []
+        seen: set[tuple[date, str]] = set()
+        for element in self._issues_root(ark, year).iter():
             if _local_name(element.tag) != "issue":
                 continue
             issue_ark = element.attrib.get("ark")
             raw_day = element.attrib.get("dayOfYear")
             if not issue_ark or not raw_day:
-                continue
+                raise GallicaResponseError("Issues entry lacks ark or dayOfYear")
             try:
-                issue_date = date(when.year, 1, 1) + timedelta(days=int(raw_day) - 1)
-            except (ValueError, OverflowError):
-                continue
-            if issue_date == when:
-                return normalize_ark(issue_ark)
-        return None
+                issue_date = date(year, 1, 1) + timedelta(days=int(raw_day) - 1)
+                if issue_date.year != year:
+                    raise ValueError("dayOfYear outside the requested year")
+                normalized = normalize_ark(issue_ark)
+            except (ValueError, OverflowError) as exc:
+                raise GallicaResponseError("Issues entry has an invalid ark or dayOfYear") from exc
+            entry = (issue_date, normalized)
+            if entry not in seen:
+                issues.append(entry)
+                seen.add(entry)
+        result = tuple(issues)
+        with self._issues_cache_lock:
+            while len(self._issues_cache) >= _ISSUES_CACHE_SIZE:
+                self._issues_cache.pop(next(iter(self._issues_cache)))
+            self._issues_cache[key] = result
+        return result
+
+    def _issue_for_date(self, ark: str, when: date) -> str | None:
+        matches = tuple(
+            issue_ark
+            for issue_date, issue_ark in self._issues_for_year(ark, when.year)
+            if issue_date == when
+        )
+        if len(matches) > 1:
+            raise GallicaError(
+                f"{len(matches)} issues were published on {when.isoformat()}; "
+                "use Periodical.issues_on() to get all of them"
+            )
+        return matches[0] if matches else None
 
     def _iiif_info(self, ark: str, view: int) -> IIIFImageInfo:
         if view < 1:

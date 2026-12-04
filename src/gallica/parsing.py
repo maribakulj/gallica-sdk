@@ -5,7 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
-from .exceptions import GallicaResponseError
+from .exceptions import GallicaQueryError, GallicaResponseError
 from .models import (
     ContentSearchItem,
     ContentSearchMatch,
@@ -98,24 +98,45 @@ def _dc_record(element: ET.Element) -> DublinCoreRecord:
     return DublinCoreRecord({name: tuple(items) for name, items in values.items()})
 
 
+def _parse_nonnegative_count(raw: str, *, field: str) -> int:
+    try:
+        count = int(raw.strip())
+    except ValueError as exc:
+        raise GallicaResponseError(f"{field} is not an integer") from exc
+    if count < 0:
+        raise GallicaResponseError(f"{field} must be non-negative")
+    return count
+
+
 def parse_sru(xml: str | bytes, *, fallback_query: str) -> SearchResults:
     root = _parse_xml(xml, expected_root="searchRetrieveResponse")
-    total = 0
+    # SRU reports invalid queries as diagnostics, possibly with HTTP 200 and no
+    # records: never turn them into an empty success.
+    for element in root.iter():
+        if _local_name(element.tag) == "diagnostic":
+            details = " ".join(
+                (child.text or "").strip()
+                for child in element
+                if _local_name(child.tag) in {"uri", "message", "details"}
+            ).strip()
+            raise GallicaQueryError(f"SRU diagnostic: {details or 'unspecified'}")
+
+    counters = [child for child in root if _local_name(child.tag) == "numberOfRecords"]
+    if len(counters) != 1 or not (counters[0].text or "").strip():
+        raise GallicaResponseError("SRU response must contain exactly one numberOfRecords")
+    total = _parse_nonnegative_count(counters[0].text or "", field="SRU numberOfRecords")
     query = fallback_query
     records: list[DublinCoreRecord] = []
 
     for element in root.iter():
         name = _local_name(element.tag)
-        if name == "numberOfRecords" and element.text:
-            try:
-                total = int(element.text)
-            except ValueError as exc:
-                raise GallicaResponseError("SRU numberOfRecords is not an integer") from exc
-        elif name == "query" and element.text and query == fallback_query:
+        if name == "query" and element.text and query == fallback_query:
             query = element.text.strip()
         elif name == "dc" and element.tag.endswith("}dc"):
             records.append(_dc_record(element))
 
+    if len(records) > total:
+        raise GallicaResponseError("SRU returned more records than numberOfRecords")
     return SearchResults(query=query, total=total, records=tuple(records), raw_xml=_xml_text(xml))
 
 
@@ -137,7 +158,14 @@ def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
             except ValueError:
                 ocr_quality = None
 
-    record = _dc_record(dc_element) if dc_element is not None else DublinCoreRecord({})
+    if dc_element is None:
+        raise GallicaResponseError("OAIRecord response does not contain a Dublin Core record")
+    record = _dc_record(dc_element)
+    if record.gallica_arks and ark not in record.gallica_arks:
+        # The service may answer an unknown identifier with an unrelated record.
+        raise GallicaResponseError(
+            f"OAIRecord returned the record of {record.gallica_arks[0]!r}, not {ark!r}"
+        )
     return DocumentMetadata(
         ark=ark,
         record=record,
@@ -240,11 +268,10 @@ def parse_content_search(xml: str | bytes, *, fallback_query: str) -> ContentSea
     if head in ("{", b"{"):
         return _parse_content_search_json(xml, fallback_query=fallback_query)
     root = _parse_xml(xml, expected_root="results")
-    total_raw = root.attrib.get("countResults", "0")
-    try:
-        total = int(total_raw)
-    except ValueError as exc:
-        raise GallicaResponseError("ContentSearch countResults is not an integer") from exc
+    total_raw = root.attrib.get("countResults")
+    if total_raw is None or not total_raw.strip():
+        raise GallicaResponseError("ContentSearch response lacks countResults")
+    total = _parse_nonnegative_count(total_raw, field="ContentSearch countResults")
 
     query = fallback_query
     items: list[ContentSearchItem] = []
