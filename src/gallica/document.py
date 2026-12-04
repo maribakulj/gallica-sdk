@@ -108,9 +108,7 @@ class Document:
                         received=yielded,
                     )
                 return
-            signature = tuple(
-                f"{item.page_id}|{item.alto_id}|{item.content_html}" for item in result_page.items
-            )
+            signature = tuple(repr(item) for item in result_page.items)
             if signature == previous:
                 raise GallicaResponseError(
                     f"ContentSearch returned the same page twice (startResult={start_result})"

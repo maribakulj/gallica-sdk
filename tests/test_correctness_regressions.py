@@ -90,6 +90,17 @@ def test_oai_record_of_another_document_is_an_error() -> None:
         _always(xml).document("bpt6k1").metadata()
 
 
+def test_oai_record_listing_the_requested_ark_among_several_is_accepted() -> None:
+    xml = (
+        b'<results xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        b'xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/"><oai_dc:dc>'
+        b"<dc:identifier>https://gallica.bnf.fr/ark:/12148/cb32798952c/date</dc:identifier>"
+        b"<dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6k1.item</dc:identifier>"
+        b"</oai_dc:dc></results>"
+    )
+    assert _always(xml).document("bpt6k1").metadata().record.gallica_arks == ("cb32798952c", "bpt6k1")
+
+
 def test_content_search_without_count_is_rejected() -> None:
     with pytest.raises(GallicaResponseError, match="countResults"):
         _always(b"<results><items/></results>").document("bpt6k1").search_text("x")
@@ -140,6 +151,8 @@ def test_text_search_announcing_results_without_items_is_reported() -> None:
         "https://gallica.bnf.fr/services/engine/search/sru",
         "https://example.org/ark:/12148/bpt6k5738219s",
         "6bpt5738219s",
+        "bpt6k5738219s extra",
+        "openapi.bnf.fr.evil.com/ark:/12148/bpt6k5738219s",
         "",
     ],
 )
@@ -153,6 +166,9 @@ def test_normalize_ark_rejects_values_that_are_not_gallica_arks(value: str) -> N
     [
         ("bpt6k5738219s", "bpt6k5738219s"),
         ("ark:/12148/cb344551004/date", "cb344551004"),
+        ("cb32798952c/date", "cb32798952c"),
+        ("bpt6k5738219s/f1.item", "bpt6k5738219s"),
+        ("bpt6k5738219s.texteBrut", "bpt6k5738219s"),
         ("https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item", "bpt6k5738219s"),
         (
             "https://openapi.bnf.fr/image/iiif/gallica/1.0.0/image/v3/ark:/12148/btv1b8427279v/f1/info.json",
@@ -171,10 +187,13 @@ def test_corpus_rejects_views_that_are_not_positive_integers(tmp_path: Path, vie
         corpus.fetch(tmp_path, metadata=False, alto=True, views=views)  # type: ignore[arg-type]
 
 
-def test_corpus_rejects_boolean_image_width(tmp_path: Path) -> None:
+@pytest.mark.parametrize("width", [True, 2.5, 0])
+def test_corpus_rejects_image_widths_that_are_not_positive_integers(
+    tmp_path: Path, width: object
+) -> None:
     corpus = Gallica(transport=Transport(intervals={})).corpus(["bpt6k1"])
     with pytest.raises(ValueError, match="image_width"):
-        corpus.fetch(tmp_path, images=True, views=[1], image_width=True)
+        corpus.fetch(tmp_path, images=True, views=[1], image_width=width)  # type: ignore[arg-type]
 
 
 def test_page_number_must_be_an_integer() -> None:
@@ -214,3 +233,22 @@ def test_periodical_lists_every_edition_of_a_day() -> None:
         periodical.issue(date(1937, 3, 25))
     # One request for the years, one for 1937: later lookups reuse the year listing.
     assert len(calls) == 2
+
+
+def test_issue_listings_cache_is_bounded() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.params["date"])
+        return httpx.Response(200, content=b"<issues/>")
+
+    gallica = _gallica(handler)
+    periodical = gallica.periodical("cb32798952c")
+    for year in range(1800, 1870):
+        periodical.issues(year)
+    periodical.issues(1869)  # still cached
+    periodical.issues(1800)  # evicted, fetched again
+
+    assert len(gallica._issues_cache) == 64
+    assert calls.count("1869") == 1
+    assert calls.count("1800") == 2

@@ -161,9 +161,11 @@ def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
     if dc_element is None:
         raise GallicaResponseError("OAIRecord response does not contain a Dublin Core record")
     record = _dc_record(dc_element)
-    if record.ark is not None and record.ark != ark:
+    if record.gallica_arks and ark not in record.gallica_arks:
         # The service may answer an unknown identifier with an unrelated record.
-        raise GallicaResponseError(f"OAIRecord returned the record of {record.ark!r}, not {ark!r}")
+        raise GallicaResponseError(
+            f"OAIRecord returned the record of {record.gallica_arks[0]!r}, not {ark!r}"
+        )
     return DocumentMetadata(
         ark=ark,
         record=record,

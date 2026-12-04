@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import threading
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Iterator
 from datetime import date, timedelta
@@ -369,6 +370,9 @@ def _validate_iiif_info(response: httpx.Response) -> IIIFImageInfo:
     )
 
 
+_ISSUES_CACHE_SIZE = 64
+
+
 class Gallica:
     """Entry point for Gallica services, reached through the BnF API gateway.
 
@@ -386,6 +390,7 @@ class Gallica:
         self._routes = Routes(base_url)
         self._transport = transport or Transport()
         self._issues_cache: dict[tuple[str, int], tuple[tuple[date, str], ...]] = {}
+        self._issues_cache_lock = threading.Lock()
 
     def close(self) -> None:
         self._transport.close()
@@ -605,7 +610,8 @@ class Gallica:
         if isinstance(year, bool) or not isinstance(year, int) or not 1 <= year <= 9999:
             raise ValueError("year must be an integer between 1 and 9999")
         key = (normalize_ark(ark), year)
-        cached = self._issues_cache.get(key)
+        with self._issues_cache_lock:
+            cached = self._issues_cache.get(key)
         if cached is not None:
             return cached
         issues: list[tuple[date, str]] = []
@@ -629,9 +635,10 @@ class Gallica:
                 issues.append(entry)
                 seen.add(entry)
         result = tuple(issues)
-        if len(self._issues_cache) >= 64:
-            self._issues_cache.pop(next(iter(self._issues_cache)))
-        self._issues_cache[key] = result
+        with self._issues_cache_lock:
+            while len(self._issues_cache) >= _ISSUES_CACHE_SIZE:
+                self._issues_cache.pop(next(iter(self._issues_cache)))
+            self._issues_cache[key] = result
         return result
 
     def _issue_for_date(self, ark: str, when: date) -> str | None:
