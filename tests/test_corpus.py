@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
 from typing import TypeVar
 
@@ -249,7 +251,7 @@ def test_interrupted_run_keeps_every_artifact_stored_before_the_interruption(tmp
 
     stored = [event["artifact"]["path"] for event in _journal(tmp_path)]  # type: ignore[index]
     assert stored == ["documents/bpt6k1/metadata.json", "documents/bpt6k1/pages/1/alto.xml"]
-    assert not (tmp_path / MANIFEST_NAME).exists()
+    assert not (tmp_path / MANIFEST_NAME).exists()  # bpt6k1 never finished
     assert not list(tmp_path.rglob("*.tmp"))
 
     del gallica.failures["bpt6k1:alto:2"]
@@ -358,3 +360,59 @@ def test_records_from_an_older_layout_are_not_trusted(tmp_path: Path) -> None:
     corpus.fetch(tmp_path)
 
     assert gallica.calls == ["bpt6k1:metadata"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("parameters", {"view": 9}), ("ark", "bpt6k9"), ("kind", "alto"), ("fingerprint", "0" * 64)],
+)
+def test_a_journal_record_that_does_not_match_the_request_is_not_trusted(
+    tmp_path: Path, field: str, value: object
+) -> None:
+    gallica = FakeGallica()
+    corpus = _corpus(gallica, "bpt6k1")
+    corpus.fetch(tmp_path, metadata=False, text=True, views=[1])
+    record = _journal(tmp_path)[0]
+    record["artifact"][field] = value  # type: ignore[index]
+    (tmp_path / JOURNAL_NAME).write_text(json.dumps(record) + "\n", encoding="utf-8")
+    gallica.calls.clear()
+
+    corpus.fetch(tmp_path, metadata=False, text=True, views=[1])
+
+    assert gallica.calls == ["bpt6k1:text:1"]
+
+
+def test_a_failed_write_leaves_neither_file_nor_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(source: object, target: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr("gallica.corpus.os.replace", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        _corpus(FakeGallica(), "bpt6k1").fetch(tmp_path)
+
+    assert not (tmp_path / "documents" / "bpt6k1" / "metadata.json").exists()
+    assert not list(tmp_path.rglob("*.tmp"))
+    assert not (tmp_path / JOURNAL_NAME).exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
+def test_files_follow_the_process_umask(tmp_path: Path) -> None:
+    previous = os.umask(0o022)
+    try:
+        _corpus(FakeGallica(), "bpt6k1").fetch(tmp_path)
+    finally:
+        os.umask(previous)
+    mode = (tmp_path / "documents" / "bpt6k1" / "metadata.json").stat().st_mode & 0o777
+    assert mode == 0o644
+
+
+def test_manifest_lines_are_written_per_document(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    gallica.failures["bpt6k2:metadata"] = Crash("stop")
+    with pytest.raises(Crash):
+        _corpus(gallica, "bpt6k1", "bpt6k2").fetch(tmp_path)
+
+    lines = (tmp_path / MANIFEST_NAME).read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line)["ark"] for line in lines] == ["bpt6k1"]

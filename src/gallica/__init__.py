@@ -6,6 +6,7 @@ from .corpus import (
     CorpusArtifactFailure,
     CorpusArtifactRecord,
     CorpusItemResult,
+    CorpusLockedError,
     CorpusReport,
 )
 from .document import Document, Page
@@ -69,6 +70,7 @@ __all__ = [
     "CorpusArtifactFailure",
     "CorpusArtifactRecord",
     "CorpusItemResult",
+    "CorpusLockedError",
     "CorpusReport",
     "Document",
     "DocumentMetadata",

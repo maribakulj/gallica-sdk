@@ -43,6 +43,7 @@ EXPECTED_ROOT_EXPORTS = (
     "CorpusArtifactFailure",
     "CorpusArtifactRecord",
     "CorpusItemResult",
+    "CorpusLockedError",
     "CorpusReport",
     "Document",
     "DocumentMetadata",

@@ -21,8 +21,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import sys
-import tempfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -49,6 +49,7 @@ MANIFEST_NAME = "manifest.jsonl"
 LOCK_NAME = ".corpus.lock"
 _ARTIFACT_CONTRACT_VERSION = 2
 _MANIFEST_VERSION = 3
+_O_BINARY = getattr(os, "O_BINARY", 0)
 _MEDIA_TYPES: dict[str, str] = {
     "metadata": "application/json",
     "pagination": "application/xml",
@@ -190,11 +191,17 @@ def _directory_lock(root: Path) -> Iterator[None]:
 
 
 def _fsync_directory(path: Path) -> None:
+    """Persist directory entries where the platform and file system allow it."""
     if sys.platform == "win32":
         return
-    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        descriptor = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
     try:
         os.fsync(descriptor)
+    except OSError:
+        pass  # some network and container file systems refuse directory fsync
     finally:
         os.close(descriptor)
 
@@ -202,15 +209,17 @@ def _fsync_directory(path: Path) -> None:
 def _write_atomic(path: Path, content: bytes) -> None:
     """Replace ``path`` with ``content`` so that readers never see a partial file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    temporary = path.with_name(f".{path.name}.{secrets.token_hex(6)}.tmp")
     try:
+        # 0o666 lets the process umask decide the final permissions.
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_BINARY, 0o666)
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
     except BaseException:
-        Path(temporary).unlink(missing_ok=True)
+        temporary.unlink(missing_ok=True)
         raise
     _fsync_directory(path.parent)
 
@@ -464,33 +473,33 @@ class Corpus:
         root = Path(output)
         journal = root / JOURNAL_NAME
         manifest = root / MANIFEST_NAME
+        kinds = tuple(
+            kind for kind, wanted in (("text", text), ("alto", alto), ("image", images)) if wanted
+        )
+        items: list[CorpusItemResult] = []
         with _directory_lock(root):
             known = _load_journal(journal) if resume else {}
-            items = tuple(
-                self._fetch_document(
+            for ark in self.arks:
+                item = self._fetch_document(
                     root,
                     journal,
                     known,
                     ark,
                     metadata=metadata,
-                    kinds=tuple(
-                        kind
-                        for kind, wanted in (("text", text), ("alto", alto), ("image", images))
-                        if wanted
-                    ),
+                    kinds=kinds,
                     views=normalized_views,
                     image_width=image_width,
                     resume=resume,
                 )
-                for ark in self.arks
-            )
-            for item in items:
                 payload = asdict(item)
                 payload["_manifest_version"] = _MANIFEST_VERSION
                 payload["_sdk_version"] = __version__
                 payload["_written_at"] = _now()
                 _append_line(manifest, payload)
-        return CorpusReport(items=items, manifest_path=str(manifest), journal_path=str(journal))
+                items.append(item)
+        return CorpusReport(
+            items=tuple(items), manifest_path=str(manifest), journal_path=str(journal)
+        )
 
     def _fetch_document(
         self,

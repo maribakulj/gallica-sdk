@@ -86,7 +86,7 @@ Un seul processus peut écrire dans un répertoire à la fois : un second `fetch
 
 Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse exacte interrogée.
 
-`manifest.jsonl` reçoit, à la fin de chaque exécution, une ligne de synthèse par document (statut, chemins, artefacts, échecs).
+`manifest.jsonl` reçoit une ligne de synthèse par document traité (statut, chemins, artefacts, échecs).
 
 ## Erreurs
 
