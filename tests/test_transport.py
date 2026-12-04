@@ -100,6 +100,8 @@ def test_retry_after_longer_than_allowed_raises_rate_limit_error_without_waiting
         ("2.5", 2.5),
         ("0", 0.0),
         ("-4", 0.0),
+        ("1_0", None),
+        ("1e3", None),
         ("inf", None),
         ("nan", None),
         ("definitely-not-a-date", None),
@@ -436,3 +438,43 @@ def test_transport_constructor_rejects_invalid_settings() -> None:
         Transport(user_agent=" ")
     with pytest.raises(ValueError, match="image_bytes_per_minute"):
         RateLimiter(image_bytes_per_minute=0)
+
+
+def test_redirect_loop_is_reported_as_a_gallica_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"Location": "/loop"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+    transport = Transport(client=client, intervals={}, sleeper=lambda _: None)
+    with pytest.raises(GallicaResponseError, match="redirects"):
+        transport.get("https://example.test/start")
+
+
+def test_undecodable_body_is_reported_as_a_response_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"notgzip", headers={"Content-Encoding": "gzip"})
+
+    with pytest.raises(GallicaResponseError, match="decoded"):
+        _transport(handler).get("https://example.test/")
+
+
+def test_successful_page_mentioning_challenge_scripts_is_not_blocked() -> None:
+    page = b'<html><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>hello</html>'
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=page, headers={"Content-Type": "text/html"})
+
+    assert _transport(handler).get("https://example.test/").content == page
+
+
+def test_rate_limit_error_still_cools_the_shared_limiter_down() -> None:
+    clock = FakeClock()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, headers={"Retry-After": "86400"})
+
+    transport = _transport(handler, clock=clock, max_retry_wait=30.0)
+    with pytest.raises(GallicaRateLimitError):
+        transport.get("https://example.test/")
+    transport.limiter.acquire("other")
+    assert clock.sleeps == [30.0]

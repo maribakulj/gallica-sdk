@@ -51,6 +51,8 @@ DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 
 _RETRY_STATUSES = frozenset({429, 502, 503, 504})
 _BYTE_WINDOW_SECONDS = 60.0
+# Page markers are only trusted on error statuses: a successful page proxied by a
+# CDN may legitimately reference challenge scripts.
 _CHALLENGE_MARKERS = (
     b"attention required! | cloudflare",
     b"cf-chl-",
@@ -59,6 +61,7 @@ _CHALLENGE_MARKERS = (
     b"altcha-widget",
     b"/search/altcha",
 )
+_DELTA_SECONDS_RE = re.compile(r"^\d+(?:\.\d+)?$")
 _FRENCH_MONTHS = {
     "janv": 1, "jan": 1, "fevr": 2, "fev": 2, "mars": 3, "mar": 3, "avr": 4, "mai": 5,
     "juin": 6, "juil": 7, "aout": 8, "sept": 9, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
@@ -223,17 +226,15 @@ def parse_retry_after(raw: str | None, *, now: datetime | None = None) -> float 
     if raw is None or not raw.strip():
         return None
     value = raw.strip()
-    try:
-        seconds = float(value)
-    except ValueError:
-        retry_at = _parse_retry_at(value)
-        if retry_at is None:
-            return None
-        reference = now or datetime.now(UTC)
-        return max(0.0, (retry_at - reference).total_seconds())
-    if not math.isfinite(seconds):
+    if value.startswith("-") and _DELTA_SECONDS_RE.match(value[1:]):
+        return 0.0
+    if _DELTA_SECONDS_RE.match(value):
+        return float(value)
+    retry_at = _parse_retry_at(value)
+    if retry_at is None:
         return None
-    return max(0.0, seconds)
+    reference = now or datetime.now(UTC)
+    return max(0.0, (retry_at - reference).total_seconds())
 
 
 def _is_challenge(response: httpx.Response) -> bool:
@@ -241,6 +242,8 @@ def _is_challenge(response: httpx.Response) -> bool:
         return True
     if "/altcha" in response.url.path.lower():
         return True
+    if response.is_success:
+        return False
     content_type = response.headers.get("Content-Type", "").lower()
     if "html" not in content_type:
         return False
@@ -309,6 +312,10 @@ class Transport:
     502, 503 or 504. A ``Retry-After`` longer than ``max_retry_wait`` is not waited
     for: :class:`~gallica.GallicaRateLimitError` is raised instead. Other HTTP
     errors are raised immediately as :class:`~gallica.GallicaHTTPError` subclasses.
+
+    ``sleeper`` is used for retry back-off and, when ``intervals`` is given, for the
+    private limiter built from it; the shared default limiter always uses
+    :func:`time.sleep`. Pass ``limiter=`` to control pacing completely.
     """
 
     def __init__(
@@ -380,10 +387,17 @@ class Transport:
         return len(digits) > len(limit) or (len(digits) == len(limit) and digits > limit)
 
     def _send(self, url: str, params: Mapping[str, Any] | None, bucket: str) -> httpx.Response:
-        request = self._client.build_request("GET", url, params=params)
+        try:
+            request = self._client.build_request("GET", url, params=params)
+        except httpx.InvalidURL as exc:
+            raise ValueError(f"invalid URL {url!r}: {exc}") from exc
         try:
             streamed = self._client.send(request, stream=True)
-        except httpx.TransportError as exc:
+        except httpx.TooManyRedirects as exc:
+            raise GallicaResponseError(f"too many redirects for {request.url}") from exc
+        except httpx.DecodingError as exc:
+            raise GallicaResponseError(f"response body of {request.url} cannot be decoded") from exc
+        except httpx.RequestError as exc:
             raise GallicaConnectionError(f"could not reach {request.url}: {exc}") from exc
         chunks: list[bytes] = []
         received = 0
@@ -396,7 +410,9 @@ class Transport:
                         oversized = True
                         break
                     chunks.append(chunk)
-        except httpx.TransportError as exc:
+        except httpx.DecodingError as exc:
+            raise GallicaResponseError(f"response body of {request.url} cannot be decoded") from exc
+        except httpx.RequestError as exc:
             raise GallicaConnectionError(f"connection lost while reading {request.url}") from exc
         finally:
             streamed.close()
@@ -414,6 +430,7 @@ class Transport:
             content=b"" if oversized else b"".join(chunks),
             request=streamed.request,
             history=streamed.history,
+            extensions=streamed.extensions,
         )
 
     def get(
@@ -429,8 +446,8 @@ class Transport:
             try:
                 response = self._send(url, params, bucket)
             except GallicaConnectionError:
-                delay = self._backoff(attempt)
-                if attempt >= self._retries or delay > self._max_retry_wait:
+                delay = min(self._backoff(attempt), self._max_retry_wait)
+                if attempt >= self._retries:
                     raise
                 self._sleep(delay)
                 continue
@@ -441,9 +458,10 @@ class Transport:
                 raise http_error(response)
 
             delay = self._retry_after(response, attempt)
-            if delay > self._max_retry_wait:
-                raise http_error(response, retry_after=delay)
-            if attempt >= self._retries:
+            if delay > self._max_retry_wait or attempt >= self._retries:
+                if response.status_code == 429:
+                    # Give other clients of the limiter a bounded pause before failing.
+                    self.limiter.cooldown(min(delay, self._max_retry_wait))
                 raise http_error(response, retry_after=delay)
             if response.status_code == 429:
                 # Every client sharing the limiter backs off, not only this one.
