@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
@@ -80,6 +81,8 @@ def test_search(gallica: Gallica, replay: Replay) -> None:
     assert all(record.title for record in results)
     assert len(results.arks) == 3
     assert replay.requested[-1].path == "/recherche/sru/gallica/1.0.0/sru"
+    assert replay.requested[-1].params["startRecord"] == "1"
+    assert replay.requested[-1].params["maximumRecords"] == "3"
 
 
 def test_invalid_query_surfaces_the_service_error_reference(gallica: Gallica) -> None:
@@ -230,3 +233,15 @@ def test_no_request_targets_the_gallica_website(gallica: Gallica, replay: Replay
 
     assert replay.requested
     assert all(url.host == "openapi.bnf.fr" for url in replay.requested)
+
+
+def test_no_source_file_targets_the_gallica_website() -> None:
+    source = Path(__file__).parents[1] / "src" / "gallica"
+    legacy = re.compile(r"gallica\.bnf\.fr/(?!ark:)")
+    offenders = [
+        f"{path.name}:{number}"
+        for path in sorted(source.glob("*.py"))
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if legacy.search(line)
+    ]
+    assert offenders == []

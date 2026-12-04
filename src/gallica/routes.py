@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
+from urllib.parse import urlsplit
 
 GATEWAY_URL = "https://openapi.bnf.fr"
 ARK_NAAN = "12148"
@@ -23,8 +24,26 @@ class Routes:
     base_url: str = GATEWAY_URL
 
     def __post_init__(self) -> None:
-        if not self.base_url.startswith(("https://", "http://")):
-            raise ValueError("base_url must be an http(s) URL")
+        if not isinstance(self.base_url, str):
+            raise TypeError("base_url must be a string")
+        try:
+            parts = urlsplit(self.base_url)
+            parts.port  # noqa: B018 - validates the port
+        except ValueError as exc:
+            raise ValueError(f"invalid base_url {self.base_url!r}") from exc
+        if (
+            parts.scheme not in {"http", "https"}
+            or not parts.hostname
+            or parts.username is not None
+            or parts.password is not None
+            or parts.query
+            or parts.fragment
+            or any(character.isspace() for character in self.base_url)
+        ):
+            raise ValueError(
+                "base_url must be an http(s) URL with a host and no credentials, "
+                f"query or fragment: {self.base_url!r}"
+            )
         object.__setattr__(self, "base_url", self.base_url.rstrip("/"))
 
     @property

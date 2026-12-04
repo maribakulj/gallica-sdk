@@ -19,10 +19,10 @@ from .models import (
 
 _DC_NS = "http://purl.org/dc/elements/1.1/"
 _LATIN1_DECLARATION_RE = re.compile(
-    rb"""^(\s*<\?xml[^>]*?encoding\s*=\s*["'])(iso-8859-1|latin-?1)(["'])""",
+    rb"""^((?:\xef\xbb\xbf)?\s*<\?xml[^>]*?encoding\s*=\s*["'])(iso-8859-1|latin-?1)(["'])""",
     re.IGNORECASE,
 )
-_LINE_BREAK_RE = re.compile(r"[ \t]*<br\s*/?>", re.IGNORECASE)
+_LINE_BREAK_RE = re.compile(r"[ \t]*<br\s*/?>[ \t]*\n?", re.IGNORECASE)
 _PAGE_BREAK_RE = re.compile(r"\s*</br>\s*", re.IGNORECASE)
 
 
@@ -56,7 +56,7 @@ def plain_text(raw: str) -> str:
     kept as they are, since OCR text may itself contain ``<``.
     """
     pages = []
-    for page in _PAGE_BREAK_RE.split(raw):
+    for page in _PAGE_BREAK_RE.split(raw.replace("\r\n", "\n").replace("\r", "\n")):
         text = _LINE_BREAK_RE.sub("\n", page)
         text = "\n".join(line.rstrip() for line in text.split("\n")).strip("\n")
         pages.append(text)
@@ -205,7 +205,9 @@ def _parse_content_search_json(content: str | bytes, *, fallback_query: str) -> 
     total = payload.get("countResults")
     if isinstance(total, bool) or not isinstance(total, int) or total < 0:
         raise GallicaResponseError("ContentSearch countResults is not a non-negative integer")
-    raw_items = payload.get("items", [])
+    raw_items = payload.get("items")
+    if raw_items is None and total == 0:
+        raw_items = []
     if not isinstance(raw_items, list):
         raise GallicaResponseError("ContentSearch items is not an array")
     items: list[ContentSearchItem] = []

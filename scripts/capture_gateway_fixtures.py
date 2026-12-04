@@ -39,7 +39,7 @@ CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
         },
     ),
     (
-        "sru_invalid_query.xml",
+        "sru_invalid_query.json",
         f"{BASE}/recherche/sru/gallica/1.0.0/sru",
         {
             "operation": "searchRetrieve",
@@ -60,7 +60,7 @@ CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
         {"ark": f"ark:/12148/{PERIODICAL}/date", "date": "1840"},
     ),
     (
-        "content_search_occurrences.json",
+        "content_search_occurrences.xml",
         f"{BASE}/occurence/texte/gallica/1.0.0/ContentSearch",
         {"ark": f"ark:/12148/{DOC}", "query": "falaises"},
     ),
@@ -70,7 +70,7 @@ CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
         {"ark": f"ark:/12148/{DOC}", "query": "Etretat", "page": "10"},
     ),
     ("text_view.txt", f"{BASE}/texte/brut/gallica/1.0.0/ark:/12148/{DOC}/f10.texteBrut", None),
-    ("text_view_missing.json", f"{BASE}/texte/brut/gallica/1.0.0/ark:/12148/{DOC}/f99999.texteBrut", None),
+    ("text_view_missing.txt", f"{BASE}/texte/brut/gallica/1.0.0/ark:/12148/{DOC}/f99999.texteBrut", None),
     (
         "alto_prod.xml",
         f"{BASE}/texte/ocr/gallica/1.0.0/RequestDigitalElement",

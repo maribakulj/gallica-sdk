@@ -9,7 +9,7 @@
     "captured_at": "2026-12-04T23:32:58Z"
   },
   {
-    "file": "sru_invalid_query.xml",
+    "file": "sru_invalid_query.json",
     "url": "https://openapi.bnf.fr/recherche/sru/gallica/1.0.0/sru?operation=searchRetrieve&version=1.2&query=dc.title+all+%22&maximumRecords=1",
     "status": 500,
     "content_type": "application/json; charset=UTF-8",
@@ -72,7 +72,7 @@
     "captured_at": "2026-12-04T23:33:24Z"
   },
   {
-    "file": "content_search_occurrences.json",
+    "file": "content_search_occurrences.xml",
     "url": "https://openapi.bnf.fr/occurence/texte/gallica/1.0.0/ContentSearch?ark=ark%3A%2F12148%2Fbpt6k5738219s&query=falaises",
     "status": 200,
     "content_type": "application/xml;charset=UTF-8",
@@ -99,7 +99,7 @@
     "captured_at": "2026-12-04T23:33:34Z"
   },
   {
-    "file": "text_view_missing.json",
+    "file": "text_view_missing.txt",
     "url": "https://openapi.bnf.fr/texte/brut/gallica/1.0.0/ark:/12148/bpt6k5738219s/f99999.texteBrut",
     "status": 200,
     "content_type": "text/plain; charset=UTF-8",
