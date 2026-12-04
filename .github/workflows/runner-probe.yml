@@ -1,0 +1,24 @@
+name: Runner probe (temporary)
+
+on:
+  push:
+    branches: [v1/sonde-runner]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe the official BnF API gateway from a hosted runner
+        run: |
+          ua="gallica-sdk/probe (+https://github.com/maribakulj/gallica-sdk)"
+          curl -sS -o sru.xml -w "SRU %{http_code} %{content_type}\n" -A "$ua" \
+            "https://openapi.bnf.fr/recherche/sru/gallica/1.0.0/sru?operation=searchRetrieve&version=1.2&query=dc.title%20all%20%22miserables%22&maximumRecords=1"
+          head -c 300 sru.xml; echo
+          sleep 5
+          curl -sS -o oai.xml -w "OAIRecord %{http_code} %{content_type}\n" -A "$ua" \
+            "https://openapi.bnf.fr/document/oaidc/gallica/1.0.0/OAIRecord?ark=ark:/12148/bpt6k5738219s"
+          head -c 300 oai.xml; echo
