@@ -61,7 +61,7 @@ with Gallica() as gallica:
         print(record.ark, record.title)
 ```
 
-Les champs Dublin Core restent répétables, le XML source SRU est conservé, et Categories expose explicitement des comptes `howMany` approximatifs. Le service Categories peut être `environment-limited` depuis certains runners publics ; le SDK rejette alors les réponses HTML/403 au lieu de les interpréter comme du JSON valide.
+Les champs Dublin Core restent répétables, le XML source SRU est conservé, et Categories expose explicitement des comptes `howMany` approximatifs. Une réponse qui n'est pas le JSON attendu est rejetée avec une erreur typée.
 
 Guide : [`docs/search.md`](docs/search.md).
 
@@ -174,7 +174,7 @@ Documentation agent : [`docs/agents.md`](docs/agents.md).
 
 Le transport partagé centralise throttling, retries bornés et `Retry-After`. Un HTTP 200 n'est pas accepté aveuglément : ALTO, IIIF et réponses structurées sont validés avant d'être exposés.
 
-`.texteBrut` peut légitimement être servi en HTML, mais certains runners publics sont redirigés vers un challenge anti-bot. Le SDK détecte ce cas et le service reste explicitement `environment-limited` dans la référence.
+Le texte brut est converti en texte ordinaire (`<br/>` devient un saut de ligne). Une page de blocage anti-robot ou une page HTML inattendue lève une erreur typée (`GallicaBlockedError`, `GallicaResponseError`).
 
 Voir [`docs/quotas.md`](docs/quotas.md) et [`docs/errors.md`](docs/errors.md).
 
