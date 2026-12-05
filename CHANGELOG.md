@@ -25,6 +25,7 @@ First stable release. Upgrading from 0.2: see [`docs/migration.md`](docs/migrati
 - `Periodical.years()`, `Periodical.issues(year)` and `Periodical.issues_on(date)`.
 - `Transport`, `RateLimiter`, `shared_rate_limiter` and `DEFAULT_INTERVALS` exported from `gallica`.
 - Offline tests replaying real gateway responses, runnable examples tested offline, and a weekly live test workflow against the gateway.
+- Tag-driven release workflow (`release.yml`): release candidates go to TestPyPI, final versions to PyPI through Trusted Publishing after a maintainer's approval, then to a GitHub release.
 
 ### Fixed
 

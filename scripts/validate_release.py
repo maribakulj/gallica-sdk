@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = ROOT / "pyproject.toml"
 LICENSE_FILE = ROOT / "LICENSE"
+CHANGELOG = ROOT / "CHANGELOG.md"
 EXPECTED_LICENSE = "Apache-2.0"
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[a-zA-Z0-9.+-]*)?$")
 
@@ -33,6 +34,19 @@ def _validate_license(project: dict[str, object]) -> None:
     text = LICENSE_FILE.read_text(encoding="utf-8")
     if "Apache License" not in text or "Version 2.0, January 2004" not in text:
         raise ValueError("LICENSE does not contain the expected Apache-2.0 text")
+
+
+def _validate_changelog(version: str) -> None:
+    """Require a ``## X.Y.Z - ...`` section, dated for a final release."""
+    match = re.match(r"\d+\.\d+\.\d+", version)
+    assert match is not None
+    base = match.group(0)
+    text = CHANGELOG.read_text(encoding="utf-8")
+    sections = dict(re.findall(r"^## (\S+) - (.+?)\s*$", text, flags=re.MULTILINE))
+    if base not in sections:
+        raise ValueError(f"CHANGELOG.md has no '## {base} - ...' section")
+    if version == base and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", sections[base]):
+        raise ValueError(f"CHANGELOG.md section {base} needs its release date (YYYY-MM-DD)")
 
 
 def validate(*, tag: str | None = None, require_release: bool = False) -> str:
@@ -61,6 +75,8 @@ def validate(*, tag: str | None = None, require_release: bool = False) -> str:
 
     if require_release and ".dev" in version:
         raise ValueError("release artifacts cannot use a development version")
+    if require_release:
+        _validate_changelog(version)
 
     return version
 
