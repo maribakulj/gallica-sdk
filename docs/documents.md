@@ -114,10 +114,10 @@ for item in matches:
 Une réponse peut ne contenir qu'une partie des résultats. Pour tout parcourir sans gérer `startResult` :
 
 ```python
-views = sorted({item.view for item in document.search_text_all("falaises")})
+views = sorted({item.view for item in document.search_text_all("falaises") if item.view})
 ```
 
-`search_text_all` lève `GallicaIncompleteResultsError` s'il n'obtient pas le total annoncé (`matches.total`) : arrivé au bout sans erreur, le parcours est complet.
+`search_text_all` lève `GallicaIncompleteResultsError` s'il n'obtient pas le total annoncé (`matches.total`) : sans `limit=`, un parcours arrivé au bout sans erreur est complet.
 
 L'itérateur est paresseux et ne demande une nouvelle page de résultats que lorsqu'elle est nécessaire.
 
@@ -142,7 +142,7 @@ Du mot aux rectangles, en 1 + n requêtes :
 with Gallica() as gallica:
     document = gallica.document("bpt6k5738219s")
     # 1 requête par tranche de résultats
-    views = sorted({item.view for item in document.search_text_all("falaises")})
+    views = sorted({item.view for item in document.search_text_all("falaises") if item.view})
     for view in views[:3]:
         # 1 requête par vue
         for item in document.search_text("falaises", page=view):

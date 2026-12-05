@@ -239,7 +239,10 @@ class ContentSearchItem:
 
     @property
     def view(self) -> int | None:
-        """The view number of ``page_id`` (``"PAG_64"`` → 64), or ``None``."""
+        """The view number of ``page_id`` (``"PAG_64"`` or ``"PAG_00000064"`` → 64).
+
+        ``None`` when ``page_id`` is missing or has another form.
+        """
         if self.page_id is None:
             return None
         match = _VIEW_PAGE_ID.fullmatch(self.page_id)
