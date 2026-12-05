@@ -61,12 +61,13 @@ jobs:
       - name: Install the wheel and the sdist in clean environments
         run: |
           for dist in dist/*.whl dist/*.tar.gz; do
-            python -m venv /tmp/check
-            /tmp/check/bin/python -m pip install --quiet "$dist"
-            /tmp/check/bin/python -m pip check
-            /tmp/check/bin/python -c "from importlib.metadata import version; import gallica; assert gallica.__version__ == version('gallica-sdk') == '${{ steps.meta.outputs.version }}'"
-            /tmp/check/bin/gallica capabilities > /dev/null
-            rm -rf /tmp/check
+            env_dir=$(mktemp -d)
+            python -m venv "$env_dir"
+            "$env_dir/bin/python" -m pip install --quiet "$dist"
+            "$env_dir/bin/python" -m pip check
+            "$env_dir/bin/python" -c "from importlib.metadata import version; import gallica; assert gallica.__version__ == version('gallica-sdk') == '${{ steps.meta.outputs.version }}'"
+            "$env_dir/bin/gallica" capabilities > /dev/null
+            rm -rf "$env_dir"
           done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -110,6 +111,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
 
   github-release:
+    if: github.ref_type == 'tag' && needs.build.outputs.prerelease == 'false'
     needs: [build, publish-pypi]
     runs-on: ubuntu-latest
     permissions:
