@@ -1,6 +1,6 @@
 # CLI
 
-La commande `gallica` est installée avec le paquet. Elle écrit du JSON sur la sortie standard (`--pretty` pour l'indenter).
+La commande `gallica` est installée avec le paquet. Elle écrit du JSON sur la sortie standard ; `--pretty`, placé avant la commande (`gallica --pretty metadata ...`), l'indente.
 
 ```bash
 gallica capabilities                      # description des opérations, sans requête
@@ -14,4 +14,4 @@ gallica iiif-manifest btv1b8427279v
 gallica iiif-info bpt6k5738219s 10
 ```
 
-Les commandes réseau passent par le même client que l'API Python, avec le même espacement des requêtes. Une erreur du service est écrite sur la sortie d'erreur (`gallica: GallicaNotFoundError: …`) et la commande renvoie le code 1. Une option invalide renvoie le code 2.
+Les commandes réseau passent par le même client que l'API Python, avec le même espacement des requêtes. Une erreur du service est écrite sur la sortie d'erreur (`gallica: GallicaNotFoundError: …`) et la commande renvoie le code 1. Un argument invalide (option inconnue, ARK mal formé) renvoie le code 2.

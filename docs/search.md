@@ -76,7 +76,13 @@ with Gallica() as gallica:
         print(record.ark, record.title)
 ```
 
-`search_all()` ne charge pas toutes les notices à l'avance. Les pages SRU sont demandées au fur et à mesure de l'itération.
+`search_all()` ne charge pas toutes les notices à l'avance. Les pages SRU sont demandées au fur et à mesure de l'itération, une toutes les 6,5 s au plus.
+
+Si le service s'arrête avant le total annoncé (page vide, page répétée, total qui change), `search_all()` lève `GallicaIncompleteResultsError` (attributs `expected` et `received`) au lieu de s'arrêter en silence.
+
+## Requêtes invalides
+
+Une requête CQL que le service refuse lève `GallicaQueryError` quand la passerelle renvoie un diagnostic SRU, ou `GallicaServerError` (HTTP 500, non `retryable`) quand elle échoue sans diagnostic.
 
 ## Recherche vers corpus
 
@@ -85,9 +91,6 @@ with Gallica() as gallica:
     results = gallica.search('gallica all "Verdun"', maximum_records=20)
     report = gallica.corpus(results.arks).fetch(
         "./verdun-corpus",
-        metadata=True,
-        text=False,
-        resume=True,
     )
 ```
 

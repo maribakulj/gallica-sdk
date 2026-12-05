@@ -110,4 +110,4 @@ report.manifest_path
 
 ## Hors du périmètre
 
-Pas de parallélisme ni d'asynchrone (les quotas de la passerelle rendent le parallélisme inutile), pas de PDF, pas d'export DataFrame.
+Pas de parallélisme ni d'asynchrone (l'espacement des requêtes le rendrait inutile), pas de PDF, pas d'export DataFrame.

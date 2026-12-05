@@ -45,5 +45,6 @@ Serveur web, interface graphique, cache distribué, framework de plugins, compat
 
 - tests hors ligne, dont des tests qui rejouent de vraies réponses de la passerelle (`tests/fixtures/gateway`) ;
 - typage strict (mypy) et lint (ruff) ;
-- construction et réinstallation du wheel et du sdist, sur Linux, macOS et Windows ;
+- tests sur Python 3.11 à 3.14 sous Linux, et tests du corpus, du transport et de la CLI sous macOS et Windows ;
+- construction du wheel et du sdist, installation dans des environnements neufs ;
 - tests en direct contre la passerelle (`pytest -m live`), dans un workflow séparé.

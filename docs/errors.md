@@ -1,90 +1,89 @@
-# Erreurs et limitations
+# Erreurs
 
-## Erreurs HTTP et réseau
+Une panne, un document absent ou une réponse incohérente ne passent jamais pour un résultat vide : chacun lève une exception typée. Aucune exception `httpx` ne sort de l'API publique.
 
-Les méthodes réseau reposent sur `httpx`. Après les retries bornés du transport, une réponse HTTP non récupérable ou une erreur réseau persistante remonte sous forme d'exception plutôt que d'être transformée silencieusement en valeur vide.
+## Hiérarchie
 
-Cette règle est importante : une absence de donnée et une panne réseau ne sont pas la même chose.
+```text
+GallicaError                        base de toutes les erreurs du SDK
+├── GallicaConnectionError          service injoignable (DNS, TLS, coupure, délai)   retryable
+├── GallicaHTTPError                statut HTTP d'erreur : status_code, url, reference, detail
+│   ├── GallicaNotFoundError        404 : document, vue ou ressource inexistants
+│   ├── GallicaGoneError            410 : document retiré de la consultation en ligne
+│   ├── GallicaAccessError          401 ou 403 : accès restreint
+│   │   └── GallicaBlockedError     page de blocage anti-robot au lieu du service
+│   ├── GallicaRateLimitError       429 persistant ou Retry-After trop long : retry_after   retryable
+│   └── GallicaServerError          5xx ; retryable seulement pour 502, 503, 504
+└── GallicaResponseError            réponse reçue mais contenu inattendu
+    ├── GallicaQueryError           requête de recherche refusée (diagnostic SRU)
+    └── GallicaIncompleteResultsError  parcours interrompu avant le total annoncé : expected, received
 
-## Réponses HTTP 200 invalides
-
-Gallica peut répondre `HTTP 200` avec un contenu qui ne correspond pas à la ressource demandée. `gallica-sdk` vérifie plusieurs contrats de contenu avant d'accepter la réponse.
-
-Les erreurs détectées par cette validation remontent sous forme de :
-
-```python
-from gallica import GallicaResponseError
+CorpusLockedError (RuntimeError)    un autre processus écrit déjà dans le répertoire du corpus
 ```
 
-Exemples :
+`error.retryable` indique si refaire la même requête plus tard peut réussir. Le transport a déjà réessayé les erreurs passagères avant de les lever (voir [`quotas.md`](quotas.md)).
 
-- page HTML renvoyée à la place d'un ALTO ;
-- XML ALTO avec une racine inattendue ;
-- page HTML renvoyée à la place d'une image IIIF ;
-- SRU/OAIRecord/ContentSearch avec une structure XML incompatible ;
-- `info.json` IIIF sans dimensions valides ;
-- requête `.texteBrut` redirigée vers un challenge anti-bot Gallica.
+`reference` et `detail` reprennent, quand la passerelle les fournit, sa référence d'erreur et son explication courte : utiles pour signaler un problème.
 
-### Particularité de `.texteBrut`
+```python
+from gallica import Gallica, GallicaAccessError, GallicaError, GallicaNotFoundError
 
-Le nom du qualifier est trompeur : le service public `.texteBrut` peut légitimement servir un document HTML contenant l'en-tête bibliographique et le texte OCR. Le SDK n'interprète donc pas `text/html` comme une erreur pour cette primitive.
+with Gallica() as gallica:
+    page = gallica.document("bpt6k5738219s").page(10)
+    try:
+        alto = page.alto()
+    except GallicaNotFoundError:
+        alto = None
+    except GallicaAccessError as error:
+        print("accès restreint :", error.status_code)
+        raise
+    except GallicaError as error:
+        if error.retryable:
+            ...  # réessayer plus tard
+        raise
+```
 
-Il distingue en revanche cette représentation légitime d'un challenge anti-bot identifié par l'URL finale ou des marqueurs spécifiques au challenge. Cette règle est volontairement spécifique à `.texteBrut` : pour ALTO ou une image IIIF, une page HTML reste une réponse invalide.
+## Cas fréquents
 
-`GallicaResponseError` hérite de `GallicaError`. Cette première taxonomie reste volontairement petite ; elle distingue déjà une réponse externe sémantiquement invalide d'une simple absence de donnée.
+| Situation | Erreur |
+|---|---|
+| ARK mal formé (`"hello"`, `"services"`) | `ValueError` avant toute requête |
+| numéro de vue non entier | `TypeError` ; vue inférieure à 1 : `ValueError` |
+| `maximum_records` hors de 1 à 50 | `ValueError` |
+| requête CQL invalide | `GallicaQueryError`, ou `GallicaServerError` (500) selon la réponse de la passerelle |
+| vue sans ALTO | `GallicaServerError` (500, non `retryable`) |
+| vue sans texte | pas d'erreur : `Page.text()` renvoie `""` |
+| document à accès restreint | `GallicaAccessError` |
+| notice d'un autre document que celui demandé | `GallicaResponseError` |
+| page HTML au lieu d'ALTO, d'image ou de texte | `GallicaResponseError` |
+| `search_all` ou `search_text_all` interrompu avant le total annoncé | `GallicaIncompleteResultsError` |
+| plusieurs numéros d'un périodique le même jour avec `issue()` | `GallicaError` : utiliser `issues_on()` |
 
-## Entrées invalides
+## Valeurs absentes normales
 
-Le SDK valide les contraintes qu'il connaît avant de lancer certaines requêtes :
+Certaines absences ne sont pas des erreurs :
 
-- ARK normalisable ;
-- vues strictement positives ;
-- tailles de page SRU dans la limite supportée ;
-- vues explicites requises pour les téléchargements ALTO/images de `Corpus`.
+- `Periodical.issue(date)` renvoie `None` si aucun numéro n'a paru ce jour-là ;
+- `Page.text()` renvoie `""` pour une vue sans texte ;
+- un champ Dublin Core absent donne `None` ou un tuple vide.
 
 ## Corpus
 
-`Corpus.fetch()` isole les erreurs au niveau de chaque artefact demandé. L'échec d'une métadonnée n'empêche donc pas, à lui seul, la récupération du texte, d'un ALTO ou d'une image pour le même ARK. Les artefacts réussis sont conservés dans le manifest et peuvent être réutilisés lors d'un `resume` ultérieur.
-
-La compatibilité avec le rapport historique est conservée : `report.failures` renvoie toujours les items en erreur et `item.error` reste une chaîne de synthèse. Pour un traitement fiable, utilisez les détails structurés :
+`Corpus.fetch()` enregistre les erreurs du service (`GallicaError`) fichier par fichier et continue avec les fichiers et documents suivants. Les autres exceptions (bug, disque plein, `Ctrl-C`) arrêtent l'exécution ; la reprise repart du journal.
 
 ```python
-report = corpus.fetch("./corpus", metadata=True, text=True, resume=True)
+report = corpus.fetch("./corpus", text=True, views=[1, 2])
 
 for item in report.failures:
-    print(item.ark, item.retryable)
     for failure in item.failure_details:
-        print(
-            failure.kind,
-            failure.path,
-            failure.fingerprint,
-            failure.parameters,
-            failure.error_type,
-            failure.message,
-            failure.retryable,
-        )
+        print(item.ark, failure.kind, failure.parameters, failure.error_type,
+              failure.status_code, failure.retryable, failure.message)
+
+to_retry = [item.ark for item in report.retryable]
 ```
 
-Chaque échec conserve donc le même fingerprint de requête que celui qui aurait identifié un artefact réussi, ainsi que ses paramètres et la version du SDK. Le manifest JSONL ajoute également `_manifest_version`, `_sdk_version` et `_written_at`. Un échec d'image à 800 px n'est plus historiquement indiscernable d'un échec à 3000 px, prouesse jusque-là réservée aux journaux qui détestent leurs lecteurs.
+Voir [`corpus.md`](corpus.md).
 
-`report.retryable` renvoie les items en erreur qui contiennent au moins une panne classée comme transitoire. Sont classées passagères : les erreurs de connexion et les statuts HTTP `429`, `502`, `503` et `504`. Une réponse `500` de la passerelle (vue absente, requête invalide) ne change pas en réessayant ; une erreur de contenu ou une erreur locale non plus.
+## Données non modélisées
 
-Les interruptions système ne sont pas absorbées. Le manifest, les écritures atomiques et les checksums permettent ensuite de reprendre le traitement sans approuver automatiquement un fichier présent sur disque.
-
-## Valeur absente
-
-Certaines opérations ont une absence de résultat normale. Par exemple :
-
-```python
-issue = periodical.issue(date_value)
-```
-
-peut retourner `None` lorsqu'aucun numéro n'est résolu.
-
-## XML non modélisé
-
-Les modèles structurés issus de SRU, OAIRecord et ContentSearch conservent `raw_xml`. Lorsqu'une information Gallica n'est pas encore représentée dans un champ typé, il faut utiliser la réponse source plutôt que supposer que l'information n'existe pas.
-
-## Fonctionnalités volontairement non supportées
-
-Une capacité absente n'est pas automatiquement un bug. Le PDF n'est pas pris en charge : la passerelle ne publie pas de service PDF. `capabilities()` liste exactement ce qui est pris en charge.
+Les objets issus de SRU, OAIRecord, Pagination et ContentSearch conservent la réponse d'origine dans `raw_xml`, ceux issus de JSON dans `raw_json`. Si une information n'a pas de champ typé, cherchez-la là plutôt que de conclure qu'elle n'existe pas.

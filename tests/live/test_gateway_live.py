@@ -13,8 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from gallica import Gallica, GallicaError, GallicaServerError, RateLimiter, Transport
-from gallica.transport import DEFAULT_INTERVALS
+from gallica import (
+    DEFAULT_INTERVALS,
+    Gallica,
+    GallicaError,
+    GallicaServerError,
+    RateLimiter,
+    Transport,
+)
 
 pytestmark = pytest.mark.live
 

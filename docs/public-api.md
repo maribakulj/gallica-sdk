@@ -1,112 +1,49 @@
-# Public API boundary for 0.2
+# Public API and compatibility (1.x)
 
-This page records the pre-release API audit for the first public `0.2.x` line. Its purpose is not to make the SDK impossible to evolve. It makes compatibility decisions explicit before a stable release turns today's accidents into tomorrow's obligations.
+From 1.0.0, `gallica-sdk` follows [semantic versioning](https://semver.org): within the 1.x line, a minor or patch release does not remove or rename anything public, does not change a public signature incompatibly, and does not change what a method returns or raises for the same upstream answer, except to fix a bug.
 
 ## What counts as public
 
-The package-level compatibility boundary is `gallica.__all__` plus the documented methods and fields of the objects exported there.
+- every name in `gallica.__all__`;
+- the documented methods, properties and dataclass fields of those objects;
+- the `gallica` command (its subcommands, options and JSON keys);
+- the corpus directory layout, journal (`artifacts.jsonl`) and manifest (`manifest.jsonl`) formats, as described in [`corpus.md`](corpus.md);
+- the error class raised for each documented situation ([`errors.md`](errors.md)) and the `retryable` classification.
 
-Importable implementation helpers that are not exported from `gallica` are not part of that compatibility promise. Examples include parsers and private `_...` client methods. They may move as the implementation evolves.
+Not public, and free to change in any release:
 
-The machine-readable `capabilities()` contract is narrower than the whole Python public API: it describes user operations, not every result model or helper property.
+- names starting with `_`, and modules other than `gallica` itself (`gallica.parsing`, `gallica.transport`, `gallica.routes`, ...), even when importable — except what `gallica` re-exports;
+- exact URLs and query parameters sent to the gateway;
+- default pacing intervals and retry delays (they may become slower or faster to follow the gateway);
+- error message texts;
+- fields that only exist inside `raw_xml` / `raw_json` payloads;
+- whitespace and key order in CLI output.
 
-## Audit result
+Adding things is compatible: new methods, new optional keyword arguments, new dataclass fields with a default, new error subclasses of an existing class, new keys in `capabilities()` entries and in CLI output.
 
-No core user-facing method needs to be removed or renamed before `0.2.0`.
+## Public surface
 
-### Core handles: KEEP
+| Group | Names |
+|---|---|
+| Client and handles | `Gallica`, `Document`, `Page`, `Periodical`, `Corpus` |
+| Search models | `SearchResults`, `DublinCoreRecord`, `Categories`, `CategoryValue`, `CATEGORY_CQL_FIELDS` |
+| Document models | `DocumentMetadata`, `Pagination`, `PaginationPage`, `TocDocument`, `ContentSearchResults`, `ContentSearchItem`, `ContentSearchMatch`, `IIIFPresentationManifest`, `IIIFImageInfo` |
+| Corpus | `CorpusReport`, `CorpusItemResult`, `CorpusArtifactRecord`, `CorpusArtifactFailure`, `CorpusLockedError` |
+| Errors | `GallicaError` and its subclasses listed in [`errors.md`](errors.md) |
+| Network | `Transport`, `RateLimiter`, `shared_rate_limiter`, `DEFAULT_INTERVALS` |
+| Description | `capabilities`, `CapabilitySpec`, `__version__` |
 
-- `Gallica`
-- `Document`
-- `Page`
-- `Periodical`
-- `Corpus`
+`tests/test_public_api.py` checks `gallica.__all__`, the dataclass field names and the parameter names, kinds and defaults of the main methods. A change that breaks them fails CI; a deliberate change must update that test, this page and `CHANGELOG.md` in the same pull request.
 
-`Gallica` remains synchronous and context-manager friendly. `Document` and `Page` remain lightweight handles whose network work happens only when an access method is called. `Periodical.issue()` continues to resolve an exact date to `Document | None`. `Corpus.fetch()` keeps explicit page views for ALTO/images and does not gain an implicit all-pages mode before the first release.
+## Design rules kept stable
 
-`Document.page_count()` is intentionally retained even though it projects `Document.pagination().image_views`. It is a useful convenience method, while Pagination remains the single parsing contract underneath it.
+- Network work happens only when a data method is called; `Gallica.document()`, `Document.page()`, `Gallica.periodical()` and `Gallica.corpus()` make no request.
+- Options after the first argument are keyword-only (`search(query, maximum_records=...)`, `page.image(width=...)`, `corpus.fetch(output, text=True, ...)`).
+- View numbers start at 1.
+- Results are frozen dataclasses; XML-based models keep `raw_xml`, JSON-based models keep `raw_json`, and `TocDocument` keeps `raw` because its payload may be HTML or TEI.
+- Argument errors raise `ValueError` or `TypeError` before any request; service errors raise `GallicaError` subclasses; no `httpx` exception escapes (the original one is kept as `__cause__`).
+- The API is synchronous. All requests go through one `Transport`, paced by a process-wide `RateLimiter` unless another is supplied.
 
-### Search and document result models: KEEP
+## Deprecation
 
-- `DublinCoreRecord`
-- `SearchResults`
-- `CategoryValue`
-- `Categories`
-- `DocumentMetadata`
-- `PaginationPage`
-- `Pagination`
-- `TocDocument`
-- `ContentSearchMatch`
-- `ContentSearchItem`
-- `ContentSearchResults`
-- `IIIFPresentationManifest`
-- `IIIFImageInfo`
-
-The field names of these dataclasses are part of the audited 0.2 surface and are checked in CI.
-
-`ContentSearchItem.alto_id` is retained as a compatibility convenience. It is not a second geometry model: when geometric matches exist, it points to the first `ContentSearchMatch.alto_id`; otherwise it preserves the historical direct `<altoid>` value. Consumers needing coordinates or multiple occurrences should use `item.matches`.
-
-### Raw upstream payload naming: KEEP
-
-The apparent naming difference is intentional rather than accidental:
-
-- XML-backed structured models use `raw_xml`;
-- JSON-backed structured models use `raw_json`;
-- `TocDocument` uses `raw` because the upstream representation may be either HTML or TEI XML.
-
-The SDK does not rename `TocDocument.raw` to `raw_xml` because that would incorrectly describe legacy HTML payloads.
-
-### Corpus result models: KEEP
-
-- `CorpusArtifactRecord`
-- `CorpusArtifactFailure`
-- `CorpusItemResult`
-- `CorpusReport`
-
-These types are public because resumability and failure provenance are part of the corpus contract, not merely logging details. `CorpusItemResult.failure_details`, `CorpusItemResult.retryable` and `CorpusReport.retryable` remain supported inspection points.
-
-### Errors: KEEP
-
-- `GallicaError`
-- `GallicaResponseError`
-
-`GallicaResponseError` represents an upstream payload that reached the SDK as an HTTP success but violates the expected service contract. Argument validation continues to use `ValueError`. Transport and HTTP failures are raised as typed `GallicaError` subclasses (`GallicaConnectionError`, `GallicaHTTPError` and its subclasses); the original `httpx` exception stays available as `__cause__`.
-
-### Machine-readable description: KEEP
-
-- `CapabilitySpec`, `capabilities()` and `Gallica.capabilities()`: signatures are read from the code, so the description cannot drift from the implementation.
-
-### Constants and version: KEEP
-
-- `CATEGORY_CQL_FIELDS` remains public because the documented Categories → CQL mapping is useful independently of a single `CategoryValue` instance. Unknown mappings must still produce `None` through `CategoryValue.cql_field`; the table is not permission to guess undocumented mappings.
-- `__version__` remains the installed package version and the HTTP User-Agent version source.
-
-## Signature decisions
-
-The following choices are deliberately frozen for the first 0.2 release line:
-
-- query pagination controls stay keyword-only;
-- `Page.image(width=1000, fmt="jpg")` keeps image options keyword-only;
-- `Corpus.fetch()` keeps artifact switches, views, image width and resume behavior keyword-only;
-- views and page numbers remain 1-based;
-- no public async twin is introduced before release;
-- no implicit generalized concurrency or all-pages download mode is introduced before release.
-
-CI checks the parameter names, positional/keyword boundary and defaults of the main user-facing methods so an accidental signature drift fails before merge.
-
-## What is not frozen
-
-The audit does not promise compatibility for:
-
-- private names beginning with `_`;
-- non-root-exported parsing, transport and live-test helpers;
-- exact request construction beyond the gateway services listed by `capabilities()`;
-- undocumented fields present only inside `raw_xml` / `raw_json` payloads;
-- CLI formatting whitespace; the CLI contract is JSON data, not byte-for-byte presentation;
-- future additive fields or helpers when they can be introduced compatibly.
-
-## Change policy after 0.2.0
-
-A deliberate public API change is still possible. It should update the public-surface test, this audit page or its successor, the changelog and `capabilities()` in the same pull request.
-
-The test is therefore a tripwire, not constitutional law. Humans remain allowed to change software, regrettably, but they have to leave evidence that they meant to do it.
+Before removal in the next major version, a public name is deprecated for at least one minor release: it keeps working, emits `DeprecationWarning`, and the changelog names its replacement.

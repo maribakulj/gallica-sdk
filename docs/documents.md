@@ -9,7 +9,7 @@ with Gallica() as gallica:
     document = gallica.document("ark:/12148/bpt6k5738219s")
 ```
 
-Le constructeur normalise l'ARK mais n'effectue pas encore de requête réseau.
+`gallica.document()` normalise l'ARK (forme nue, `ark:/12148/...` ou URL) et ne fait aucune requête. Un ARK mal formé lève `ValueError`.
 
 ## Métadonnées
 
@@ -80,43 +80,39 @@ Le SDK ne force pas HTML et TEI dans un modèle commun potentiellement destructe
 
 ```python
 manifest = document.iiif_manifest()
-print(manifest.version)
+print(manifest.version)        # "3" pour la passerelle
 print(manifest.identifier)
-print(manifest.canvas_count)
+print(manifest.canvas_count)   # nombre de vues décrites
 ```
 
-La documentation technique BnF consultée en septembre 2026 annonce actuellement IIIF Presentation **version 2** et documente la forme `https://gallica.bnf.fr/iiif/ark:/12148/<ARK>/manifest.json`. Le SDK ne transforme cependant pas cette information documentaire en hypothèse cachée : il inspecte le `@context` et la structure du payload pour déterminer explicitement `manifest.version`.
+Le manifeste vient du service IIIF Presentation 3 de la passerelle. `manifest.version` est lu dans le `@context` et la structure du document (`"2"`, `"3"` ou `"unknown"`) ; un manifeste qui mélange les marqueurs des deux versions est rejeté avec `GallicaResponseError`. Le SDK ne convertit pas d'une version à l'autre : le JSON d'origine est dans `manifest.raw_json`.
 
-Les valeurs possibles sont `"2"`, `"3"` et `"unknown"`. Les structures v2 (`@id`, `@type`, `sequences`, `canvases`) et v3 (`id`, `type`, `items`) sont validées séparément. Un payload qui mélange les marqueurs des deux versions ou dont le contexte contredit la structure est rejeté avec `GallicaResponseError`.
+Un document à accès restreint lève `GallicaAccessError`.
 
-Le SDK ne convertit pas un manifeste v2 en v3. Cette absence de normalisation est intentionnelle : les deux versions ont des modèles différents et une conversion silencieuse supprimerait précisément l'information de protocole que cette primitive cherche à rendre explicite. Le JSON amont reste disponible dans `manifest.raw_json`.
-
-Un document à accès restreint renvoie une erreur `GallicaAccessError` (HTTP 403) ; un manifeste mal formé lève `GallicaResponseError`.
-
-## OCR texte brut
+## Texte du document entier
 
 ```python
 text = document.text()
 ```
 
-Le transport applique automatiquement le throttling conservateur associé à `.texteBrut`.
+Les pages sont séparées par un saut de page (`\f`). Tout le document arrive en une réponse, et ce service est espacé de 10,5 s (compartiment `text_document`) ; pour quelques vues, préférez `Page.text()`.
 
 ## Recherche dans l'OCR
 
 Une recherche sans page retourne les pages contenant le terme ainsi qu'un extrait HTML surligné :
 
 ```python
-matches = document.search_text("hugo")
+matches = document.search_text("falaises")
 print(matches.total)
 
 for item in matches:
     print(item.page_id, item.content_html)
 ```
 
-Le service public retourne au maximum 10 éléments par réponse. Pour parcourir davantage de résultats sans gérer `startResult` manuellement :
+Une réponse peut ne contenir qu'une partie des résultats. Pour tout parcourir sans gérer `startResult` :
 
 ```python
-for item in document.search_text_all("hugo", limit=25):
+for item in document.search_text_all("falaises", limit=25):
     print(item.page_id)
 ```
 
@@ -125,7 +121,7 @@ L'itérateur est paresseux et ne demande une nouvelle page de résultats que lor
 Pour localiser les occurrences OCR sur une vue précise, utiliser le numéro d'ordre de page attendu par ContentSearch :
 
 ```python
-result = document.search_text("hugo", page=173)
+result = document.search_text("Etretat", page=10)
 item = result.items[0]
 print(item.page_width, item.page_height)
 
@@ -135,15 +131,15 @@ for match in item.matches:
 
 `page_width` et `page_height` correspondent aux dimensions du fichier master. Chaque `ContentSearchMatch` représente un rectangle OCR dans ce même repère. Une page peut contenir plusieurs occurrences, elles sont donc conservées dans `item.matches` plutôt qu'aplaties en un unique rectangle.
 
-`item.alto_id` reste disponible pour compatibilité avec les versions précédentes : il contient l'ancien texte direct de `<altoid>` lorsqu'il existe, ou l'identifiant de la première occurrence géométrique. Le XML ContentSearch d'origine reste disponible via `matches.raw_xml`.
+`item.alto_id` contient le texte de `<altoid>` lorsqu'il existe, sinon l'identifiant de la première occurrence. Le XML ContentSearch d'origine reste disponible via `matches.raw_xml`.
 
 ## Pages
 
 ```python
-page = document.page(3)
+page = document.page(10)
 ```
 
-Les vues sont 1-based.
+Les vues sont numérotées à partir de 1, comme dans les URL Gallica (`f10`). `document.page()` ne fait aucune requête.
 
 ### Texte d'une vue
 
@@ -151,35 +147,43 @@ Les vues sont 1-based.
 page_text = page.text()
 ```
 
+Texte simple UTF-8 : les fins de ligne du service (`<br/>`) deviennent des sauts de ligne. Une vue sans texte renvoie `""`.
+
 ### ALTO
 
 ```python
-alto_xml = page.alto()
+alto_xml = page.alto()        # service OCR (RequestDigitalElement)
+iiif_alto = page.iiif_alto()  # ALTO publié avec le manifeste IIIF
 ```
 
-Le SDK retourne les octets XML afin de ne pas imposer un modèle ALTO incomplet aux usages avancés.
+Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue sans ALTO lève `GallicaServerError` (HTTP 500, non `retryable`).
 
 ### IIIF info.json
 
 ```python
 info = page.iiif_info()
-print(info.version)
-print(info.identifier)
-print(info.width, info.height)
-print(info.profiles)
+print(info.width, info.height)  # dimensions de l'image en pleine résolution
+print(info.version, info.identifier, info.profiles)
 ```
 
-`Page.iiif_info()` retourne un `IIIFImageInfo` plutôt qu'un dictionnaire générique. Le modèle expose la version détectée (`"2"`, `"3"` ou `"unknown"`), l'identifiant, les contextes, le protocole, les URI de profils annoncées et les dimensions positives de l'image. Le JSON original est conservé dans `info.raw_json`.
-
-La détection de version utilise les marqueurs explicites de `@context` et `profile`. Si ces marqueurs se contredisent, le SDK rejette le payload. Lorsqu'une version est annoncée, l'identifiant correspondant est requis : `@id` pour Image API v2 et `id` pour v3. Un `info.json` historique sans marqueur de version mais avec des dimensions valides reste accepté avec `version="unknown"` afin de ne pas inventer une incompatibilité là où l'amont reste ambigu.
+Le JSON d'origine est dans `info.raw_json`. Si les marqueurs de version (`@context`, `profile`) se contredisent, la réponse est rejetée.
 
 ### Image IIIF
 
 ```python
-image_bytes = page.image(width=1000)
+jpeg = page.image(width=1000)          # largeur en pixels, hauteur proportionnelle
+png = page.image(width=600, fmt="png")
 ```
 
-1000 px est la largeur prudente par défaut. Une largeur supérieure utilise le bucket réseau haute définition.
+1000 px est la largeur par défaut. Les images IIIF partagent un budget de 15 Mio par minute : une série d'images en haute résolution ralentit d'elle-même (voir [`quotas.md`](quotas.md)).
+
+### Images précalculées
+
+```python
+thumbnail = page.precomputed_image("thumbnail")   # ou "lowres", "medres", "highres"
+```
+
+Images déjà calculées par Gallica, en quatre tailles fixes. Plus rapides à servir qu'une image IIIF à la demande.
 
 ## PDF
 

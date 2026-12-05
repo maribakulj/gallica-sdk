@@ -1,211 +1,104 @@
 # gallica-sdk
 
-`gallica-sdk` est un client Python typé pour Gallica (BnF), qui passe par la passerelle officielle d'API de la BnF (`https://openapi.bnf.fr`).
+`gallica-sdk` est un client Python typé pour [Gallica](https://gallica.bnf.fr), la bibliothèque numérique de la BnF. Toutes les requêtes passent par la passerelle officielle d'API de la BnF (`https://openapi.bnf.fr`), sans clé ni compte.
 
-Il sert aux notebooks, scripts et chaînes de traitement : recherche, métadonnées, texte OCR, ALTO, images IIIF, périodiques et téléchargement de corpus avec reprise. `capabilities()` décrit chaque opération sous une forme lisible par un programme ou un agent.
-
-Le projet ne remplace ni les services Gallica ni la documentation de la BnF, qui restent la référence.
-
-## Statut
-
-**0.2.0rc1 — release candidate.** Le paquet a quitté le suffixe de développement, mais aucune release stable n'est encore publiée.
-
-Le dépôt couvre aujourd'hui SRU, Categories, OAIRecord, Pagination, Toc, Issues, ContentSearch, OCR texte, ALTO, IIIF Image, IIIF Presentation et les compositions `Document`, `Page`, `Periodical` et `Corpus`.
-
-## Installation
+Il sert aux notebooks, scripts et chaînes de traitement : recherche, métadonnées, texte OCR, ALTO, images IIIF, périodiques et téléchargement de corpus avec reprise.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate  # PowerShell : .venv\Scripts\Activate.ps1
-python -m pip install -e .
+pip install gallica-sdk
 ```
 
-Python 3.11+ est requis. Guide détaillé : [`docs/getting-started.md`](docs/getting-started.md).
+Python 3.11 ou plus récent. Seule dépendance : `httpx`.
 
-## Démarrage rapide
+## En bref
 
 ```python
 from gallica import Gallica
 
 with Gallica() as gallica:
-    document = gallica.document("ark:/12148/bpt6k5738219s")
-    metadata = document.metadata()
-    pagination = document.pagination()
-
-    print(metadata.record.title)
-    print(pagination.image_views)
-```
-
-Les ARK peuvent être fournis sous forme d'identifiant nu, d'`ark:/12148/...` ou d'URL Gallica canonique.
-
-## Recherche SRU et Categories
-
-```python
-from gallica import Gallica
-
-with Gallica() as gallica:
-    results = gallica.search('gallica all "Verdun"', maximum_records=10)
+    results = gallica.search('dc.title all "Etretat"', maximum_records=3)
     for record in results:
         print(record.ark, record.title)
 
-    categories = gallica.categories('gallica all "Verdun"')
-    for value in categories.for_category("language"):
-        print(value.clean_value, value.approximate_count, value.cql_field)
+    document = gallica.document("ark:/12148/bpt6k5738219s")
+    print(document.metadata().record.title)
+
+    page = document.page(10)
+    text = page.text()               # texte OCR de la vue 10
+    alto = page.alto()               # ALTO XML (octets)
+    image = page.image(width=1000)   # JPEG via IIIF
 ```
 
-Pour parcourir plusieurs pages SRU sans manipuler `startRecord` :
+Un ARK s'écrit sous la forme nue (`bpt6k5738219s`), `ark:/12148/bpt6k5738219s` ou une URL Gallica. Les vues sont numérotées à partir de 1. `gallica.document()` ne fait aucune requête : les requêtes partent quand on demande des données.
+
+## Ce que fait le SDK
+
+- **Recherche** : une page SRU (`search`), toutes les pages (`search_all`), catégories d'affinage (`categories`). Guide : [`docs/search.md`](docs/search.md).
+- **Documents** : notice Dublin Core, pagination, table des matières, texte du document, recherche dans l'OCR avec positions des mots, manifeste IIIF. Guide : [`docs/documents.md`](docs/documents.md).
+- **Pages** : texte, ALTO, `info.json` et image IIIF, images précalculées (vignette à haute résolution).
+- **Périodiques** : années, numéros d'une année, numéros d'un jour. Guide : [`docs/periodicals.md`](docs/periodicals.md).
+- **Corpus** : téléchargement dans un répertoire, écritures atomiques, journal, reprise vérifiée par SHA-256, erreurs isolées par fichier. Guide : [`docs/corpus.md`](docs/corpus.md).
 
 ```python
 with Gallica() as gallica:
-    for record in gallica.search_all('gallica all "Verdun"', limit=200, page_size=50):
-        print(record.ark, record.title)
-```
-
-Les champs Dublin Core restent répétables, le XML source SRU est conservé, et Categories expose explicitement des comptes `howMany` approximatifs. Une réponse qui n'est pas le JSON attendu est rejetée avec une erreur typée.
-
-Guide : [`docs/search.md`](docs/search.md).
-
-## Documents et pages
-
-```python
-with Gallica() as gallica:
-    document = gallica.document("bpt6k5460422k")
-
-    metadata = document.metadata()
-    pagination = document.pagination()
-    page_count = document.page_count()
-    toc = document.toc()
-    manifest = document.iiif_manifest()
-
-    text = document.text()
-    matches = document.search_text("hugo")
-    geometry = document.search_text("hugo", page=173)
-
-    page = document.page(3)
-    page_text = page.text()
-    alto = page.alto()
-    info = page.iiif_info()
-    image = page.image(width=1000)
-```
-
-`Pagination` conserve la structure de navigation et les labels logiques par vue. `TocDocument` préserve la différence entre anciens sommaires HTML et réponses TEI XML. `IIIFPresentationManifest` détecte explicitement Presentation v2 ou v3, conserve le JSON source et ne transforme pas artificiellement un manifeste v2 en v3. `IIIFImageInfo` expose dimensions et marqueurs de protocole sans inventer de version lorsqu'`info.json` ne s'auto-identifie pas. `ContentSearch` conserve les extraits, les dimensions master et toutes les boîtes OCR retournées pour une vue.
-
-Guide : [`docs/documents.md`](docs/documents.md).
-
-## Périodiques
-
-```python
-from datetime import date
-from gallica import Gallica
-
-with Gallica() as gallica:
-    issue = gallica.periodical("cb32798952c").issue(date(1937, 3, 25))
-    if issue is not None:
-        print(issue.ark)
-```
-
-Guide : [`docs/periodicals.md`](docs/periodicals.md).
-
-## Corpus reprenable
-
-```python
-from gallica import Gallica
-
-with Gallica() as gallica:
-    report = gallica.corpus(["bpt6k5738219s", "bpt6k5460422k"]).fetch(
+    report = gallica.corpus(["bpt6k5738219s"]).fetch(
         "./corpus",
-        metadata=True,
         text=True,
-        resume=True,
-    )
-```
-
-ALTO et images exigent des vues explicites :
-
-```python
-with Gallica() as gallica:
-    report = gallica.corpus(["bpt6k5619759j"]).fetch(
-        "./corpus",
-        metadata=False,
         alto=True,
-        images=True,
         views=[1, 2, 3],
-        image_width=1000,
-        resume=True,
     )
+print(len(report.successes), len(report.failures))
 ```
 
-Les écritures sont atomiques. La reprise vérifie fingerprint de requête, taille et SHA-256. Les erreurs ordinaires sont isolées par artefact, de sorte qu'un échec n'empêche pas les artefacts ou ARK indépendants de continuer. Le manifest conserve paramètres, version SDK, checksums et provenance d'échec.
+## Une passerelle partagée : le SDK ralentit pour vous
 
-Guide : [`docs/corpus.md`](docs/corpus.md).
+Le SDK espace lui-même ses requêtes, par service, avec des intervalles prudents : au plus une requête par seconde au total, moins pour la recherche, le texte et l'ALTO, et un budget d'octets par minute pour les images IIIF. Les pauses sont partagées par tous les clients d'un même processus, y compris entre fils d'exécution. Les erreurs passagères (connexion, 429, 502, 503, 504) sont réessayées un nombre limité de fois, en respectant `Retry-After`.
 
-## CLI
+Conséquence : un corpus de quelques centaines de pages prend des minutes, pas des secondes. C'est voulu. Détails : [`docs/quotas.md`](docs/quotas.md).
 
-Le package installe une CLI volontairement mince et JSON-first :
+## Erreurs
 
-```bash
-gallica capabilities
-gallica search 'gallica all "Verdun"' --limit 5
-gallica categories 'gallica all "Verdun"'
-gallica metadata bpt6k5738219s
-gallica page-count bpt6k5738219s
-gallica pagination bpt6k5738219s
-gallica toc bpt6k97540464
-gallica iiif-manifest btv1b550076223
-gallica iiif-info btv1b53066668g 1
-```
-
-Elle réutilise exclusivement les primitives du SDK au lieu de maintenir une deuxième logique réseau. Guide : [`docs/cli.md`](docs/cli.md).
-
-## Description machine-readable
-
-`capabilities()` (ou `gallica capabilities`) décrit chaque opération publique : appel, paramètres et types lus dans le code, services de la passerelle utilisés et contraintes d'usage.
+Les erreurs du service héritent de `GallicaError`, et aucune exception `httpx` ne sort de l'API publique ; un argument invalide lève `ValueError` ou `TypeError` avant toute requête. Une réponse vide, tronquée, en HTML ou concernant un autre document lève une erreur au lieu de passer pour un résultat. Chaque erreur indique si une nouvelle tentative peut réussir (`retryable`).
 
 ```python
-from gallica import capabilities
+from gallica import GallicaError, GallicaNotFoundError
 
-for capability in capabilities():
-    print(capability["id"], capability["call"], capability["services"])
+try:
+    alto = page.alto()
+except GallicaNotFoundError:
+    ...
+except GallicaError as error:
+    print(type(error).__name__, error, error.retryable)
 ```
 
-Documentation agent : [`docs/agents.md`](docs/agents.md).
+Guide : [`docs/errors.md`](docs/errors.md).
 
-## Quotas, validation des réponses et erreurs
-
-Le transport partagé centralise throttling, retries bornés et `Retry-After`. Un HTTP 200 n'est pas accepté aveuglément : ALTO, IIIF et réponses structurées sont validés avant d'être exposés.
-
-Le texte brut est converti en texte ordinaire (`<br/>` devient un saut de ligne). Une page de blocage anti-robot ou une page HTML inattendue lève une erreur typée (`GallicaBlockedError`, `GallicaResponseError`).
-
-Voir [`docs/quotas.md`](docs/quotas.md) et [`docs/errors.md`](docs/errors.md).
-
-## Notebooks exécutables
-
-Trois notebooks de référence sont exécutés chaque semaine contre la passerelle (workflow `live`) :
-
-- [`notebooks/01_search_and_metadata.ipynb`](notebooks/01_search_and_metadata.ipynb) : SRU + métadonnées OAIRecord ;
-- [`notebooks/02_resumable_corpus.ipynb`](notebooks/02_resumable_corpus.ipynb) : corpus minimal + reprise ;
-- [`notebooks/03_document_structure_and_iiif.ipynb`](notebooks/03_document_structure_and_iiif.ipynb) : Pagination, Toc, IIIF Presentation et IIIF Image `info.json`.
+## Ligne de commande
 
 ```bash
-python -m pip install -e '.[docs]'
-python scripts/execute_notebooks.py
+gallica search 'dc.title all "Etretat"' --limit 3
+gallica metadata bpt6k5738219s
+gallica iiif-info bpt6k5738219s 10
+gallica capabilities
 ```
 
-## Surface publique actuelle
+Sortie JSON. Guide : [`docs/cli.md`](docs/cli.md).
 
-La frontière de compatibilité Python auditée pour la future série 0.2 est documentée dans [`docs/public-api.md`](docs/public-api.md). `gallica.__all__`, les champs des modèles de résultat et les signatures des principales méthodes publiques sont vérifiés en CI afin qu'une rupture accidentelle devienne un échec explicite.
+## Pour les programmes et les agents
 
-La partie mécanique de cette section est générée depuis `capabilities()`. Une nouvelle capacité canonique ajoutée au code sans régénération de la documentation fait échouer la CI.
+`capabilities()` (ou `gallica capabilities`) décrit chaque opération publique : appel, paramètres et types lus dans le code, services de la passerelle utilisés et contraintes. Voir [`docs/agents.md`](docs/agents.md), [`docs/capabilities.md`](docs/capabilities.md) et [`AGENTS.md`](AGENTS.md).
 
-### Capacités canoniques
+## API publique
+
+L'API publique est ce qu'exporte `gallica` (`gallica.__all__`). Elle suit le versionnement sémantique à partir de 1.0 : voir [`docs/public-api.md`](docs/public-api.md). Pour passer d'une version 0.x à 1.0 : [`docs/migration.md`](docs/migration.md).
 
 <!-- BEGIN GENERATED: canonical-capabilities -->
 ```text
 Gallica.document(ark) -> Document
 Gallica.periodical(ark) -> Periodical
 Gallica.corpus(arks) -> Corpus
-Gallica.search(query, start_record=1, maximum_records=50) -> SearchResults
-Gallica.search_all(query, limit=None, page_size=50) -> Iterator[DublinCoreRecord]
+Gallica.search(query, *, start_record=1, maximum_records=50) -> SearchResults
+Gallica.search_all(query, *, limit=None, page_size=50) -> Iterator[DublinCoreRecord]
 Gallica.categories(query) -> Categories
 Document.page(number) -> Page
 Document.metadata() -> DocumentMetadata
@@ -213,77 +106,69 @@ Document.pagination() -> Pagination
 Document.page_count() -> int
 Document.toc() -> TocDocument
 Document.text() -> str
-Document.search_text(query, page=None, start_result=None) -> ContentSearchResults
-Document.search_text_all(query, page=None, limit=None) -> Iterator[ContentSearchItem]
+Document.search_text(query, *, page=None, start_result=None) -> ContentSearchResults
+Document.search_text_all(query, *, page=None, limit=None) -> Iterator[ContentSearchItem]
 Document.iiif_manifest() -> IIIFPresentationManifest
 Page.text() -> str
 Page.alto() -> bytes
 Page.iiif_alto() -> bytes
 Page.iiif_info() -> IIIFImageInfo
-Page.image(width=1000, fmt='jpg') -> bytes
+Page.image(*, width=1000, fmt='jpg') -> bytes
 Page.precomputed_image(size='thumbnail') -> bytes
 Periodical.years() -> tuple[int, ...]
 Periodical.issues(year) -> tuple[tuple[date, Document], ...]
 Periodical.issues_on(when) -> tuple[Document, ...]
 Periodical.issue(when) -> Document | None
-Corpus.fetch(output, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport
+Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport
 ```
 <!-- END GENERATED: canonical-capabilities -->
 
-### Autres éléments publics
+## Exemples et notebooks
 
-```text
-__version__ -> str
-capabilities() -> tuple[CapabilitySpec, ...]
-Gallica.capabilities() -> tuple[CapabilitySpec, ...]
-SearchResults.arks -> tuple[str, ...]
-SearchResults.write_jsonl() -> Path
-ContentSearchMatch -> OCR rectangle
-CorpusItemResult.failure_details -> tuple[CorpusArtifactFailure, ...]
-CorpusItemResult.retryable -> bool
-CorpusReport.retryable -> tuple[CorpusItemResult, ...]
-```
+Les scripts d'[`examples/`](examples) sont exécutés hors ligne à chaque intégration, sur des réponses réelles de la passerelle enregistrées dans `tests/fixtures/gateway`.
 
-La matrice générée avec services et contraintes se trouve dans [`docs/capabilities.md`](docs/capabilities.md).
+Trois notebooks sont exécutés chaque semaine contre la passerelle (workflow `live`) :
 
-## Validation
-
-```bash
-ruff check src tests
-mypy src/gallica
-python scripts/generate_docs.py --check
-pytest -m 'not live'
-pytest -m live tests/live   # environ 25 requêtes vers la passerelle, ~2 minutes
-python scripts/execute_notebooks.py
-```
-
-La CI couvre Python 3.11 à 3.14, Ruff, mypy strict, documentation générée, couverture déterministe, wheel/sdist avec réinstallation et Windows/macOS. Les tests en direct et les notebooks tournent à part, chaque semaine (workflow `live`).
+- [`notebooks/01_search_and_metadata.ipynb`](notebooks/01_search_and_metadata.ipynb) : recherche et métadonnées ;
+- [`notebooks/02_resumable_corpus.ipynb`](notebooks/02_resumable_corpus.ipynb) : corpus et reprise ;
+- [`notebooks/03_document_structure_and_iiif.ipynb`](notebooks/03_document_structure_and_iiif.ipynb) : pagination, table des matières et IIIF.
 
 ## Documentation
 
-- [`docs/getting-started.md`](docs/getting-started.md) : démarrage rapide ;
-- [`docs/search.md`](docs/search.md) : SRU, Categories, pagination et JSONL ;
-- [`docs/documents.md`](docs/documents.md) : métadonnées, Pagination, Toc, OCR, ALTO et IIIF ;
-- [`docs/periodicals.md`](docs/periodicals.md) : numéros datés ;
-- [`docs/corpus.md`](docs/corpus.md) : reprise, manifest et erreurs par artefact ;
-- [`docs/quotas.md`](docs/quotas.md) : throttling et quotas ;
-- [`docs/errors.md`](docs/errors.md) : erreurs et limitations ;
-- [`docs/cli.md`](docs/cli.md) : CLI JSON-first ;
-- [`docs/architecture.md`](docs/architecture.md) : architecture et non-objectifs ;
-- [`docs/capabilities.md`](docs/capabilities.md) : matrice générée des capacités ;
-- [`docs/public-api.md`](docs/public-api.md) : frontière publique auditée et politique de compatibilité ;
-- [`docs/agents.md`](docs/agents.md) : consommation par agents ;
-- [`docs/releasing.md`](docs/releasing.md) : procédure de release ;
-- [`AGENTS.md`](AGENTS.md) : contraintes pour agents de développement.
+- [`docs/getting-started.md`](docs/getting-started.md) : premiers pas ;
+- [`docs/search.md`](docs/search.md) : recherche SRU et catégories ;
+- [`docs/documents.md`](docs/documents.md) : documents, pages, texte, ALTO, IIIF ;
+- [`docs/periodicals.md`](docs/periodicals.md) : périodiques ;
+- [`docs/corpus.md`](docs/corpus.md) : corpus et reprise ;
+- [`docs/quotas.md`](docs/quotas.md) : espacement des requêtes et nouvelles tentatives ;
+- [`docs/errors.md`](docs/errors.md) : erreurs ;
+- [`docs/cli.md`](docs/cli.md) : ligne de commande ;
+- [`docs/agents.md`](docs/agents.md) et [`docs/capabilities.md`](docs/capabilities.md) : description des opérations ;
+- [`docs/public-api.md`](docs/public-api.md) : API publique et compatibilité ;
+- [`docs/migration.md`](docs/migration.md) : passer à 1.0 ;
+- [`docs/architecture.md`](docs/architecture.md) : organisation du code ;
+- [`docs/releasing.md`](docs/releasing.md) et [`docs/repository-governance.md`](docs/repository-governance.md) : publication et règles du dépôt.
 
-## Non-objectifs actuels
+## Développement
 
-Le SDK n'expose pas encore :
+```bash
+python -m venv .venv
+source .venv/bin/activate        # PowerShell : .venv\Scripts\Activate.ps1
+python -m pip install -e '.[dev]'
 
-- PDF automatisé, faute de contrat public reproductible validé ;
-- sélection implicite de toutes les vues ;
-- export Parquet / DataFrame intégré ;
-- parallélisme ou API async ;
-- MCP.
+ruff check src tests scripts examples
+mypy src/gallica
+python scripts/generate_docs.py --check
+pytest -m 'not live'             # hors ligne
+pytest -m live tests/live        # contre la passerelle : environ 25 requêtes espacées
+```
 
-Ces absences sont intentionnelles : le projet préfère une petite surface vérifiée à une collection d'URLs enveloppées à moitié, activité humaine déjà suffisamment représentée sur GitHub.
+La CI lance les tests sur Python 3.11 à 3.14 sous Linux et une partie d'entre eux sous macOS et Windows ; elle vérifie aussi le typage strict, une couverture minimale et le paquet construit. Voir [`CONTRIBUTING.md`](CONTRIBUTING.md) et [`SECURITY.md`](SECURITY.md).
+
+## Hors du périmètre
+
+PDF (la passerelle ne publie pas de service PDF), téléchargement implicite de toutes les vues, API asynchrone, parallélisme qui contournerait l'espacement des requêtes, export DataFrame.
+
+## Licence
+
+Le code est sous licence Apache 2.0. Les documents et images de Gallica ont leurs propres conditions d'utilisation, publiées sur gallica.bnf.fr.

@@ -20,6 +20,8 @@ END = "<!-- END GENERATED: canonical-capabilities -->"
 def _signature(spec: CapabilitySpec) -> str:
     rendered: list[str] = []
     for parameter in spec["parameters"]:
+        if parameter.get("kind") == "keyword" and "*" not in rendered:
+            rendered.append("*")
         if parameter.get("required", False):
             rendered.append(parameter["name"])
         else:

@@ -171,6 +171,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except GallicaError as exc:
         print(f"gallica: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
+    except (TypeError, ValueError) as exc:
+        print(f"gallica: error: {exc}", file=sys.stderr)
+        return 2
 
 
 def _run(args: argparse.Namespace, *, pretty: bool) -> int:
