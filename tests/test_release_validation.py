@@ -31,3 +31,25 @@ def test_development_version_is_rejected_for_release(monkeypatch: pytest.MonkeyP
 def test_tag_must_match_project_version() -> None:
     with pytest.raises(ValueError, match="does not match"):
         module.validate(tag="v9.9.9")
+
+
+def test_release_needs_a_changelog_section(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    changelog = tmp_path / "CHANGELOG.md"
+    monkeypatch.setattr(module, "CHANGELOG", changelog)
+    project = dict(module.project_metadata())
+    monkeypatch.setattr(module, "project_metadata", lambda: project)
+
+    changelog.write_text("# Changelog\n\n## 2.0.0 - Unreleased\n\n- change\n", encoding="utf-8")
+    project["version"] = "2.0.0rc1"
+    assert module.validate(tag="v2.0.0rc1") == "2.0.0rc1"
+
+    project["version"] = "2.0.0"
+    with pytest.raises(ValueError, match="release date"):
+        module.validate(tag="v2.0.0")
+
+    changelog.write_text("# Changelog\n\n## 2.0.0 - 2027-01-15\n", encoding="utf-8")
+    assert module.validate(tag="v2.0.0") == "2.0.0"
+
+    project["version"] = "3.0.0"
+    with pytest.raises(ValueError, match="no '## 3.0.0"):
+        module.validate(tag="v3.0.0")
