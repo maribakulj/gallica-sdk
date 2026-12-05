@@ -47,18 +47,22 @@ Nouveaux cas d'erreur, qui passaient auparavant pour des résultats :
 - un diagnostic SRU lève `GallicaQueryError` ;
 - `search_all` et `search_text_all` lèvent `GallicaIncompleteResultsError` si le service s'arrête avant le total annoncé ;
 - une notice OAIRecord qui concerne un autre document que celui demandé lève `GallicaResponseError` ;
-- un ARK qui n'en est pas un (`"hello"`, `"services"`) lève `ValueError` ;
+- un ARK qui n'en est pas un lève `ValueError` : un nom d'ARK Gallica commence par au moins deux lettres minuscules suivies d'un chiffre (`bpt6k5738219s`, `btv1b8427279v`, `cb344551004`). En 0.2, toute suite de lettres et de chiffres passait, y compris `"hello"`, `"services"` ou une forme en majuscules ;
 - `Periodical.issue()` lève `GallicaError` quand plusieurs numéros ont paru le même jour.
 
 Le transport ne réessaie plus les réponses 500 (déterministes sur la passerelle) ; il réessaie 429, 502, 503, 504 et les erreurs de connexion.
 
 ## Espacement des requêtes
 
-Les requêtes sont désormais espacées par défaut, par un limiteur partagé par tout le processus (voir [`quotas.md`](quotas.md)). Un script qui enchaînait des centaines de requêtes sans pause sera plus lent : c'est voulu. L'ancien réglage par compartiments `text` et `iiif_hd` n'existe plus.
+En 0.2, seuls le texte brut et les images de plus de 1000 px étaient espacés (12,5 s, compartiments `text` et `iiif_hd`) ; les autres services ne l'étaient pas. En 1.0, chaque service a son intervalle, toutes les requêtes passent par un intervalle global d'une seconde, et un limiteur unique est partagé par tout le processus (voir [`quotas.md`](quotas.md)). Un script qui enchaînait des centaines de notices ou d'ALTO sans pause sera plus lent : c'est voulu.
+
+`Transport(intervals=...)` prend les nouveaux noms de compartiments (`global`, `search`, `text_document`, `text_view`, `alto`, `image_precomputed`). Les anciennes clés `default`, `text` et `iiif_hd` sont acceptées mais n'ont plus d'effet. Comme en 0.2, `intervals` remplace tous les intervalles ; il désactive en plus le budget d'octets des images. Pour ralentir sans rien perdre, passez `limiter=RateLimiter({**DEFAULT_INTERVALS, ...})`.
+
+En 0.2, le SDK attendait aussi longtemps que `Retry-After` le demandait. En 1.0, au-delà de `max_retry_wait` (60 s par défaut), il n'attend pas et lève l'erreur.
 
 ## Texte
 
-- `Page.text()` renvoie le texte de la vue en texte simple (fins de ligne converties), et `""` pour une vue sans texte. En 0.2, il pouvait renvoyer la page HTML du service.
+- `Page.text()` renvoie le texte de la vue en texte simple (fins de ligne converties), et `""` pour une vue sans texte. En 0.2, il pouvait renvoyer la page HTML du service, et une réponse vide levait `GallicaResponseError`.
 - `Document.text()` renvoie le texte du document entier, pages séparées par `\f`.
 
 ## IIIF

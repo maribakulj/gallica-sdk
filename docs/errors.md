@@ -1,6 +1,6 @@
 # Erreurs
 
-Le SDK ne renvoie jamais une valeur vide à la place d'une erreur. Une panne, un document absent et une réponse incohérente lèvent chacun une exception typée. Aucune exception `httpx` ne sort de l'API publique.
+Une panne, un document absent ou une réponse incohérente ne passent jamais pour un résultat vide : chacun lève une exception typée. Aucune exception `httpx` ne sort de l'API publique.
 
 ## Hiérarchie
 
@@ -12,8 +12,8 @@ GallicaError                        base de toutes les erreurs du SDK
 │   ├── GallicaGoneError            410 : document retiré de la consultation en ligne
 │   ├── GallicaAccessError          401 ou 403 : accès restreint
 │   │   └── GallicaBlockedError     page de blocage anti-robot au lieu du service
-│   ├── GallicaRateLimitError       429 au-delà de l'attente autorisée : retry_after   retryable
-│   └── GallicaServerError          5xx ; retryable pour 502, 503, 504, pas pour 500
+│   ├── GallicaRateLimitError       429 persistant ou Retry-After trop long : retry_after   retryable
+│   └── GallicaServerError          5xx ; retryable seulement pour 502, 503, 504
 └── GallicaResponseError            réponse reçue mais contenu inattendu
     ├── GallicaQueryError           requête de recherche refusée (diagnostic SRU)
     └── GallicaIncompleteResultsError  parcours interrompu avant le total annoncé : expected, received

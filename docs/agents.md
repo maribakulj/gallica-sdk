@@ -12,7 +12,7 @@ for capability in capabilities():
     print("  ", [p["name"] for p in capability["parameters"]], capability["constraints"])
 ```
 
-Ou, sans écrire de code : `gallica capabilities --pretty`.
+Ou, sans écrire de code : `gallica --pretty capabilities`.
 
 Chaque entrée donne :
 

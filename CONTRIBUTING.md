@@ -12,7 +12,7 @@ python -m pip install -e '.[dev]'
 
 ## Checks
 
-Run these before opening a pull request; CI runs the same ones on Python 3.11 to 3.14, Linux, macOS and Windows.
+Run these before opening a pull request. CI runs them on Python 3.11 to 3.14 on Linux, and runs the corpus, transport and CLI tests on macOS and Windows.
 
 ```bash
 ruff check src tests scripts examples

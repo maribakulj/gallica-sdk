@@ -42,7 +42,7 @@ with Gallica(transport=Transport(limiter=limiter)) as gallica:
 
 Après une erreur de connexion (DNS, TLS, coupure, délai dépassé) ou une réponse 429, 502, 503 ou 504, le transport réessaie jusqu'à `retries` fois (3 par défaut), avec une attente exponentielle bornée.
 
-- `Retry-After` est respecté, en secondes ou en date HTTP. S'il demande plus de `max_retry_wait` secondes (60 par défaut), le SDK n'attend pas et lève `GallicaRateLimitError` avec `retry_after`.
+- `Retry-After` est respecté, en secondes ou en date HTTP. S'il demande plus de `max_retry_wait` secondes (60 par défaut), le SDK n'attend pas : il lève `GallicaRateLimitError` (avec `retry_after`) pour un 429, `GallicaServerError` pour un 502, 503 ou 504. Même chose quand les nouvelles tentatives sont épuisées.
 - Après un 429, tout le limiteur fait une pause, pas seulement le compartiment concerné.
 - Une réponse 500 de la passerelle n'est pas réessayée : elle signale une vue absente ou une requête invalide, et ne change pas en réessayant.
 
@@ -60,4 +60,4 @@ Le texte brut (`.texteBrut`) est du texte simple où `<br/>` marque les fins de 
 
 - pas de parallélisme ;
 - pas de téléchargement implicite de toutes les vues (`views="all"` doit être demandé) ;
-- pas de garantie que les limites de la passerelle resteront les mêmes : en cas de 429 répétés, augmentez les intervalles.
+- pas de garantie que ces intervalles suffiront toujours : en cas de 429 répétés, augmentez-les.

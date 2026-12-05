@@ -58,7 +58,7 @@ Conséquence : un corpus de quelques centaines de pages prend des minutes, pas d
 
 ## Erreurs
 
-Toutes les erreurs du SDK héritent de `GallicaError`, et aucune exception `httpx` ne sort de l'API publique. Une réponse vide, tronquée, en HTML ou concernant un autre document lève une erreur au lieu de passer pour un résultat. Chaque erreur indique si une nouvelle tentative peut réussir (`retryable`).
+Les erreurs du service héritent de `GallicaError`, et aucune exception `httpx` ne sort de l'API publique ; un argument invalide lève `ValueError` ou `TypeError` avant toute requête. Une réponse vide, tronquée, en HTML ou concernant un autre document lève une erreur au lieu de passer pour un résultat. Chaque erreur indique si une nouvelle tentative peut réussir (`retryable`).
 
 ```python
 from gallica import GallicaError, GallicaNotFoundError
@@ -97,8 +97,8 @@ L'API publique est ce qu'exporte `gallica` (`gallica.__all__`). Elle suit le ver
 Gallica.document(ark) -> Document
 Gallica.periodical(ark) -> Periodical
 Gallica.corpus(arks) -> Corpus
-Gallica.search(query, start_record=1, maximum_records=50) -> SearchResults
-Gallica.search_all(query, limit=None, page_size=50) -> Iterator[DublinCoreRecord]
+Gallica.search(query, *, start_record=1, maximum_records=50) -> SearchResults
+Gallica.search_all(query, *, limit=None, page_size=50) -> Iterator[DublinCoreRecord]
 Gallica.categories(query) -> Categories
 Document.page(number) -> Page
 Document.metadata() -> DocumentMetadata
@@ -106,20 +106,20 @@ Document.pagination() -> Pagination
 Document.page_count() -> int
 Document.toc() -> TocDocument
 Document.text() -> str
-Document.search_text(query, page=None, start_result=None) -> ContentSearchResults
-Document.search_text_all(query, page=None, limit=None) -> Iterator[ContentSearchItem]
+Document.search_text(query, *, page=None, start_result=None) -> ContentSearchResults
+Document.search_text_all(query, *, page=None, limit=None) -> Iterator[ContentSearchItem]
 Document.iiif_manifest() -> IIIFPresentationManifest
 Page.text() -> str
 Page.alto() -> bytes
 Page.iiif_alto() -> bytes
 Page.iiif_info() -> IIIFImageInfo
-Page.image(width=1000, fmt='jpg') -> bytes
+Page.image(*, width=1000, fmt='jpg') -> bytes
 Page.precomputed_image(size='thumbnail') -> bytes
 Periodical.years() -> tuple[int, ...]
 Periodical.issues(year) -> tuple[tuple[date, Document], ...]
 Periodical.issues_on(when) -> tuple[Document, ...]
 Periodical.issue(when) -> Document | None
-Corpus.fetch(output, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport
+Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport
 ```
 <!-- END GENERATED: canonical-capabilities -->
 
@@ -163,7 +163,7 @@ pytest -m 'not live'             # hors ligne
 pytest -m live tests/live        # contre la passerelle : environ 25 requêtes espacées
 ```
 
-La CI vérifie Python 3.11 à 3.14, Linux, macOS et Windows, le typage strict, une couverture minimale et le paquet construit. Voir [`CONTRIBUTING.md`](CONTRIBUTING.md) et [`SECURITY.md`](SECURITY.md).
+La CI lance les tests sur Python 3.11 à 3.14 sous Linux et une partie d'entre eux sous macOS et Windows ; elle vérifie aussi le typage strict, une couverture minimale et le paquet construit. Voir [`CONTRIBUTING.md`](CONTRIBUTING.md) et [`SECURITY.md`](SECURITY.md).
 
 ## Hors du périmètre
 

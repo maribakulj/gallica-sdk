@@ -480,7 +480,7 @@ def test_rate_limit_error_still_cools_the_shared_limiter_down() -> None:
     assert clock.sleeps == [30.0]
 
 
-@pytest.mark.parametrize(("status", "retryable"), [(500, False), (502, True), (503, True), (504, True)])
+@pytest.mark.parametrize(("status", "retryable"), [(500, False), (501, False), (502, True), (503, True), (504, True), (505, False)])
 def test_server_errors_are_retryable_only_when_transient(status: int, retryable: bool) -> None:
     error = GallicaServerError("failed", status_code=status, url="https://example.test/")
     assert error.retryable is retryable
