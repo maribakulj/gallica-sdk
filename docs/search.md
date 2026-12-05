@@ -38,9 +38,11 @@ Le service retourne au plus 20 valeurs par critère. Certains critères comme `l
 Le nom du critère Categories n'est pas toujours le champ CQL correspondant. Le SDK expose uniquement les mappings explicitement documentés via `item.cql_field` et `CATEGORY_CQL_FIELDS`, par exemple :
 
 ```python
-language.cql_field   # "dc.language"
-typedoc.cql_field    # "dc.type"
-creator.cql_field    # "dc.creator"
+from gallica import CATEGORY_CQL_FIELDS
+
+CATEGORY_CQL_FIELDS["language"]   # "dc.language"
+CATEGORY_CQL_FIELDS["typedoc"]    # "dc.type"
+CATEGORY_CQL_FIELDS["creator"]    # "dc.creator"
 ```
 
 La documentation liste aussi une catégorie `dewey`, mais sa table de mapping Categories → CQL ne précise pas de correspondance. Le SDK n'en invente donc pas : comme pour toute catégorie sans mapping vérifié, `cql_field` vaut `None`.

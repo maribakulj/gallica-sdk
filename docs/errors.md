@@ -1,6 +1,6 @@
 # Erreurs
 
-Une panne, un document absent ou une réponse incohérente ne passent jamais pour un résultat vide : chacun lève une exception typée. Aucune exception `httpx` ne sort de l'API publique.
+Une panne, un document absent ou une réponse incohérente ne passent pas pour un résultat vide : chacun lève une exception typée. Seule limite, imposée par le service : le texte d'une vue qui n'existe pas arrive vide, comme celui d'une vue sans texte (voir le tableau). Aucune exception `httpx` ne sort de l'API publique.
 
 ## Hiérarchie
 
@@ -48,15 +48,16 @@ with Gallica() as gallica:
 | Situation | Erreur |
 |---|---|
 | ARK mal formé (`"hello"`, `"services"`) | `ValueError` avant toute requête |
-| numéro de vue non entier | `TypeError` ; vue inférieure à 1 : `ValueError` |
-| `maximum_records` hors de 1 à 50 | `ValueError` |
+| argument du mauvais type (vue, largeur, nombre de résultats non entiers, requête qui n'est pas une chaîne, date qui n'est pas une `date`) | `TypeError` avant toute requête |
+| valeur hors limites (vue ou largeur inférieure à 1, `maximum_records` hors de 1 à 50, requête vide) | `ValueError` avant toute requête |
 | requête CQL invalide | `GallicaQueryError`, ou `GallicaServerError` (500) selon la réponse de la passerelle |
 | vue sans ALTO | `GallicaServerError` (500, non `retryable`) |
 | vue sans texte | pas d'erreur : `Page.text()` renvoie `""` |
+| vue qui n'existe pas, avec `Page.text()` | `""` aussi : le service ne distingue pas ce cas ; vérifiez avec `page_count()` (`Corpus` le fait) |
 | document à accès restreint | `GallicaAccessError` |
 | notice d'un autre document que celui demandé | `GallicaResponseError` |
 | page HTML au lieu d'ALTO, d'image ou de texte | `GallicaResponseError` |
-| `search_all` ou `search_text_all` interrompu avant le total annoncé | `GallicaIncompleteResultsError` |
+| `search_all` ou `search_text_all` interrompu avant le total annoncé, total qui change, pages qui se chevauchent ou se répètent | `GallicaIncompleteResultsError` |
 | plusieurs numéros d'un périodique le même jour avec `issue()` | `GallicaError` : utiliser `issues_on()` |
 
 ## Valeurs absentes normales
@@ -69,10 +70,11 @@ Certaines absences ne sont pas des erreurs :
 
 ## Corpus
 
-`Corpus.fetch()` enregistre les erreurs du service (`GallicaError`) fichier par fichier et continue avec les fichiers et documents suivants. Les autres exceptions (bug, disque plein, `Ctrl-C`) arrêtent l'exécution ; la reprise repart du journal.
+`Corpus.fetch()` enregistre les erreurs du service (`GallicaError`) fichier par fichier et continue avec les fichiers et documents suivants. Une vue demandée au-delà de la pagination du document est enregistrée comme échec `ViewNotFound`, sans requête. Si la pagination échoue, les pages du document ne sont pas demandées : l'échec de la pagination est le seul enregistré pour elles. Les autres exceptions (bug, disque plein, `Ctrl-C`) arrêtent l'exécution ; la reprise repart du journal.
 
 ```python
-report = corpus.fetch("./corpus", text=True, views=[1, 2])
+with Gallica() as gallica:
+    report = gallica.corpus(["bpt6k5738219s"]).fetch("./corpus", text=True, views=[1, 2])
 
 for item in report.failures:
     for failure in item.failure_details:

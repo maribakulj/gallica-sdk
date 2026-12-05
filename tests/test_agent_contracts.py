@@ -4,7 +4,7 @@ import inspect
 import json
 from pathlib import Path
 
-from gallica import Corpus, Document, Gallica, Page, Periodical
+from gallica import Corpus, Document, Gallica, Page, Periodical, SearchResults
 from gallica.agent import capabilities
 from gallica.routes import GATEWAY_URL, PRECOMPUTED_SIZES, Routes
 
@@ -14,6 +14,7 @@ PUBLIC_CLASSES: dict[str, type] = {
     "Page": Page,
     "Periodical": Periodical,
     "Corpus": Corpus,
+    "SearchResults": SearchResults,
 }
 
 

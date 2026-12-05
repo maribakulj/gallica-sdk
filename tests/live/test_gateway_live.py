@@ -169,6 +169,6 @@ def test_corpus_fetch_and_resume(gallica: Gallica, tmp_path: Path) -> None:
 
     item = first.items[0]
     assert item.status == "success", item.error
-    assert len(item.artifacts) == 4
+    assert [record.kind for record in item.artifacts] == ["metadata", "pagination", "text", "alto", "image"]
     assert all(record.source_url.startswith("https://openapi.bnf.fr/") for record in item.artifacts)
     assert second.items[0].status == "skipped"

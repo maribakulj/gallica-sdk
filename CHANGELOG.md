@@ -36,6 +36,17 @@ First stable release. Upgrading from 0.2: see [`docs/migration.md`](docs/migrati
 - Corpus `views` accept integers only (not `True` or `2.5`).
 - ALTO with a wrong `ISO-8859-1` declaration over UTF-8 content is corrected.
 
+### Fixed after the 1.0.0rc1 acceptance test
+
+- `Periodical.issue()` and `issues_on()` accept a `datetime` (or pandas `Timestamp`) and use its day; they used to answer "no issue".
+- Arguments are checked before any request: wrong types raise `TypeError` (a `bool` or a float where an integer is expected, a query that is not a string, a date that is not a `date`), out-of-range or empty values raise `ValueError`. `Gallica.corpus("bpt6k...")` with a single string raises `TypeError`.
+- `Corpus.fetch()` reads each document's pagination before page-level artifacts and records views beyond it as `ViewNotFound` failures, instead of storing an empty text as a success.
+- `search_all()` and `search_text_all()` raise `GallicaIncompleteResultsError` when the total changes or pages overlap or repeat, instead of returning duplicated or missing results.
+- `GallicaRateLimitError.retry_after` is `None` when the service sent no `Retry-After`.
+- `manifest.jsonl` paths are relative to the corpus directory; `fetch("")` raises `ValueError`.
+- `capabilities()` describes `SearchResults.write_jsonl`; `gallica --version`.
+- Docs: `Document.text()` skips views without text, so its pieces do not match view numbers.
+
 ### Removed
 
 - The programmable reference, operational contracts and live evidence layer: `programmable_reference()`, `ReferenceSpec`, `operational_contract()`, `operational_contracts()`, `OperationalContract`, `evidence()`, `capability_evidence()`, `evidence_freshness()`, `build_evidence_attestation()`, `load_evidence_attestation()` and their types; the `gallica reference` and `gallica contract` commands.

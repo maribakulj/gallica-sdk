@@ -4,7 +4,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .exceptions import GallicaIncompleteResultsError, GallicaResponseError
+from ._checks import check_optional_int, check_text
+from .exceptions import GallicaIncompleteResultsError
 from .models import (
     ContentSearchItem,
     ContentSearchResults,
@@ -84,43 +85,56 @@ class Document:
         limit: int | None = None,
     ) -> Iterator[ContentSearchItem]:
         """Iterate lazily over ContentSearch results using ``startResult`` pagination."""
-        if page is not None and page < 1:
-            raise ValueError("page must be >= 1")
-        if limit is not None and limit < 1:
-            raise ValueError("limit must be >= 1 when supplied")
+        check_text("query", query)
+        check_optional_int("page", page)
+        check_optional_int("limit", limit)
+        return self._search_text_all(query, page=page, limit=limit)
 
+    def _search_text_all(
+        self, query: str, *, page: int | None, limit: int | None
+    ) -> Iterator[ContentSearchItem]:
         yielded = 0
         start_result = 1
-        previous: tuple[str | None, ...] | None = None
+        announced: int | None = None
+        seen: set[str] = set()
         while True:
-            result_page = self.search_text(
-                query,
-                page=page,
-                start_result=start_result,
-            )
-            expected = result_page.total if limit is None else min(limit, result_page.total)
+            result_page = self.search_text(query, page=page, start_result=start_result)
+            if announced is None:
+                announced = result_page.total
+            expected = announced if limit is None else min(limit, announced)
+            if result_page.total != announced:
+                raise GallicaIncompleteResultsError(
+                    f"ContentSearch total changed from {announced} to {result_page.total} "
+                    "during the traversal",
+                    expected=expected,
+                    received=yielded,
+                )
             if not result_page.items:
                 if yielded < expected:
                     raise GallicaIncompleteResultsError(
-                        f"ContentSearch announced {result_page.total} results "
-                        f"but stopped after {yielded}",
+                        f"ContentSearch announced {announced} results but stopped after {yielded}",
                         expected=expected,
                         received=yielded,
                     )
                 return
-            signature = tuple(repr(item) for item in result_page.items)
-            if signature == previous:
-                raise GallicaResponseError(
-                    f"ContentSearch returned the same page twice (startResult={start_result})"
+            # Only overlap with earlier pages is an error: identical items within one
+            # page are what the service returned for distinct positions.
+            keys = {repr(item) for item in result_page.items}
+            if keys & seen:
+                raise GallicaIncompleteResultsError(
+                    f"ContentSearch returned a result of an earlier page (startResult={start_result}); "
+                    "pages overlap, so results would be duplicated or missing",
+                    expected=expected,
+                    received=yielded,
                 )
-            previous = signature
+            seen |= keys
             for item in result_page.items:
                 yield item
                 yielded += 1
                 if limit is not None and yielded >= limit:
                     return
             start_result += len(result_page.items)
-            if start_result > result_page.total:
+            if start_result > announced:
                 return
 
     def page(self, number: int) -> Page:

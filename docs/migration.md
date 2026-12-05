@@ -45,10 +45,11 @@ except GallicaNotFoundError: ...
 Nouveaux cas d'erreur, qui passaient auparavant pour des résultats :
 
 - un diagnostic SRU lève `GallicaQueryError` ;
-- `search_all` et `search_text_all` lèvent `GallicaIncompleteResultsError` si le service s'arrête avant le total annoncé ;
+- `search_all` et `search_text_all` lèvent `GallicaIncompleteResultsError` si le service s'arrête avant le total annoncé, si le total change en cours de route ou si des pages se chevauchent ;
 - une notice OAIRecord qui concerne un autre document que celui demandé lève `GallicaResponseError` ;
 - un ARK qui n'en est pas un lève `ValueError` : un nom d'ARK Gallica commence par au moins deux lettres minuscules suivies d'un chiffre (`bpt6k5738219s`, `btv1b8427279v`, `cb344551004`). En 0.2, toute suite de lettres et de chiffres passait, y compris `"hello"`, `"services"` ou une forme en majuscules ;
-- `Periodical.issue()` lève `GallicaError` quand plusieurs numéros ont paru le même jour.
+- `Periodical.issue()` lève `GallicaError` quand plusieurs numéros ont paru le même jour ;
+- un argument du mauvais type (nombre non entier, `True` à la place d'un nombre, requête qui n'est pas une chaîne) lève `TypeError`, et une requête vide `ValueError`, avant toute requête. En 0.2, ces valeurs partaient vers le service.
 
 Le transport ne réessaie plus les réponses 500 (déterministes sur la passerelle) ; il réessaie 429, 502, 503, 504 et les erreurs de connexion.
 
@@ -63,7 +64,7 @@ En 0.2, le SDK attendait aussi longtemps que `Retry-After` le demandait. En 1.0,
 ## Texte
 
 - `Page.text()` renvoie le texte de la vue en texte simple (fins de ligne converties), et `""` pour une vue sans texte. En 0.2, il pouvait renvoyer la page HTML du service, et une réponse vide levait `GallicaResponseError`.
-- `Document.text()` renvoie le texte du document entier, pages séparées par `\f`.
+- `Document.text()` renvoie le texte du document entier, pages séparées par `\f` ; les vues sans texte sont sautées par le service, donc le n-ième morceau n'est pas forcément la n-ième vue.
 
 ## IIIF
 
@@ -80,9 +81,9 @@ Nouveautés : `Page.iiif_alto()` et `Page.precomputed_image(size)`.
 Un corpus téléchargé en 0.2 n'est pas repris par 1.0 : téléchargez-le dans un nouveau répertoire.
 
 - Le texte est récupéré vue par vue : `text=True` exige `views` comme `alto` et `images`, et produit `documents/<ark>/pages/<vue>/text.txt` au lieu de `documents/<ark>/text.txt`.
-- `views="all"` traite toutes les vues après avoir lu la pagination.
+- La pagination de chaque document est lue (et conservée) avant les pages ; `views="all"` traite toutes ses vues, et une vue demandée hors pagination est enregistrée comme échec `ViewNotFound`.
 - Les images sont nommées par largeur : `pages/<vue>/image-<largeur>.jpg`.
-- La reprise s'appuie sur le journal `artifacts.jsonl` ; `manifest.jsonl` (version 3) résume chaque document.
+- La reprise s'appuie sur le journal `artifacts.jsonl` ; `manifest.jsonl` (version 3) résume chaque document, avec des chemins relatifs au répertoire du corpus.
 - Un seul processus écrit dans un répertoire : un second lève `CorpusLockedError`.
 - Seules les erreurs du service (`GallicaError`) sont enregistrées par fichier ; une autre exception arrête l'exécution.
 - `CorpusItemResult.text_path` devient `text_paths` (une entrée par vue).
