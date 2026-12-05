@@ -58,7 +58,7 @@ Conséquence : un corpus de quelques centaines de pages prend des minutes, pas d
 
 ## Erreurs
 
-Les erreurs du service héritent de `GallicaError`, et aucune exception `httpx` ne sort de l'API publique ; un argument invalide lève `ValueError` ou `TypeError` avant toute requête. Une réponse vide, tronquée, en HTML ou concernant un autre document lève une erreur au lieu de passer pour un résultat. Chaque erreur indique si une nouvelle tentative peut réussir (`retryable`).
+Les erreurs du service héritent de `GallicaError`, et aucune exception `httpx` ne sort de l'API publique ; un argument invalide lève `ValueError` ou `TypeError` avant toute requête. Une réponse tronquée, en HTML ou concernant un autre document lève une erreur au lieu de passer pour un résultat. Seule exception, imposée par le service : le texte d'une vue sans texte, ou d'une vue qui n'existe pas, arrive vide (`""`) ; vérifiez le numéro avec `page_count()` si besoin. Chaque erreur indique si une nouvelle tentative peut réussir (`retryable`).
 
 ```python
 from gallica import GallicaError, GallicaNotFoundError

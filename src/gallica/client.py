@@ -428,8 +428,8 @@ class Gallica:
         maximum_records: int = 50,
     ) -> SearchResults:
         check_text("query", query)
-        check_int("start_record", start_record)
-        check_int("maximum_records", maximum_records, maximum=50)
+        start_record = check_int("start_record", start_record)
+        maximum_records = check_int("maximum_records", maximum_records, maximum=50)
         response = self._transport.get(
             self._routes.sru,
             params={
@@ -461,8 +461,8 @@ class Gallica:
         page_size: int = 50,
     ) -> Iterator[DublinCoreRecord]:
         check_text("query", query)
-        check_optional_int("limit", limit)
-        check_int("page_size", page_size, maximum=50)
+        limit = check_optional_int("limit", limit)
+        page_size = check_int("page_size", page_size, maximum=50)
         return self._search_all(query, limit=limit, page_size=page_size)
 
     def _search_all(
@@ -471,7 +471,7 @@ class Gallica:
         yielded = 0
         start_record = 1
         announced: int | None = None
-        seen: set[str] = set()
+        previous: set[str] = set()
         while True:
             requested = page_size if limit is None else min(page_size, limit - yielded)
             if requested <= 0:
@@ -494,17 +494,18 @@ class Gallica:
                         received=yielded,
                     )
                 return
-            # Only overlap with earlier pages is an error: identical records within one
-            # page are what the service returned for distinct positions.
+            # A record of the previous page coming back means the pages overlap (or the
+            # same page was served twice). Identical records within one page are kept:
+            # the service returned them for distinct positions.
             keys = {repr(sorted(record.fields.items())) for record in page.records}
-            if keys & seen:
+            if keys & previous:
                 raise GallicaIncompleteResultsError(
-                    f"SRU returned a record of an earlier page (startRecord={start_record}); "
+                    f"SRU returned a record of the previous page (startRecord={start_record}); "
                     "pages overlap, so results would be duplicated or missing",
                     expected=expected,
                     received=yielded,
                 )
-            seen |= keys
+            previous = keys
             for record in page.records:
                 yield record
                 yielded += 1
@@ -570,8 +571,8 @@ class Gallica:
         start_result: int | None = None,
     ) -> ContentSearchResults:
         check_text("query", query)
-        check_optional_int("page", page)
-        check_optional_int("start_result", start_result)
+        page = check_optional_int("page", page)
+        start_result = check_optional_int("start_result", start_result)
         params = {"ark": self._ark_param(ark), "query": query}
         url = self._routes.content_search_occurrences
         if page is not None:
@@ -628,7 +629,7 @@ class Gallica:
         return tuple(sorted(set(years)))
 
     def _issues_for_year(self, ark: str, year: int) -> tuple[tuple[date, str], ...]:
-        check_int("year", year, maximum=9999)
+        year = check_int("year", year, maximum=9999)
         key = (normalize_ark(ark), year)
         with self._issues_cache_lock:
             cached = self._issues_cache.get(key)
@@ -692,8 +693,8 @@ class Gallica:
         width: int = 1000,
         fmt: str = "jpg",
     ) -> bytes:
-        check_int("view", view)
-        check_int("width", width)
+        view = check_int("view", view)
+        width = check_int("width", width)
         if not isinstance(fmt, str):
             raise TypeError(f"fmt must be a string, not {type(fmt).__name__}")
         if not re.fullmatch(r"[A-Za-z0-9]+", fmt):

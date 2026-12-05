@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Self
 
 import httpx
 import pytest
@@ -81,3 +81,44 @@ def test_cli_prints_its_version(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--version"])
     assert exit_.value.code == 0
     assert capsys.readouterr().out.startswith("gallica ")
+
+
+class _Int64:
+    """Stands for numpy.int64: an integer type that is not int but has __index__."""
+
+    def __init__(self, value: int) -> None:
+        self.value = value
+
+    def __index__(self) -> int:
+        return self.value
+
+
+def test_integer_types_other_than_int_are_accepted() -> None:
+    document = _no_network().document("bpt6k1")
+    assert document.page(_Int64(10)).number == 10  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        document.page(10.0)  # type: ignore[arg-type]
+
+
+class _NaT(datetime):
+    """Stands for pandas.NaT, a datetime without a date."""
+
+    def __new__(cls) -> Self:
+        return super().__new__(cls, 1, 1, 1)
+
+    def date(self) -> date:
+        raise ValueError("NaTType does not support date")
+
+
+def test_a_missing_date_is_a_value_error() -> None:
+    with pytest.raises(ValueError, match="valid date"):
+        _no_network().periodical("cb344551004").issue(_NaT())
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"views": [1.5]}, {"views": ["1"]}, {"views": [1], "image_width": 2.5}, {"views": [1], "image_width": "600"}],
+)
+def test_corpus_options_of_the_wrong_type_are_type_errors(tmp_path: Any, options: dict[str, Any]) -> None:
+    with pytest.raises(TypeError):
+        _no_network().corpus(["bpt6k1"]).fetch(tmp_path, text=True, images=True, **options)

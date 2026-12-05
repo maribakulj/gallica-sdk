@@ -49,7 +49,7 @@
       ],
       "notes": [
         "Several issues (editions) can share a date: issues_on returns all of them.",
-        "Page.text returns one view; Document.text uses a service marked deprecated upstream."
+        "Page.text returns one view (\"\" for a view without text or that does not exist); Document.text skips views without text, so its pieces do not match view numbers."
       ]
     },
     {
