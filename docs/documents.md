@@ -106,19 +106,22 @@ matches = document.search_text("falaises")
 print(matches.total)
 
 for item in matches:
-    print(item.page_id, item.content_html)
+    print(item.view, item.content_html)   # item.view : numéro de vue (64 pour "PAG_64")
 ```
+
+`item.page_id` est l'identifiant renvoyé par le service (`"PAG_64"`) ; `item.view` en donne le numéro de vue, utilisable avec `document.page(item.view)` ou `search_text(..., page=item.view)`. Sans `page=`, le service fait une seule requête (service des occurrences) et ne renvoie ni rectangles ni `alto_id` : `item.matches` est vide et `item.alto_id` vaut `None`.
 
 Une réponse peut ne contenir qu'une partie des résultats. Pour tout parcourir sans gérer `startResult` :
 
 ```python
-for item in document.search_text_all("falaises", limit=25):
-    print(item.page_id)
+views = sorted({item.view for item in document.search_text_all("falaises")})
 ```
+
+`search_text_all` lève `GallicaIncompleteResultsError` s'il n'obtient pas le total annoncé (`matches.total`) : arrivé au bout sans erreur, le parcours est complet.
 
 L'itérateur est paresseux et ne demande une nouvelle page de résultats que lorsqu'elle est nécessaire.
 
-Pour localiser les occurrences OCR sur une vue précise, utiliser le numéro d'ordre de page attendu par ContentSearch :
+Pour obtenir les rectangles des occurrences sur une vue, passez son numéro de vue dans `page=` (une requête au service des positions) :
 
 ```python
 result = document.search_text("Etretat", page=10)
@@ -131,7 +134,21 @@ for match in item.matches:
 
 `page_width` et `page_height` correspondent aux dimensions du fichier master. Chaque `ContentSearchMatch` représente un rectangle OCR dans ce même repère. Une page peut contenir plusieurs occurrences, elles sont donc conservées dans `item.matches` plutôt qu'aplaties en un unique rectangle.
 
-`item.alto_id` contient le texte de `<altoid>` lorsqu'il existe, sinon l'identifiant de la première occurrence. Le XML ContentSearch d'origine reste disponible via `matches.raw_xml`.
+Avec `page=`, `item.alto_id` contient le texte de `<altoid>` lorsqu'il existe, sinon l'identifiant de la première occurrence. Le XML ContentSearch d'origine reste disponible via `result.raw_xml`.
+
+Du mot aux rectangles, en 1 + n requêtes :
+
+```python
+with Gallica() as gallica:
+    document = gallica.document("bpt6k5738219s")
+    # 1 requête par tranche de résultats
+    views = sorted({item.view for item in document.search_text_all("falaises")})
+    for view in views[:3]:
+        # 1 requête par vue
+        for item in document.search_text("falaises", page=view):
+            for match in item.matches:
+                print(view, match.hpos, match.vpos, match.width, match.height)
+```
 
 ## Pages
 

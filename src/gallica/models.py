@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -216,8 +217,18 @@ class ContentSearchMatch:
     height: int
 
 
+_VIEW_PAGE_ID = re.compile(r"PAG_0*([1-9][0-9]*)")
+
+
 @dataclass(frozen=True, slots=True)
 class ContentSearchItem:
+    """One page of ContentSearch hits.
+
+    ``page_id`` is the service's page identifier (``"PAG_64"``); :attr:`view` gives
+    the view number it designates. ``alto_id`` and ``matches`` are only filled when
+    the search was made with ``page=``.
+    """
+
     page_id: str | None
     content_html: str | None
     alto_id: str | None
@@ -225,6 +236,14 @@ class ContentSearchItem:
     page_width: int | None = None
     page_height: int | None = None
     matches: tuple[ContentSearchMatch, ...] = ()
+
+    @property
+    def view(self) -> int | None:
+        """The view number of ``page_id`` (``"PAG_64"`` → 64), or ``None``."""
+        if self.page_id is None:
+            return None
+        match = _VIEW_PAGE_ID.fullmatch(self.page_id)
+        return int(match.group(1)) if match else None
 
 
 @dataclass(frozen=True, slots=True)

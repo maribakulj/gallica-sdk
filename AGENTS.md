@@ -4,7 +4,7 @@
 
 ## Before using the SDK
 
-1. Read `gallica capabilities` (or `Gallica.capabilities()`): every public call with its parameters, gateway services and constraints, derived from the code.
+1. Read `gallica --pretty capabilities` (or `Gallica.capabilities()`): every public call with its parameters, gateway services and constraints, derived from the code.
 2. Read `agent/recipes.json` for common compositions.
 3. Use the typed API rather than building gateway URLs by hand.
 

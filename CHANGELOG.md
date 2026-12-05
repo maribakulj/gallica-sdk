@@ -21,6 +21,7 @@ First stable release. Upgrading from 0.2: see [`docs/migration.md`](docs/migrati
 
 ### Added
 
+- `ContentSearchItem.view`: the view number of a ContentSearch hit (`"PAG_64"` → 64).
 - `Page.iiif_alto()` and `Page.precomputed_image(size)`.
 - `Periodical.years()`, `Periodical.issues(year)` and `Periodical.issues_on(date)`.
 - `Transport`, `RateLimiter`, `shared_rate_limiter` and `DEFAULT_INTERVALS` exported from `gallica`.

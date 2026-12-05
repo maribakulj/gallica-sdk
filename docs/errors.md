@@ -51,7 +51,7 @@ with Gallica() as gallica:
 | argument du mauvais type (vue, largeur, nombre de résultats non entiers, requête qui n'est pas une chaîne, date qui n'est pas une `date`) | `TypeError` avant toute requête |
 | valeur hors limites (vue ou largeur inférieure à 1, `maximum_records` hors de 1 à 50, requête vide) | `ValueError` avant toute requête |
 | requête CQL invalide | `GallicaQueryError`, ou `GallicaServerError` (500) selon la réponse de la passerelle |
-| vue sans ALTO | `GallicaServerError` (500, non `retryable`) |
+| vue sans ALTO, ou vue qui n'existe pas, avec `Page.alto()` | `GallicaServerError` (500, non `retryable`) : le service ne distingue pas les deux cas ; vérifiez le numéro avec `page_count()` |
 | vue sans texte | pas d'erreur : `Page.text()` renvoie `""` |
 | vue qui n'existe pas, avec `Page.text()` | `""` aussi : le service ne distingue pas ce cas ; vérifiez avec `page_count()` (`Corpus` le fait) |
 | document à accès restreint | `GallicaAccessError` |
