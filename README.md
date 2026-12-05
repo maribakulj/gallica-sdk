@@ -18,7 +18,7 @@ from gallica import Gallica
 with Gallica() as gallica:
     results = gallica.search('dc.title all "Etretat"', maximum_records=3)
     for record in results:
-        print(record.ark, record.title)
+        print(record.ark, record.title, record.first("date"))
 
     document = gallica.document("ark:/12148/bpt6k5738219s")
     print(document.metadata().record.title)
