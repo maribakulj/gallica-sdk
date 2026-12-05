@@ -34,7 +34,7 @@ La CI exécute `python scripts/generate_docs.py --check` et échoue si le bloc g
 | `page_iiif_info` | `Page.iiif_info() -> IIIFImageInfo` | IIIF Image info.json | `IIIFImageInfo` | live-validated | Image API is distinct from IIIF Presentation<br>the SDK detects Image API version from advertised contexts/profiles<br>positive width and height are required<br>raw JSON remains available as raw_json |
 | `page_image` | `Page.image(width=1000, fmt='jpg') -> bytes` | IIIF Image | `bytes` | live-validated | width must be >= 1<br>width > 1000 uses the HD rate bucket<br>1000px is the recommended default |
 | `periodical_issue` | `Periodical.issue(when) -> Document \| None` | /date/periodique/gallica/1.0.0/Issues | `Document \| None` | live-validated | resolution uses dayOfYear from the Issues response |
-| `corpus_fetch` | `Corpus.fetch(output, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport` | composition of supported SDK primitives | `CorpusReport` | mixed: environment-limited, live-validated | ALTO or images require explicit views<br>there is no implicit all-pages mode<br>resume validates request fingerprint, byte size and SHA-256<br>ordinary per-artifact failures do not stop independent artifacts or later ARKs |
+| `corpus_fetch` | `Corpus.fetch(output, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport` | composition of supported SDK primitives | `CorpusReport` | mixed: environment-limited, live-validated | text, ALTO or images require views: view numbers or 'all'<br>text is fetched view by view<br>images are stored per width<br>resume validates the journal record, byte size and SHA-256<br>service failures are recorded per artifact; other exceptions propagate<br>one writer per directory |
 <!-- END GENERATED: canonical-capabilities -->
 
 Le statut est lui aussi dérivé de la référence programmable. `local` signifie que la construction elle-même ne fait pas de requête réseau. `environment-limited` signifie que le SDK possède un contrat et un comportement testé, mais que l'accès public automatisé n'est pas reproductible depuis tous les runners. `mixed` apparaît pour une composition qui combine des services de statuts différents.
@@ -63,7 +63,7 @@ Les modèles structurés conservent le payload amont brut (`raw_xml` ou `raw_jso
 
 ## Corpus reprenable
 
-`Gallica.corpus(arks)` normalise et déduplique les ARK en conservant l'ordre. `Corpus.fetch()` peut produire `metadata.json`, `text.txt`, `pages/<vue>/alto.xml` et `pages/<vue>/image.jpg` ainsi qu'un `manifest.jsonl` append-only pour les tentatives réellement exécutées.
+`Gallica.corpus(arks)` normalise et déduplique les ARK en conservant l'ordre. `Corpus.fetch()` peut produire `metadata.json`, `pages/<vue>/text.txt`, `pages/<vue>/alto.xml` et `pages/<vue>/image-<largeur>.jpg` (vues explicites ou `views="all"`), avec un journal `artifacts.jsonl` qui permet la reprise et un `manifest.jsonl` de synthèse.
 
 Avec `resume=True`, la reprise vérifie le fingerprint de requête, la taille et le SHA-256 des artefacts. Un document partiel ne récupère que les fichiers manquants. Les écritures sont atomiques et les erreurs ordinaires sont isolées par artefact afin de ne pas interrompre les ARK ou artefacts indépendants.
 

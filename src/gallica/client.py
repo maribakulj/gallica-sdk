@@ -392,6 +392,11 @@ class Gallica:
         self._issues_cache: dict[tuple[str, int], tuple[tuple[date, str], ...]] = {}
         self._issues_cache_lock = threading.Lock()
 
+    @property
+    def routes(self) -> Routes:
+        """URLs of the gateway services this client calls."""
+        return self._routes
+
     def close(self) -> None:
         self._transport.close()
 

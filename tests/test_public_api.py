@@ -43,6 +43,7 @@ EXPECTED_ROOT_EXPORTS = (
     "CorpusArtifactFailure",
     "CorpusArtifactRecord",
     "CorpusItemResult",
+    "CorpusLockedError",
     "CorpusReport",
     "Document",
     "DocumentMetadata",
@@ -127,11 +128,33 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
     (ContentSearchResults, ("query", "total", "items", "raw_xml")),
     (
         CorpusArtifactRecord,
-        ("kind", "path", "fingerprint", "sha256", "size", "parameters", "sdk_version"),
+        (
+            "kind",
+            "path",
+            "fingerprint",
+            "sha256",
+            "size",
+            "parameters",
+            "sdk_version",
+            "ark",
+            "source_url",
+            "media_type",
+            "retrieved_at",
+        ),
     ),
     (
         CorpusArtifactFailure,
-        ("kind", "path", "fingerprint", "parameters", "error_type", "message", "retryable", "sdk_version"),
+        (
+            "kind",
+            "path",
+            "fingerprint",
+            "parameters",
+            "error_type",
+            "message",
+            "retryable",
+            "status_code",
+            "sdk_version",
+        ),
     ),
     (
         CorpusItemResult,
@@ -139,7 +162,7 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "ark",
             "status",
             "metadata_path",
-            "text_path",
+            "text_paths",
             "alto_paths",
             "image_paths",
             "artifacts",
@@ -147,7 +170,7 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "error",
         ),
     ),
-    (CorpusReport, ("items", "manifest_path")),
+    (CorpusReport, ("items", "manifest_path", "journal_path")),
 )
 
 
