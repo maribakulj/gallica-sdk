@@ -483,7 +483,9 @@ class Corpus:
         ``text``, ``alto`` and ``images`` are page-level: they need ``views``, either
         view numbers (1-based) or ``"all"``. Each document's pagination is read first
         (``pagination.xml``); a requested view it does not contain is recorded as a
-        ``ViewNotFound`` failure without a request. Text is fetched view by view. Images are stored per width
+        ``ViewNotFound`` failure without a request; if the pagination itself fails, no
+        page-level artifact of that document is requested and only that failure is
+        recorded (resume retries both). Text is fetched view by view. Images are stored per width
         (``image-<width>.jpg``), so changing ``image_width`` keeps earlier files.
 
         With ``resume`` (default), files recorded in ``artifacts.jsonl`` whose request,

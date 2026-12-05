@@ -123,7 +123,7 @@ def test_search_all_rejects_a_service_that_ignores_start_record() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=_sru("10", ["bpt6k1", "bpt6k2"]))
 
-    with pytest.raises(GallicaIncompleteResultsError, match="already seen") as raised:
+    with pytest.raises(GallicaIncompleteResultsError, match="earlier page") as raised:
         list(_gallica(handler).search_all("x", page_size=2))
     assert (raised.value.expected, raised.value.received) == (10, 2)
 
@@ -136,6 +136,27 @@ def test_search_all_rejects_overlapping_pages() -> None:
 
     with pytest.raises(GallicaIncompleteResultsError, match="overlap"):
         list(_gallica(handler).search_all("x", page_size=2))
+
+
+def test_identical_records_within_one_page_are_kept() -> None:
+    record = "<srw:record><srw:recordData><oai_dc:dc><dc:title>Sans titre</dc:title></oai_dc:dc></srw:recordData></srw:record>"
+    body = (
+        f'<srw:searchRetrieveResponse {SRU_NS}><srw:numberOfRecords>2</srw:numberOfRecords>'
+        f"<srw:records>{record}{record}</srw:records></srw:searchRetrieveResponse>"
+    ).encode()
+
+    records = list(_always(body).search_all("x", page_size=2))
+
+    assert len(records) == 2
+
+
+def test_identical_text_hits_within_one_page_are_kept() -> None:
+    item = "<item><p_id>PAG_1</p_id><content>la falaise</content></item>"
+    body = f'<results countResults="2"><query>x</query><items>{item}{item}</items></results>'
+
+    items = list(_always(body.encode()).document("bpt6k1").search_text_all("x"))
+
+    assert len(items) == 2
 
 
 def test_search_all_rejects_a_total_that_changes() -> None:

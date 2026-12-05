@@ -70,7 +70,7 @@ Certaines absences ne sont pas des erreurs :
 
 ## Corpus
 
-`Corpus.fetch()` enregistre les erreurs du service (`GallicaError`) fichier par fichier et continue avec les fichiers et documents suivants. Une vue demandée au-delà de la pagination du document est enregistrée comme échec `ViewNotFound`, sans requête. Les autres exceptions (bug, disque plein, `Ctrl-C`) arrêtent l'exécution ; la reprise repart du journal.
+`Corpus.fetch()` enregistre les erreurs du service (`GallicaError`) fichier par fichier et continue avec les fichiers et documents suivants. Une vue demandée au-delà de la pagination du document est enregistrée comme échec `ViewNotFound`, sans requête. Si la pagination échoue, les pages du document ne sont pas demandées : l'échec de la pagination est le seul enregistré pour elles. Les autres exceptions (bug, disque plein, `Ctrl-C`) arrêtent l'exécution ; la reprise repart du journal.
 
 ```python
 with Gallica() as gallica:

@@ -449,3 +449,22 @@ def test_output_and_arks_are_checked(tmp_path: Path) -> None:
         _corpus(FakeGallica(), "bpt6k1").fetch("")
     with pytest.raises(TypeError, match="single string"):
         Corpus(FakeGallica(), "bpt6k1")  # type: ignore[arg-type]
+
+
+def test_a_failed_pagination_skips_the_pages_until_resume(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    gallica.failures["bpt6k1:pagination"] = GallicaServerError(
+        "down", status_code=503, url="https://openapi.bnf.fr/x"
+    )
+    corpus = _corpus(gallica, "bpt6k1")
+
+    first = corpus.fetch(tmp_path, metadata=False, text=True, views=[1, 2])
+
+    assert [(f.kind, f.retryable) for f in first.items[0].failure_details] == [("pagination", True)]
+    assert not any(":text:" in call for call in gallica.calls)
+
+    del gallica.failures["bpt6k1:pagination"]
+    second = corpus.fetch(tmp_path, metadata=False, text=True, views=[1, 2])
+
+    assert second.items[0].status == "success"
+    assert len(second.items[0].text_paths) == 2

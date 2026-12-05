@@ -126,7 +126,7 @@ Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, vie
 
 ## Exemples et notebooks
 
-Les scripts d'[`examples/`](https://github.com/maribakulj/gallica-sdk/blob/main/examples) sont exécutés hors ligne à chaque intégration, sur des réponses réelles de la passerelle enregistrées dans `tests/fixtures/gateway`.
+Les scripts d'[`examples/`](https://github.com/maribakulj/gallica-sdk/tree/main/examples) sont exécutés hors ligne à chaque intégration, sur des réponses réelles de la passerelle enregistrées dans `tests/fixtures/gateway`.
 
 Trois notebooks sont exécutés chaque semaine contre la passerelle (workflow `live`) :
 

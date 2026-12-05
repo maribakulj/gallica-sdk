@@ -494,16 +494,17 @@ class Gallica:
                         received=yielded,
                     )
                 return
-            for record in page.records:
-                key = repr(sorted(record.fields.items()))
-                if key in seen:
-                    raise GallicaIncompleteResultsError(
-                        f"SRU returned a record already seen (startRecord={start_record}); "
-                        "pages overlap, so results would be duplicated or missing",
-                        expected=expected,
-                        received=yielded,
-                    )
-                seen.add(key)
+            # Only overlap with earlier pages is an error: identical records within one
+            # page are what the service returned for distinct positions.
+            keys = {repr(sorted(record.fields.items())) for record in page.records}
+            if keys & seen:
+                raise GallicaIncompleteResultsError(
+                    f"SRU returned a record of an earlier page (startRecord={start_record}); "
+                    "pages overlap, so results would be duplicated or missing",
+                    expected=expected,
+                    received=yielded,
+                )
+            seen |= keys
             for record in page.records:
                 yield record
                 yielded += 1
@@ -627,8 +628,7 @@ class Gallica:
         return tuple(sorted(set(years)))
 
     def _issues_for_year(self, ark: str, year: int) -> tuple[tuple[date, str], ...]:
-        if isinstance(year, bool) or not isinstance(year, int) or not 1 <= year <= 9999:
-            raise ValueError("year must be an integer between 1 and 9999")
+        check_int("year", year, maximum=9999)
         key = (normalize_ark(ark), year)
         with self._issues_cache_lock:
             cached = self._issues_cache.get(key)
@@ -694,7 +694,9 @@ class Gallica:
     ) -> bytes:
         check_int("view", view)
         check_int("width", width)
-        if not isinstance(fmt, str) or not re.fullmatch(r"[A-Za-z0-9]+", fmt):
+        if not isinstance(fmt, str):
+            raise TypeError(f"fmt must be a string, not {type(fmt).__name__}")
+        if not re.fullmatch(r"[A-Za-z0-9]+", fmt):
             raise ValueError("invalid IIIF image format")
         url = f"{self._routes.iiif_image(normalize_ark(ark), view)}/full/{width},/0/default.{fmt}"
         response = self._transport.get(url, bucket="iiif_image")

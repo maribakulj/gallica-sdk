@@ -48,7 +48,7 @@ documents/<ark>/pages/1/image-1000.jpg
 ```
 
 - Le texte est récupéré vue par vue (service texte brut par vue), en texte simple UTF-8. Une vue sans texte donne un fichier vide.
-- Avant les pages d'un document, sa pagination est téléchargée et conservée (`documents/<ark>/pagination.xml`, une requête par document). Une vue demandée qui n'y figure pas est enregistrée comme échec `ViewNotFound`, sans requête : le service renverrait sinon un texte vide, comme pour une vue sans texte.
+- Avant les pages d'un document, sa pagination est téléchargée et conservée (`documents/<ark>/pagination.xml`, une requête par document). Une vue demandée qui n'y figure pas est enregistrée comme échec `ViewNotFound`, sans requête : le service renverrait sinon un texte vide, comme pour une vue sans texte. Si la pagination elle-même échoue, aucune page de ce document n'est demandée : seul l'échec de la pagination figure dans le rapport (avec son `retryable`), et une reprise refait la pagination puis les pages.
 - Les images sont rangées par largeur (`image-<largeur>.jpg`) : demander une autre largeur ajoute un fichier sans écraser le précédent.
 - Avec `views="all"`, toutes les vues de la pagination sont traitées. Attention au volume : un livre de 400 pages représente 400 requêtes par type d'artefact. À la reprise, la pagination déjà enregistrée est réutilisée ; supprimez `pagination.xml` pour la relire.
 - `text`, `alto` ou `images` sans `views` lève `ValueError`.

@@ -41,8 +41,11 @@ def _no_network() -> Gallica:
         (lambda g: g.document("bpt6k1").page(1).image(width=2.5), TypeError),
         (lambda g: g.document("bpt6k1").page(1).image(width=True), TypeError),
         (lambda g: g.document("bpt6k1").page(1).image(width=0), ValueError),
+        (lambda g: g.document("bpt6k1").page(1).image(fmt=None), TypeError),
         (lambda g: g.periodical("cb344551004").issue("1840-01-02"), TypeError),
         (lambda g: g.periodical("cb344551004").issues_on(None), TypeError),
+        (lambda g: g.periodical("cb344551004").issues("1840"), TypeError),
+        (lambda g: g.periodical("cb344551004").issues(0), ValueError),
         (lambda g: g.corpus("bpt6k1"), TypeError),
     ],
 )

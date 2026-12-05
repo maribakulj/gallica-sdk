@@ -117,16 +117,17 @@ class Document:
                         received=yielded,
                     )
                 return
-            for item in result_page.items:
-                key = repr(item)
-                if key in seen:
-                    raise GallicaIncompleteResultsError(
-                        f"ContentSearch returned a result already seen (startResult={start_result}); "
-                        "pages overlap, so results would be duplicated or missing",
-                        expected=expected,
-                        received=yielded,
-                    )
-                seen.add(key)
+            # Only overlap with earlier pages is an error: identical items within one
+            # page are what the service returned for distinct positions.
+            keys = {repr(item) for item in result_page.items}
+            if keys & seen:
+                raise GallicaIncompleteResultsError(
+                    f"ContentSearch returned a result of an earlier page (startResult={start_result}); "
+                    "pages overlap, so results would be duplicated or missing",
+                    expected=expected,
+                    received=yielded,
+                )
+            seen |= keys
             for item in result_page.items:
                 yield item
                 yielded += 1

@@ -184,6 +184,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
         (
             "text, ALTO and images need views: view numbers or 'all'",
             "page-level artifacts first read the pagination; views beyond it fail as ViewNotFound",
+            "if the pagination fails, no page of that document is requested; resume retries",
             "files are fsynced and journaled one by one; resume checks size and SHA-256",
             "service errors are recorded per artifact; other exceptions propagate",
             "one writer per directory",
