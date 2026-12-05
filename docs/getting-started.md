@@ -33,7 +33,7 @@ with Gallica() as gallica:
 
 `gallica.document()` ne fait aucune requête : il vérifie l'ARK et renvoie un objet léger. Les requêtes partent avec `metadata()`, `page_count()`, `text()`, etc.
 
-Les champs Dublin Core peuvent avoir plusieurs valeurs : `record.values("creator")` les renvoie toutes, `record.first("creator")` la première.
+Les champs Dublin Core peuvent avoir plusieurs valeurs : `record.values("creator")` les renvoie toutes, `record.first("creator")` la première. Les noms des champs sont ceux du Dublin Core sans préfixe : `title`, `creator`, `date`, `type`, `language`, `identifier`...
 
 ## Une recherche
 
@@ -43,7 +43,7 @@ with Gallica() as gallica:
 
 print(results.total)
 for record in results:
-    print(record.ark, record.title)
+    print(record.ark, record.title, record.first("date"))
 ```
 
 La requête est en CQL (voir [`search.md`](search.md)). Pour parcourir tous les résultats : `gallica.search_all(query, limit=200)`.
