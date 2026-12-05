@@ -173,7 +173,7 @@ alto_xml = page.alto()        # service OCR (RequestDigitalElement)
 iiif_alto = page.iiif_alto()  # ALTO publié avec le manifeste IIIF
 ```
 
-Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue sans ALTO lève `GallicaServerError` (HTTP 500, non `retryable`).
+Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue sans ALTO, ou qui n'existe pas, lève `GallicaServerError` (HTTP 500, non `retryable`) ; vérifiez le numéro avec `page_count()`.
 
 ### IIIF info.json
 
