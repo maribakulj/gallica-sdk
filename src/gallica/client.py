@@ -9,6 +9,7 @@ from typing import Literal, Self, cast
 
 import httpx
 
+from ._checks import check_date, check_int, check_optional_int, check_text
 from .agent import CapabilitySpec
 from .agent import capabilities as capability_contracts
 from .ark import normalize_ark
@@ -426,10 +427,9 @@ class Gallica:
         start_record: int = 1,
         maximum_records: int = 50,
     ) -> SearchResults:
-        if start_record < 1:
-            raise ValueError("start_record must be >= 1")
-        if not 1 <= maximum_records <= 50:
-            raise ValueError("maximum_records must be between 1 and 50")
+        check_text("query", query)
+        check_int("start_record", start_record)
+        check_int("maximum_records", maximum_records, maximum=50)
         response = self._transport.get(
             self._routes.sru,
             params={
@@ -445,8 +445,7 @@ class Gallica:
 
     def categories(self, query: str) -> Categories:
         """Return Categories refinements for an SRU/CQL query."""
-        if not query.strip():
-            raise ValueError("query must not be empty")
+        check_text("query", query)
         response = self._transport.get(
             self._routes.categories,
             params={"SRU": f"({query})"},
@@ -461,40 +460,57 @@ class Gallica:
         limit: int | None = None,
         page_size: int = 50,
     ) -> Iterator[DublinCoreRecord]:
-        if limit is not None and limit < 1:
-            raise ValueError("limit must be >= 1 when supplied")
-        if not 1 <= page_size <= 50:
-            raise ValueError("page_size must be between 1 and 50")
+        check_text("query", query)
+        check_optional_int("limit", limit)
+        check_int("page_size", page_size, maximum=50)
+        return self._search_all(query, limit=limit, page_size=page_size)
+
+    def _search_all(
+        self, query: str, *, limit: int | None, page_size: int
+    ) -> Iterator[DublinCoreRecord]:
         yielded = 0
         start_record = 1
-        previous: tuple[str, ...] | None = None
+        announced: int | None = None
+        seen: set[str] = set()
         while True:
             requested = page_size if limit is None else min(page_size, limit - yielded)
             if requested <= 0:
                 return
             page = self.search(query, start_record=start_record, maximum_records=requested)
-            expected = page.total if limit is None else min(limit, page.total)
+            if announced is None:
+                announced = page.total
+            expected = announced if limit is None else min(limit, announced)
+            if page.total != announced:
+                raise GallicaIncompleteResultsError(
+                    f"SRU total changed from {announced} to {page.total} during the traversal",
+                    expected=expected,
+                    received=yielded,
+                )
             if not page.records:
                 if yielded < expected:
                     raise GallicaIncompleteResultsError(
-                        f"SRU announced {page.total} records but stopped after {yielded}",
+                        f"SRU announced {announced} records but stopped after {yielded}",
                         expected=expected,
                         received=yielded,
                     )
                 return
-            signature = tuple(repr(sorted(record.fields.items())) for record in page.records)
-            if signature == previous:
-                raise GallicaResponseError(
-                    f"SRU returned the same page twice (startRecord={start_record})"
-                )
-            previous = signature
+            for record in page.records:
+                key = repr(sorted(record.fields.items()))
+                if key in seen:
+                    raise GallicaIncompleteResultsError(
+                        f"SRU returned a record already seen (startRecord={start_record}); "
+                        "pages overlap, so results would be duplicated or missing",
+                        expected=expected,
+                        received=yielded,
+                    )
+                seen.add(key)
             for record in page.records:
                 yield record
                 yielded += 1
                 if limit is not None and yielded >= limit:
                     return
             start_record += len(page.records)
-            if start_record > page.total:
+            if start_record > announced:
                 return
 
     @staticmethod
@@ -552,16 +568,15 @@ class Gallica:
         page: int | None = None,
         start_result: int | None = None,
     ) -> ContentSearchResults:
+        check_text("query", query)
+        check_optional_int("page", page)
+        check_optional_int("start_result", start_result)
         params = {"ark": self._ark_param(ark), "query": query}
         url = self._routes.content_search_occurrences
         if page is not None:
-            if page < 1:
-                raise ValueError("page must be >= 1")
             params["page"] = str(page)
             url = self._routes.content_search_positions
         if start_result is not None:
-            if start_result < 1:
-                raise ValueError("start_result must be >= 1")
             params["startResult"] = str(start_result)
         response = self._transport.get(url, params=params, bucket="document")
         return parse_content_search(response.content, fallback_query=query)
@@ -647,6 +662,7 @@ class Gallica:
         return result
 
     def _issue_for_date(self, ark: str, when: date) -> str | None:
+        when = check_date("when", when)
         matches = tuple(
             issue_ark
             for issue_date, issue_ark in self._issues_for_year(ark, when.year)
@@ -676,11 +692,9 @@ class Gallica:
         width: int = 1000,
         fmt: str = "jpg",
     ) -> bytes:
-        if view < 1:
-            raise ValueError("view must be >= 1")
-        if width < 1:
-            raise ValueError("width must be >= 1")
-        if not re.fullmatch(r"[A-Za-z0-9]+", fmt):
+        check_int("view", view)
+        check_int("width", width)
+        if not isinstance(fmt, str) or not re.fullmatch(r"[A-Za-z0-9]+", fmt):
             raise ValueError("invalid IIIF image format")
         url = f"{self._routes.iiif_image(normalize_ark(ark), view)}/full/{width},/0/default.{fmt}"
         response = self._transport.get(url, bucket="iiif_image")

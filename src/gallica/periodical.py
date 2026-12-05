@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING
 
+from ._checks import check_date
+
 if TYPE_CHECKING:
     from .client import Gallica
     from .document import Document
@@ -29,6 +31,7 @@ class Periodical:
 
     def issues_on(self, when: date) -> tuple[Document, ...]:
         """Return all issues published on one date (several editions are possible)."""
+        when = check_date("when", when)
         return tuple(document for day, document in self.issues(when.year) if day == when)
 
     def issue(self, when: date) -> Document | None:

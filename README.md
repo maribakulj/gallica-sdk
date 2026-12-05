@@ -33,11 +33,11 @@ Un ARK s'écrit sous la forme nue (`bpt6k5738219s`), `ark:/12148/bpt6k5738219s` 
 
 ## Ce que fait le SDK
 
-- **Recherche** : une page SRU (`search`), toutes les pages (`search_all`), catégories d'affinage (`categories`). Guide : [`docs/search.md`](docs/search.md).
-- **Documents** : notice Dublin Core, pagination, table des matières, texte du document, recherche dans l'OCR avec positions des mots, manifeste IIIF. Guide : [`docs/documents.md`](docs/documents.md).
+- **Recherche** : une page SRU (`search`), toutes les pages (`search_all`), catégories d'affinage (`categories`). Guide : [`docs/search.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/search.md).
+- **Documents** : notice Dublin Core, pagination, table des matières, texte du document, recherche dans l'OCR avec positions des mots, manifeste IIIF. Guide : [`docs/documents.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/documents.md).
 - **Pages** : texte, ALTO, `info.json` et image IIIF, images précalculées (vignette à haute résolution).
-- **Périodiques** : années, numéros d'une année, numéros d'un jour. Guide : [`docs/periodicals.md`](docs/periodicals.md).
-- **Corpus** : téléchargement dans un répertoire, écritures atomiques, journal, reprise vérifiée par SHA-256, erreurs isolées par fichier. Guide : [`docs/corpus.md`](docs/corpus.md).
+- **Périodiques** : années, numéros d'une année, numéros d'un jour. Guide : [`docs/periodicals.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/periodicals.md).
+- **Corpus** : téléchargement dans un répertoire, écritures atomiques, journal, reprise vérifiée par SHA-256, erreurs isolées par fichier. Guide : [`docs/corpus.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/corpus.md).
 
 ```python
 with Gallica() as gallica:
@@ -47,14 +47,14 @@ with Gallica() as gallica:
         alto=True,
         views=[1, 2, 3],
     )
-print(len(report.successes), len(report.failures))
+print(len(report.successes), "téléchargés,", len(report.skipped), "déjà présents,", len(report.failures), "en échec")
 ```
 
 ## Une passerelle partagée : le SDK ralentit pour vous
 
 Le SDK espace lui-même ses requêtes, par service, avec des intervalles prudents : au plus une requête par seconde au total, moins pour la recherche, le texte et l'ALTO, et un budget d'octets par minute pour les images IIIF. Les pauses sont partagées par tous les clients d'un même processus, y compris entre fils d'exécution. Les erreurs passagères (connexion, 429, 502, 503, 504) sont réessayées un nombre limité de fois, en respectant `Retry-After`.
 
-Conséquence : un corpus de quelques centaines de pages prend des minutes, pas des secondes. C'est voulu. Détails : [`docs/quotas.md`](docs/quotas.md).
+Conséquence : un corpus de quelques centaines de pages prend des minutes, pas des secondes. C'est voulu. Détails : [`docs/quotas.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/quotas.md).
 
 ## Erreurs
 
@@ -71,7 +71,7 @@ except GallicaError as error:
     print(type(error).__name__, error, error.retryable)
 ```
 
-Guide : [`docs/errors.md`](docs/errors.md).
+Guide : [`docs/errors.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/errors.md).
 
 ## Ligne de commande
 
@@ -82,15 +82,15 @@ gallica iiif-info bpt6k5738219s 10
 gallica capabilities
 ```
 
-Sortie JSON. Guide : [`docs/cli.md`](docs/cli.md).
+Sortie JSON. Guide : [`docs/cli.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/cli.md).
 
 ## Pour les programmes et les agents
 
-`capabilities()` (ou `gallica capabilities`) décrit chaque opération publique : appel, paramètres et types lus dans le code, services de la passerelle utilisés et contraintes. Voir [`docs/agents.md`](docs/agents.md), [`docs/capabilities.md`](docs/capabilities.md) et [`AGENTS.md`](AGENTS.md).
+`capabilities()` (ou `gallica capabilities`) décrit chaque opération publique : appel, paramètres et types lus dans le code, services de la passerelle utilisés et contraintes. Voir [`docs/agents.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/agents.md), [`docs/capabilities.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/capabilities.md) et [`AGENTS.md`](https://github.com/maribakulj/gallica-sdk/blob/main/AGENTS.md).
 
 ## API publique
 
-L'API publique est ce qu'exporte `gallica` (`gallica.__all__`). Elle suit le versionnement sémantique à partir de 1.0 : voir [`docs/public-api.md`](docs/public-api.md). Pour passer d'une version 0.x à 1.0 : [`docs/migration.md`](docs/migration.md).
+L'API publique est ce qu'exporte `gallica` (`gallica.__all__`). Elle suit le versionnement sémantique à partir de 1.0 : voir [`docs/public-api.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/public-api.md). Pour passer d'une version 0.x à 1.0 : [`docs/migration.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/migration.md).
 
 <!-- BEGIN GENERATED: canonical-capabilities -->
 ```text
@@ -115,6 +115,7 @@ Page.iiif_alto() -> bytes
 Page.iiif_info() -> IIIFImageInfo
 Page.image(*, width=1000, fmt='jpg') -> bytes
 Page.precomputed_image(size='thumbnail') -> bytes
+SearchResults.write_jsonl(path) -> Path
 Periodical.years() -> tuple[int, ...]
 Periodical.issues(year) -> tuple[tuple[date, Document], ...]
 Periodical.issues_on(when) -> tuple[Document, ...]
@@ -125,29 +126,29 @@ Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, vie
 
 ## Exemples et notebooks
 
-Les scripts d'[`examples/`](examples) sont exécutés hors ligne à chaque intégration, sur des réponses réelles de la passerelle enregistrées dans `tests/fixtures/gateway`.
+Les scripts d'[`examples/`](https://github.com/maribakulj/gallica-sdk/blob/main/examples) sont exécutés hors ligne à chaque intégration, sur des réponses réelles de la passerelle enregistrées dans `tests/fixtures/gateway`.
 
 Trois notebooks sont exécutés chaque semaine contre la passerelle (workflow `live`) :
 
-- [`notebooks/01_search_and_metadata.ipynb`](notebooks/01_search_and_metadata.ipynb) : recherche et métadonnées ;
-- [`notebooks/02_resumable_corpus.ipynb`](notebooks/02_resumable_corpus.ipynb) : corpus et reprise ;
-- [`notebooks/03_document_structure_and_iiif.ipynb`](notebooks/03_document_structure_and_iiif.ipynb) : pagination, table des matières et IIIF.
+- [`notebooks/01_search_and_metadata.ipynb`](https://github.com/maribakulj/gallica-sdk/blob/main/notebooks/01_search_and_metadata.ipynb) : recherche et métadonnées ;
+- [`notebooks/02_resumable_corpus.ipynb`](https://github.com/maribakulj/gallica-sdk/blob/main/notebooks/02_resumable_corpus.ipynb) : corpus et reprise ;
+- [`notebooks/03_document_structure_and_iiif.ipynb`](https://github.com/maribakulj/gallica-sdk/blob/main/notebooks/03_document_structure_and_iiif.ipynb) : pagination, table des matières et IIIF.
 
 ## Documentation
 
-- [`docs/getting-started.md`](docs/getting-started.md) : premiers pas ;
-- [`docs/search.md`](docs/search.md) : recherche SRU et catégories ;
-- [`docs/documents.md`](docs/documents.md) : documents, pages, texte, ALTO, IIIF ;
-- [`docs/periodicals.md`](docs/periodicals.md) : périodiques ;
-- [`docs/corpus.md`](docs/corpus.md) : corpus et reprise ;
-- [`docs/quotas.md`](docs/quotas.md) : espacement des requêtes et nouvelles tentatives ;
-- [`docs/errors.md`](docs/errors.md) : erreurs ;
-- [`docs/cli.md`](docs/cli.md) : ligne de commande ;
-- [`docs/agents.md`](docs/agents.md) et [`docs/capabilities.md`](docs/capabilities.md) : description des opérations ;
-- [`docs/public-api.md`](docs/public-api.md) : API publique et compatibilité ;
-- [`docs/migration.md`](docs/migration.md) : passer à 1.0 ;
-- [`docs/architecture.md`](docs/architecture.md) : organisation du code ;
-- [`docs/releasing.md`](docs/releasing.md) et [`docs/repository-governance.md`](docs/repository-governance.md) : publication et règles du dépôt.
+- [`docs/getting-started.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/getting-started.md) : premiers pas ;
+- [`docs/search.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/search.md) : recherche SRU et catégories ;
+- [`docs/documents.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/documents.md) : documents, pages, texte, ALTO, IIIF ;
+- [`docs/periodicals.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/periodicals.md) : périodiques ;
+- [`docs/corpus.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/corpus.md) : corpus et reprise ;
+- [`docs/quotas.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/quotas.md) : espacement des requêtes et nouvelles tentatives ;
+- [`docs/errors.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/errors.md) : erreurs ;
+- [`docs/cli.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/cli.md) : ligne de commande ;
+- [`docs/agents.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/agents.md) et [`docs/capabilities.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/capabilities.md) : description des opérations ;
+- [`docs/public-api.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/public-api.md) : API publique et compatibilité ;
+- [`docs/migration.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/migration.md) : passer à 1.0 ;
+- [`docs/architecture.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/architecture.md) : organisation du code ;
+- [`docs/releasing.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/releasing.md) et [`docs/repository-governance.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/repository-governance.md) : publication et règles du dépôt.
 
 ## Développement
 
@@ -163,7 +164,7 @@ pytest -m 'not live'             # hors ligne
 pytest -m live tests/live        # contre la passerelle : environ 25 requêtes espacées
 ```
 
-La CI lance les tests sur Python 3.11 à 3.14 sous Linux et une partie d'entre eux sous macOS et Windows ; elle vérifie aussi le typage strict, une couverture minimale et le paquet construit. Voir [`CONTRIBUTING.md`](CONTRIBUTING.md) et [`SECURITY.md`](SECURITY.md).
+La CI lance les tests sur Python 3.11 à 3.14 sous Linux et une partie d'entre eux sous macOS et Windows ; elle vérifie aussi le typage strict, une couverture minimale et le paquet construit. Voir [`CONTRIBUTING.md`](https://github.com/maribakulj/gallica-sdk/blob/main/CONTRIBUTING.md) et [`SECURITY.md`](https://github.com/maribakulj/gallica-sdk/blob/main/SECURITY.md).
 
 ## Hors du périmètre
 

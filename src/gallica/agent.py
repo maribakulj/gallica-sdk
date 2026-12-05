@@ -95,7 +95,13 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "document_text", "Document.text", "Return the plain OCR text of the whole document.",
         ("/texte/brut/gallica/1.0.0/ark:/12148/{ark}.texteBrut",),
-        ("this service is deprecated upstream; prefer Page.text per view", "pages are separated by \\f"),
+        (
+            "the whole document in one response; prefer Page.text per view",
+            (
+                "pages are separated by \\f, but views without text are skipped, "
+                "so pieces do not match view numbers"
+            ),
+        ),
     ),
     (
         "document_search_text", "Document.search_text", "Search the OCR of one document (one page of hits).",
@@ -114,7 +120,13 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "page_text", "Page.text", "Return the plain OCR text of one view.",
         ("/texte/brut/gallica/1.0.0/ark:/12148/{ark}/f{view}.texteBrut",),
-        ("a view without text returns an empty string",),
+        (
+            "a view without text returns an empty string",
+            (
+                "the service also answers a view that does not exist with an empty text; "
+                "check page_count()"
+            ),
+        ),
     ),
     (
         "page_alto", "Page.alto", "Return the ALTO XML of one view, as bytes.",
@@ -138,6 +150,11 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
         "page_precomputed_image", "Page.precomputed_image", "Return a precomputed image of one view.",
         ("/image/gallica/1.0.0/ark:/12148/{ark}/f{view}.{size}",),
         ("size is thumbnail, lowres, medres or highres",),
+    ),
+    (
+        "search_results_write_jsonl", "SearchResults.write_jsonl",
+        "Write the records of one result page to a JSON Lines file (no request).", (),
+        ("one line per record; parent directories are created; the file is overwritten",),
     ),
     (
         "periodical_years", "Periodical.years", "Return the years for which issues are listed.",
@@ -166,6 +183,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
         ),
         (
             "text, ALTO and images need views: view numbers or 'all'",
+            "page-level artifacts first read the pagination; views beyond it fail as ViewNotFound",
             "files are fsynced and journaled one by one; resume checks size and SHA-256",
             "service errors are recorded per artifact; other exceptions propagate",
             "one writer per directory",
@@ -178,6 +196,7 @@ def _owners() -> dict[str, type]:
     from .client import Gallica
     from .corpus import Corpus
     from .document import Document, Page
+    from .models import SearchResults
     from .periodical import Periodical
 
     return {
@@ -186,6 +205,7 @@ def _owners() -> dict[str, type]:
         "Page": Page,
         "Periodical": Periodical,
         "Corpus": Corpus,
+        "SearchResults": SearchResults,
     }
 
 

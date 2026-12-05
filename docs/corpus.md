@@ -48,8 +48,9 @@ documents/<ark>/pages/1/image-1000.jpg
 ```
 
 - Le texte est récupéré vue par vue (service texte brut par vue), en texte simple UTF-8. Une vue sans texte donne un fichier vide.
+- Avant les pages d'un document, sa pagination est téléchargée et conservée (`documents/<ark>/pagination.xml`, une requête par document). Une vue demandée qui n'y figure pas est enregistrée comme échec `ViewNotFound`, sans requête : le service renverrait sinon un texte vide, comme pour une vue sans texte.
 - Les images sont rangées par largeur (`image-<largeur>.jpg`) : demander une autre largeur ajoute un fichier sans écraser le précédent.
-- Avec `views="all"`, la pagination de chaque document est d'abord téléchargée et conservée (`documents/<ark>/pagination.xml`), puis toutes ses vues sont traitées. Attention au volume : un livre de 400 pages représente 400 requêtes par type d'artefact.
+- Avec `views="all"`, toutes les vues de la pagination sont traitées. Attention au volume : un livre de 400 pages représente 400 requêtes par type d'artefact. À la reprise, la pagination déjà enregistrée est réutilisée ; supprimez `pagination.xml` pour la relire.
 - `text`, `alto` ou `images` sans `views` lève `ValueError`.
 
 ## Reprise
@@ -86,7 +87,7 @@ Un seul processus peut écrire dans un répertoire à la fois : un second `fetch
 
 Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse exacte interrogée.
 
-`manifest.jsonl` reçoit une ligne de synthèse par document traité (statut, chemins, artefacts, échecs).
+`manifest.jsonl` reçoit une ligne de synthèse par document traité (statut, chemins relatifs au répertoire du corpus, artefacts, échecs). Dans le rapport Python, les chemins (`metadata_path`, `text_paths`...) sont ceux du répertoire passé à `fetch`.
 
 ## Erreurs
 

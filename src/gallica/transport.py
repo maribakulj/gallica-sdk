@@ -465,7 +465,9 @@ class Transport:
                 if response.status_code == 429:
                     # Give other clients of the limiter a bounded pause before failing.
                     self.limiter.cooldown(min(delay, self._max_retry_wait))
-                raise http_error(response, retry_after=delay)
+                raise http_error(
+                    response, retry_after=parse_retry_after(response.headers.get("Retry-After"))
+                )
             if response.status_code == 429:
                 # Every client sharing the limiter backs off, not only this one.
                 self.limiter.cooldown(delay)

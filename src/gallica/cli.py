@@ -6,6 +6,7 @@ import sys
 from collections.abc import Sequence
 from typing import Any
 
+from ._version import __version__
 from .agent import capabilities
 from .client import Gallica
 from .exceptions import GallicaError
@@ -124,6 +125,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="gallica", description="Typed access to Gallica through the BnF API gateway."
     )
     parser.add_argument("--pretty", action="store_true", help="Pretty-print JSON output.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     subparsers.add_parser("capabilities", help="Describe every public operation (no request).")

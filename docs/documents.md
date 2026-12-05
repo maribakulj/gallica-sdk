@@ -95,7 +95,7 @@ Un document à accès restreint lève `GallicaAccessError`.
 text = document.text()
 ```
 
-Les pages sont séparées par un saut de page (`\f`). Tout le document arrive en une réponse, et ce service est espacé de 10,5 s (compartiment `text_document`) ; pour quelques vues, préférez `Page.text()`.
+Les pages sont séparées par un saut de page (`\f`), mais le service saute les vues sans texte : le n-ième morceau n'est donc pas la n-ième vue. Tout le document arrive en une réponse, et ce service est espacé de 10,5 s (compartiment `text_document`). Pour le texte d'une vue précise, utilisez `Page.text()`.
 
 ## Recherche dans l'OCR
 
@@ -147,7 +147,7 @@ Les vues sont numérotées à partir de 1, comme dans les URL Gallica (`f10`). `
 page_text = page.text()
 ```
 
-Texte simple UTF-8 : les fins de ligne du service (`<br/>`) deviennent des sauts de ligne. Une vue sans texte renvoie `""`.
+Texte simple UTF-8 : les fins de ligne du service (`<br/>`) deviennent des sauts de ligne. Une vue sans texte renvoie `""`. Le service répond de la même façon pour une vue qui n'existe pas : vérifiez le numéro avec `document.page_count()` si vous n'en êtes pas sûr (`Corpus` le fait pour vous).
 
 ### ALTO
 

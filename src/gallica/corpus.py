@@ -224,6 +224,15 @@ def _write_atomic(path: Path, content: bytes) -> None:
     _fsync_directory(path.parent)
 
 
+def _relative_to(root: Path, value: object) -> object:
+    """Express manifest paths relative to the corpus directory."""
+    if isinstance(value, str):
+        return Path(value).relative_to(root).as_posix()
+    if isinstance(value, (list, tuple)):
+        return [Path(item).relative_to(root).as_posix() for item in value]
+    return value
+
+
 def _append_line(path: Path, payload: dict[str, object]) -> None:
     """Append one JSON line and flush it to disk; a torn last line is isolated."""
     line = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8") + b"\n"
@@ -286,6 +295,8 @@ class Corpus:
     """
 
     def __init__(self, gallica: Gallica, arks: Iterable[str]) -> None:
+        if isinstance(arks, str):
+            raise TypeError("arks must be a list of ARKs, not a single string: use [ark]")
         self._gallica = gallica
         seen: set[str] = set()
         normalized: list[str] = []
@@ -365,6 +376,26 @@ class Corpus:
             relative_path=path.relative_to(root).as_posix(),
             fingerprint=cls._fingerprint(ark=ark, kind=kind, parameters=normalized),
             parameters=normalized,
+        )
+
+    @classmethod
+    def _page_request(
+        cls, root: Path, ark: str, kind: str, view: int, image_width: int
+    ) -> _ArtifactRequest:
+        if kind == "text":
+            return cls._request(
+                root, f"pages/{view}/text.txt", ark=ark, kind="text", parameters={"view": view}
+            )
+        if kind == "alto":
+            return cls._request(
+                root, f"pages/{view}/alto.xml", ark=ark, kind="alto", parameters={"view": view}
+            )
+        return cls._request(
+            root,
+            f"pages/{view}/image-{image_width}.jpg",
+            ark=ark,
+            kind="image",
+            parameters={"view": view, "width": image_width, "format": "jpg"},
         )
 
     def _source_url(self, request: _ArtifactRequest) -> str:
@@ -450,8 +481,9 @@ class Corpus:
         """Download the requested artifacts of every document into ``output``.
 
         ``text``, ``alto`` and ``images`` are page-level: they need ``views``, either
-        view numbers (1-based) or ``"all"``, which reads each document's pagination
-        first. Text is fetched view by view. Images are stored per width
+        view numbers (1-based) or ``"all"``. Each document's pagination is read first
+        (``pagination.xml``); a requested view it does not contain is recorded as a
+        ``ViewNotFound`` failure without a request. Text is fetched view by view. Images are stored per width
         (``image-<width>.jpg``), so changing ``image_width`` keeps earlier files.
 
         With ``resume`` (default), files recorded in ``artifacts.jsonl`` whose request,
@@ -470,6 +502,8 @@ class Corpus:
         if isinstance(image_width, bool) or not isinstance(image_width, int) or image_width < 1:
             raise ValueError("image_width must be an integer >= 1")
 
+        if isinstance(output, str) and not output.strip():
+            raise ValueError("output must name a directory")
         root = Path(output)
         journal = root / JOURNAL_NAME
         manifest = root / MANIFEST_NAME
@@ -492,6 +526,8 @@ class Corpus:
                     resume=resume,
                 )
                 payload = asdict(item)
+                for key in ("metadata_path", "text_paths", "alto_paths", "image_paths"):
+                    payload[key] = _relative_to(root, payload[key])
                 payload["_manifest_version"] = _MANIFEST_VERSION
                 payload["_sdk_version"] = __version__
                 payload["_written_at"] = _now()
@@ -558,41 +594,44 @@ class Corpus:
             obtain(self._request(root, "metadata.json", ark=ark, kind="metadata"))
 
         document_views: tuple[int, ...] = ()
-        if kinds and views == "all":
+        if kinds:
+            # The service answers a view that does not exist like a view without text
+            # (an empty 200), so the pagination decides which views exist.
             pagination_request = self._request(root, "pagination.xml", ark=ark, kind="pagination")
             record = obtain(pagination_request)
             if record is not None:
                 pages = parse_pagination((root / record.path).read_text(encoding="utf-8"))
-                document_views = tuple(range(1, pages.image_views + 1))
-        elif kinds and views != "all":
-            document_views = views
+                existing = range(1, pages.image_views + 1)
+                if views == "all":
+                    document_views = tuple(existing)
+                else:
+                    document_views = tuple(view for view in views if view in existing)
+                    missing_views = tuple(view for view in views if view not in existing)
+                    for kind in kinds:
+                        for view in missing_views:
+                            request = self._page_request(root, ark, kind, view, image_width)
+                            failure = CorpusArtifactFailure(
+                                kind=request.kind,
+                                path=request.relative_path,
+                                fingerprint=request.fingerprint,
+                                parameters=request.parameters,
+                                error_type="ViewNotFound",
+                                message=(
+                                    f"view {view} does not exist: {ark} has "
+                                    f"{pages.image_views} views"
+                                ),
+                                retryable=False,
+                                status_code=None,
+                                sdk_version=__version__,
+                            )
+                            _append_line(
+                                journal, {"event": "failed", "ark": ark, "failure": asdict(failure)}
+                            )
+                            failures.append(failure)
 
         for kind in kinds:
             for view in document_views:
-                if kind == "text":
-                    obtain(
-                        self._request(
-                            root, f"pages/{view}/text.txt", ark=ark, kind="text",
-                            parameters={"view": view},
-                        )
-                    )
-                elif kind == "alto":
-                    obtain(
-                        self._request(
-                            root, f"pages/{view}/alto.xml", ark=ark, kind="alto",
-                            parameters={"view": view},
-                        )
-                    )
-                else:
-                    obtain(
-                        self._request(
-                            root,
-                            f"pages/{view}/image-{image_width}.jpg",
-                            ark=ark,
-                            kind="image",
-                            parameters={"view": view, "width": image_width, "format": "jpg"},
-                        )
-                    )
+                obtain(self._page_request(root, ark, kind, view, image_width))
 
         def paths(kind: str) -> tuple[str, ...]:
             return tuple(

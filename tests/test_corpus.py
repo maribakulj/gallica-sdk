@@ -123,8 +123,10 @@ def test_fetch_writes_files_journal_and_manifest(tmp_path: Path) -> None:
     assert (document / "pages" / "2" / "text.txt").read_text(encoding="utf-8") == "Texte de la vue 2"
     assert (document / "pages" / "2" / "alto.xml").read_bytes() == b"<alto v='2'/>"
     assert item.text_paths == (str(document / "pages" / "2" / "text.txt"),)
-    assert [event["event"] for event in _journal(tmp_path)] == ["stored", "stored", "stored"]
+    assert [event["event"] for event in _journal(tmp_path)] == ["stored"] * 4
     summary = json.loads((tmp_path / MANIFEST_NAME).read_text(encoding="utf-8"))
+    assert summary["text_paths"] == ["documents/bpt6k1/pages/2/text.txt"]
+    assert summary["metadata_path"] == "documents/bpt6k1/metadata.json"
     assert summary["_manifest_version"] == 3
     assert summary["status"] == "success"
     assert report.journal_path == str(tmp_path / JOURNAL_NAME)
@@ -132,19 +134,19 @@ def test_fetch_writes_files_journal_and_manifest(tmp_path: Path) -> None:
 
 def test_records_describe_provenance(tmp_path: Path) -> None:
     report = _corpus(FakeGallica(), "bpt6k1").fetch(
-        tmp_path, metadata=False, text=True, images=True, views=[4], image_width=600
+        tmp_path, metadata=False, text=True, images=True, views=[3], image_width=600
     )
 
-    text, image = report.items[0].artifacts
+    _pagination, text, image = report.items[0].artifacts
     assert text.source_url == (
-        "https://openapi.bnf.fr/texte/brut/gallica/1.0.0/ark:/12148/bpt6k1/f4.texteBrut"
+        "https://openapi.bnf.fr/texte/brut/gallica/1.0.0/ark:/12148/bpt6k1/f3.texteBrut"
     )
     assert text.media_type == "text/plain; charset=utf-8"
-    assert image.source_url.endswith("/ark:/12148/bpt6k1/f4/full/600,/0/default.jpg")
+    assert image.source_url.endswith("/ark:/12148/bpt6k1/f3/full/600,/0/default.jpg")
     assert image.media_type == "image/jpeg"
     assert image.retrieved_at.endswith("Z")
     assert image.ark == "bpt6k1"
-    assert image.size == len(b"JPEG 4 600 jpg")
+    assert image.size == len(b"JPEG 3 600 jpg")
 
 
 def test_recorded_source_urls_are_the_urls_actually_requested(tmp_path: Path) -> None:
@@ -214,7 +216,7 @@ def test_resume_reuses_verified_files_without_requests(tmp_path: Path) -> None:
 
     assert gallica.calls == []
     assert [item.status for item in report] == ["skipped", "skipped"]
-    assert len(report.items[0].artifacts) == 2
+    assert [record.kind for record in report.items[0].artifacts] == ["metadata", "pagination", "text"]
 
 
 def test_resume_refetches_missing_and_corrupted_files(tmp_path: Path) -> None:
@@ -250,7 +252,11 @@ def test_interrupted_run_keeps_every_artifact_stored_before_the_interruption(tmp
         corpus.fetch(tmp_path, alto=True, views=[1, 2, 3])
 
     stored = [event["artifact"]["path"] for event in _journal(tmp_path)]  # type: ignore[index]
-    assert stored == ["documents/bpt6k1/metadata.json", "documents/bpt6k1/pages/1/alto.xml"]
+    assert stored == [
+        "documents/bpt6k1/metadata.json",
+        "documents/bpt6k1/pagination.xml",
+        "documents/bpt6k1/pages/1/alto.xml",
+    ]
     assert not (tmp_path / MANIFEST_NAME).exists()  # bpt6k1 never finished
     assert not list(tmp_path.rglob("*.tmp"))
 
@@ -372,9 +378,12 @@ def test_a_journal_record_that_does_not_match_the_request_is_not_trusted(
     gallica = FakeGallica()
     corpus = _corpus(gallica, "bpt6k1")
     corpus.fetch(tmp_path, metadata=False, text=True, views=[1])
-    record = _journal(tmp_path)[0]
-    record["artifact"][field] = value  # type: ignore[index]
-    (tmp_path / JOURNAL_NAME).write_text(json.dumps(record) + "\n", encoding="utf-8")
+    records = _journal(tmp_path)
+    for record in records:
+        if record["artifact"]["kind"] == "text":  # type: ignore[index]
+            record["artifact"][field] = value  # type: ignore[index]
+    lines = "".join(json.dumps(record) + "\n" for record in records)
+    (tmp_path / JOURNAL_NAME).write_text(lines, encoding="utf-8")
     gallica.calls.clear()
 
     corpus.fetch(tmp_path, metadata=False, text=True, views=[1])
@@ -416,3 +425,27 @@ def test_manifest_lines_are_written_per_document(tmp_path: Path) -> None:
 
     lines = (tmp_path / MANIFEST_NAME).read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["ark"] for line in lines] == ["bpt6k1"]
+
+
+def test_views_beyond_the_pagination_fail_without_a_request(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    report = _corpus(gallica, "bpt6k1").fetch(
+        tmp_path, metadata=False, text=True, alto=True, views=[2, 9]
+    )
+
+    item = report.items[0]
+    assert item.status == "error"
+    assert item.text_paths == (str(tmp_path / "documents" / "bpt6k1" / "pages" / "2" / "text.txt"),)
+    assert [(f.kind, f.parameters, f.error_type, f.retryable) for f in item.failure_details] == [
+        ("text", {"view": 9}, "ViewNotFound", False),
+        ("alto", {"view": 9}, "ViewNotFound", False),
+    ]
+    assert "9" not in " ".join(call for call in gallica.calls if ":text:" in call or ":alto:" in call)
+    assert not (tmp_path / "documents" / "bpt6k1" / "pages" / "9").exists()
+
+
+def test_output_and_arks_are_checked(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="output"):
+        _corpus(FakeGallica(), "bpt6k1").fetch("")
+    with pytest.raises(TypeError, match="single string"):
+        Corpus(FakeGallica(), "bpt6k1")  # type: ignore[arg-type]

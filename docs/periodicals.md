@@ -19,7 +19,7 @@ with Gallica() as gallica:
     issue = periodical.issue(date(1840, 1, 2))          # le numéro de ce jour, ou None
 ```
 
-`issues()`, `issues_on()` et `issue()` demandent la liste de l'année concernée une seule fois par client : la liste est gardée en mémoire (64 années au plus).
+`issues_on()` et `issue()` acceptent une `date` ou un `datetime` (seul le jour compte, un `Timestamp` pandas convient aussi). `issues()`, `issues_on()` et `issue()` demandent la liste de l'année concernée une seule fois par client : la liste est gardée en mémoire (64 années au plus).
 
 ## Plusieurs numéros le même jour
 
