@@ -123,7 +123,7 @@ def test_search_all_rejects_a_service_that_ignores_start_record() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=_sru("10", ["bpt6k1", "bpt6k2"]))
 
-    with pytest.raises(GallicaIncompleteResultsError, match="earlier page") as raised:
+    with pytest.raises(GallicaIncompleteResultsError, match="previous page") as raised:
         list(_gallica(handler).search_all("x", page_size=2))
     assert (raised.value.expected, raised.value.received) == (10, 2)
 
@@ -239,19 +239,23 @@ def test_normalize_ark_accepts_gallica_forms(value: str, expected: str) -> None:
     assert normalize_ark(value) == expected
 
 
-@pytest.mark.parametrize("views", [[True], [1, 2.5], ["3"], [0]])
-def test_corpus_rejects_views_that_are_not_positive_integers(tmp_path: Path, views: list[object]) -> None:
+@pytest.mark.parametrize(
+    ("views", "error"), [([True], TypeError), ([1, 2.5], TypeError), (["3"], TypeError), ([0], ValueError)]
+)
+def test_corpus_rejects_views_that_are_not_positive_integers(
+    tmp_path: Path, views: list[object], error: type[Exception]
+) -> None:
     corpus = Gallica(transport=Transport(intervals={})).corpus(["bpt6k1"])
-    with pytest.raises(ValueError, match="views"):
+    with pytest.raises(error, match="view"):
         corpus.fetch(tmp_path, metadata=False, alto=True, views=views)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("width", [True, 2.5, 0])
+@pytest.mark.parametrize(("width", "error"), [(True, TypeError), (2.5, TypeError), (0, ValueError)])
 def test_corpus_rejects_image_widths_that_are_not_positive_integers(
-    tmp_path: Path, width: object
+    tmp_path: Path, width: object, error: type[Exception]
 ) -> None:
     corpus = Gallica(transport=Transport(intervals={})).corpus(["bpt6k1"])
-    with pytest.raises(ValueError, match="image_width"):
+    with pytest.raises(error, match="image_width"):
         corpus.fetch(tmp_path, images=True, views=[1], image_width=width)  # type: ignore[arg-type]
 
 

@@ -12,7 +12,7 @@
 
 - One `Transport` pacing applies to the whole process; do not add concurrency that bypasses it.
 - SRU `maximum_records` and `page_size` are between 1 and 50.
-- Per-view text (`Page.text`) is preferred to whole-document text (`Document.text`), which is deprecated upstream.
+- Per-view text (`Page.text`) is preferred to whole-document text (`Document.text`): the latter skips views without text, so its pieces do not match view numbers. `Page.text` returns `""` both for a view without text and for a view that does not exist; check `page_count()` when unsure.
 - `Corpus.fetch` needs `views` (numbers or `"all"`) for text, ALTO and images; `"all"` means one request per view and per artifact.
 - Service errors are typed (`GallicaError` subclasses); `retryable` tells whether trying again can help.
 - PDF is not supported.

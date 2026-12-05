@@ -8,7 +8,7 @@ Une panne, un document absent ou une réponse incohérente ne passent pas pour u
 GallicaError                        base de toutes les erreurs du SDK
 ├── GallicaConnectionError          service injoignable (DNS, TLS, coupure, délai)   retryable
 ├── GallicaHTTPError                statut HTTP d'erreur : status_code, url, reference, detail
-│   ├── GallicaNotFoundError        404 : document, vue ou ressource inexistants
+│   ├── GallicaNotFoundError        404 : document ou ressource inexistants (vue inexistante : voir le tableau)
 │   ├── GallicaGoneError            410 : document retiré de la consultation en ligne
 │   ├── GallicaAccessError          401 ou 403 : accès restreint
 │   │   └── GallicaBlockedError     page de blocage anti-robot au lieu du service

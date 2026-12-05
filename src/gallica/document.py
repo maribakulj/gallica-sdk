@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ._checks import check_optional_int, check_text
+from ._checks import check_int, check_optional_int, check_text
 from .exceptions import GallicaIncompleteResultsError
 from .models import (
     ContentSearchItem,
@@ -51,9 +51,10 @@ class Document:
     def text(self) -> str:
         """Return the OCR text of the whole document as plain text.
 
-        Lines are separated by ``\\n`` and pages by a form feed (``\\f``). This uses
-        the whole-document plain-text service, which the BnF marks as deprecated
-        and paces strictly; for large corpora prefer :meth:`Page.text` or
+        Lines are separated by ``\\n`` and pages by a form feed (``\\f``), but the
+        service skips views without text, so the n-th piece is not necessarily view n:
+        use :meth:`Page.text` for the text of a given view. The whole document comes
+        in one response, paced strictly; for large corpora prefer :meth:`Page.text` or
         :meth:`Page.alto`.
         """
         return self._gallica._text(self.ark)
@@ -96,7 +97,7 @@ class Document:
         yielded = 0
         start_result = 1
         announced: int | None = None
-        seen: set[str] = set()
+        previous: set[str] = set()
         while True:
             result_page = self.search_text(query, page=page, start_result=start_result)
             if announced is None:
@@ -117,17 +118,18 @@ class Document:
                         received=yielded,
                     )
                 return
-            # Only overlap with earlier pages is an error: identical items within one
-            # page are what the service returned for distinct positions.
+            # A result of the previous page coming back means the pages overlap (or the
+            # same page was served twice). Identical items within one page are kept.
             keys = {repr(item) for item in result_page.items}
-            if keys & seen:
+            if keys & previous:
                 raise GallicaIncompleteResultsError(
-                    f"ContentSearch returned a result of an earlier page (startResult={start_result}); "
+                    f"ContentSearch returned a result of the previous page "
+                    f"(startResult={start_result}); "
                     "pages overlap, so results would be duplicated or missing",
                     expected=expected,
                     received=yielded,
                 )
-            seen |= keys
+            previous = keys
             for item in result_page.items:
                 yield item
                 yielded += 1
@@ -138,11 +140,7 @@ class Document:
                 return
 
     def page(self, number: int) -> Page:
-        if isinstance(number, bool) or not isinstance(number, int):
-            raise TypeError("page number must be an integer")
-        if number < 1:
-            raise ValueError("page number must be >= 1")
-        return Page(self._gallica, self.ark, number)
+        return Page(self._gallica, self.ark, check_int("page number", number))
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,7 +152,11 @@ class Page:
     number: int
 
     def text(self) -> str:
-        """Return the OCR text of this view as plain text (``""`` when it has none)."""
+        """Return the OCR text of this view as plain text (``""`` when it has none).
+
+        The service also answers ``""`` for a view that does not exist: check the
+        number against :meth:`Document.page_count` when unsure (:class:`Corpus` does).
+        """
         return self._gallica._text(self.ark, view=self.number)
 
     def alto(self) -> bytes:

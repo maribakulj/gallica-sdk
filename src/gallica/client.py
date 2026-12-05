@@ -471,7 +471,7 @@ class Gallica:
         yielded = 0
         start_record = 1
         announced: int | None = None
-        seen: set[str] = set()
+        previous: set[str] = set()
         while True:
             requested = page_size if limit is None else min(page_size, limit - yielded)
             if requested <= 0:
@@ -494,17 +494,18 @@ class Gallica:
                         received=yielded,
                     )
                 return
-            # Only overlap with earlier pages is an error: identical records within one
-            # page are what the service returned for distinct positions.
+            # A record of the previous page coming back means the pages overlap (or the
+            # same page was served twice). Identical records within one page are kept:
+            # the service returned them for distinct positions.
             keys = {repr(sorted(record.fields.items())) for record in page.records}
-            if keys & seen:
+            if keys & previous:
                 raise GallicaIncompleteResultsError(
-                    f"SRU returned a record of an earlier page (startRecord={start_record}); "
+                    f"SRU returned a record of the previous page (startRecord={start_record}); "
                     "pages overlap, so results would be duplicated or missing",
                     expected=expected,
                     received=yielded,
                 )
-            seen |= keys
+            previous = keys
             for record in page.records:
                 yield record
                 yielded += 1

@@ -5,7 +5,7 @@ Layout of a corpus directory::
     artifacts.jsonl            journal: one line per stored or failed artifact
     manifest.jsonl             one summary line per document and run
     documents/<ark>/metadata.json
-    documents/<ark>/pagination.xml          (when views="all")
+    documents/<ark>/pagination.xml          (when text, ALTO or images are requested)
     documents/<ark>/pages/<view>/text.txt
     documents/<ark>/pages/<view>/alto.xml
     documents/<ark>/pages/<view>/image-<width>.jpg
@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Literal
 
 import httpx
 
+from ._checks import check_int
 from ._version import __version__
 from .ark import normalize_ark
 from .exceptions import GallicaError, GallicaHTTPError
@@ -323,9 +324,8 @@ class Corpus:
             return "all"
         seen: set[int] = set()
         normalized: list[int] = []
-        for view in views:
-            if isinstance(view, bool) or not isinstance(view, int) or view < 1:
-                raise ValueError("views must contain only integers >= 1")
+        for raw in views:
+            view = check_int("view", raw)
             if view not in seen:
                 seen.add(view)
                 normalized.append(view)
@@ -501,8 +501,7 @@ class Corpus:
             raise ValueError(
                 "views must be given (view numbers or 'all') when requesting text, ALTO or images"
             )
-        if isinstance(image_width, bool) or not isinstance(image_width, int) or image_width < 1:
-            raise ValueError("image_width must be an integer >= 1")
+        image_width = check_int("image_width", image_width)
 
         if isinstance(output, str) and not output.strip():
             raise ValueError("output must name a directory")
