@@ -180,7 +180,7 @@ Voir [`docs/quotas.md`](docs/quotas.md) et [`docs/errors.md`](docs/errors.md).
 
 ## Notebooks exécutables
 
-Trois notebooks de référence sont exécutés en CI contre Gallica public :
+Trois notebooks de référence sont exécutés chaque semaine contre la passerelle (workflow `live`) :
 
 - [`notebooks/01_search_and_metadata.ipynb`](notebooks/01_search_and_metadata.ipynb) : SRU + métadonnées OAIRecord ;
 - [`notebooks/02_resumable_corpus.ipynb`](notebooks/02_resumable_corpus.ipynb) : corpus minimal + reprise ;
@@ -253,11 +253,11 @@ ruff check src tests
 mypy src/gallica
 python scripts/generate_docs.py --check
 pytest -m 'not live'
-pytest -m live tests/test_live.py tests/test_live_usability.py
+pytest -m live tests/live   # environ 25 requêtes vers la passerelle, ~2 minutes
 python scripts/execute_notebooks.py
 ```
 
-La CI couvre Python 3.11 à 3.14, Ruff, mypy strict, documentation générée, couverture déterministe, wheel/sdist avec réinstallation, Windows/macOS et notebooks ; les tests en direct contre la passerelle tournent à part.
+La CI couvre Python 3.11 à 3.14, Ruff, mypy strict, documentation générée, couverture déterministe, wheel/sdist avec réinstallation et Windows/macOS. Les tests en direct et les notebooks tournent à part, chaque semaine (workflow `live`).
 
 ## Documentation
 

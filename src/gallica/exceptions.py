@@ -85,9 +85,16 @@ class GallicaRateLimitError(GallicaHTTPError):
 
 
 class GallicaServerError(GallicaHTTPError):
-    """The service failed with an HTTP 5xx status."""
+    """The service failed with an HTTP 5xx status.
 
-    retryable = True
+    502, 503 and 504 are transient and ``retryable``. The gateway answers a
+    missing view or an invalid query with a 500 that does not change on retry,
+    so a 500 is not ``retryable``.
+    """
+
+    @property
+    def retryable(self) -> bool:  # type: ignore[override]
+        return self.status_code != 500
 
 
 class GallicaResponseError(GallicaError):

@@ -31,7 +31,7 @@ The required status checks are:
 
 These checks are deterministic with respect to the repository code and build environment.
 
-`live` and `notebooks` are intentionally **not** branch-protection requirements. Both exercise public Gallica services and can therefore fail because of external availability, throttling or anti-bot behavior even when a proposed code change is sound. They run in their own workflow, weekly and on demand. A release candidate should still be accepted only when the live suite is green.
+`live` and `notebooks` are intentionally **not** branch-protection requirements. Both exercise public Gallica services and can therefore fail because of external availability, throttling or anti-bot behavior even when a proposed code change is sound. They run in `.github/workflows/live.yml`, every Monday and on demand. A release candidate should still be accepted only when the live suite is green.
 
 ## Applying the ruleset
 
