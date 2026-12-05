@@ -1,13 +1,10 @@
 # gallica-sdk
 
-`gallica-sdk` est une couche de référence programmable et vérifiée pour les services publics Gallica.
+`gallica-sdk` est un client Python typé pour Gallica (BnF), qui passe par la passerelle officielle d'API de la BnF (`https://openapi.bnf.fr`).
 
-Le dépôt fournit deux choses liées :
+Il sert aux notebooks, scripts et chaînes de traitement : recherche, métadonnées, texte OCR, ALTO, images IIIF, périodiques et téléchargement de corpus avec reprise. `capabilities()` décrit chaque opération sous une forme lisible par un programme ou un agent.
 
-1. un SDK Python léger pour notebooks, scripts et pipelines ;
-2. une référence machine-readable des capacités, contraintes, services et preuves afin qu'un humain ou un agent puisse raisonner sur un contrat explicite plutôt que reconstruire l'API à chaque usage.
-
-Le projet ne remplace ni les services Gallica ni la documentation BnF, qui restent l'autorité externe. Il formalise ce qui a été implémenté, testé et observé publiquement.
+Le projet ne remplace ni les services Gallica ni la documentation de la BnF, qui restent la référence.
 
 ## Statut
 

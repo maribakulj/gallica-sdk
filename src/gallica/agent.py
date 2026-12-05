@@ -69,7 +69,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "categories", "Gallica.categories", "Return refinement categories for an SRU query.",
         ("/recherche/sru/gallica/1.0.0/categories",),
-        ("counts are approximate", "at most 20 values per category"),
+        ("counts are approximate", "the service returns at most 20 values per category"),
     ),
     (
         "document_page", "Document.page", "Create a handle for one view of a document (no request).",
@@ -119,7 +119,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "page_alto", "Page.alto", "Return the ALTO XML of one view, as bytes.",
         ("/texte/ocr/gallica/1.0.0/RequestDigitalElement",),
-        ("a mislabelled ISO-8859-1 declaration is corrected", "a view without ALTO raises GallicaServerError"),
+        ("a mislabelled ISO-8859-1 declaration is corrected", "the gateway answers a view without ALTO with HTTP 500 (GallicaServerError, not retryable)"),
     ),
     (
         "page_iiif_alto", "Page.iiif_alto", "Return the ALTO published with the IIIF manifest, as bytes.",
@@ -157,7 +157,13 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "corpus_fetch", "Corpus.fetch", "Download documents' artifacts into a directory, resumably.",
-        (),
+        (
+            "/document/oaidc/gallica/1.0.0/OAIRecord",
+            _PAGINATION,
+            "/texte/brut/gallica/1.0.0/ark:/12148/{ark}/f{view}.texteBrut",
+            "/texte/ocr/gallica/1.0.0/RequestDigitalElement",
+            f"{_IIIF_IMAGE}/full/{{width}},/0/default.jpg",
+        ),
         (
             "text, ALTO and images need views: view numbers or 'all'",
             "files are fsynced and journaled one by one; resume checks size and SHA-256",

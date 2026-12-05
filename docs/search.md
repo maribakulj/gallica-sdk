@@ -47,11 +47,7 @@ La documentation liste aussi une catégorie `dewey`, mais sa table de mapping Ca
 
 `facets.raw_json` conserve la réponse JSON originale.
 
-### Limitation d'accès public observée
-
-Le 6 septembre 2026, l'URL Categories donnée par la documentation BnF renvoyait HTML/403 depuis les runners CI publics et depuis un accès externe indépendant, alors que SRU continuait de fonctionner. La référence programmable marque donc actuellement `Categories` comme `environment-limited`, et non `live-validated`.
-
-Si Gallica renvoie une page HTML à la place du JSON attendu, le SDK lève `GallicaResponseError` au lieu de tenter de la parser comme des facettes. Les tests déterministes couvrent le contrat JSON documenté ; le test live accepte soit une réponse JSON valide, soit ce rejet explicite tant que l'accès machine froid n'est pas reproductible.
+Si le service renvoie autre chose que le JSON attendu (une page HTML par exemple), le SDK lève `GallicaResponseError` au lieu de tenter de l'interpréter.
 
 ## Dublin Core répétable
 

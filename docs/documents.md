@@ -91,7 +91,7 @@ Les valeurs possibles sont `"2"`, `"3"` et `"unknown"`. Les structures v2 (`@id`
 
 Le SDK ne convertit pas un manifeste v2 en v3. Cette absence de normalisation est intentionnelle : les deux versions ont des modèles différents et une conversion silencieuse supprimerait précisément l'information de protocole que cette primitive cherche à rendre explicite. Le JSON amont reste disponible dans `manifest.raw_json`.
 
-L'accès au manifeste peut être limité depuis certains environnements automatisés publics. Le service est donc actuellement marqué `environment-limited` dans la référence programmable ; les attestations live distinguent un 403 amont d'un échec de parsing ou d'un changement de protocole.
+Un document à accès restreint renvoie une erreur `GallicaAccessError` (HTTP 403) ; un manifeste mal formé lève `GallicaResponseError`.
 
 ## OCR texte brut
 
@@ -183,4 +183,4 @@ image_bytes = page.image(width=1000)
 
 ## PDF
 
-Le SDK ne fournit pas `Document.pdf()` aujourd'hui. Les formes historiques testées ont retourné du HTML lors des validations automatisées publiques. La référence programmable marque donc PDF comme `not-supported` au lieu d'exposer une méthode dont le contrat serait incertain.
+Le SDK ne fournit pas `Document.pdf()` : la passerelle de la BnF ne publie pas de service PDF.

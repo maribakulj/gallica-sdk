@@ -100,13 +100,13 @@ The audit does not promise compatibility for:
 
 - private names beginning with `_`;
 - non-root-exported parsing, transport and live-test helpers;
-- exact internal request construction beyond the documented operational contract;
+- exact request construction beyond the gateway services listed by `capabilities()`;
 - undocumented fields present only inside `raw_xml` / `raw_json` payloads;
 - CLI formatting whitespace; the CLI contract is JSON data, not byte-for-byte presentation;
 - future additive fields or helpers when they can be introduced compatibly.
 
 ## Change policy after 0.2.0
 
-A deliberate public API change is still possible. It should update the public-surface test, this audit page or its successor, the changelog and any affected capability/operational contracts in the same pull request.
+A deliberate public API change is still possible. It should update the public-surface test, this audit page or its successor, the changelog and `capabilities()` in the same pull request.
 
 The test is therefore a tripwire, not constitutional law. Humans remain allowed to change software, regrettably, but they have to leave evidence that they meant to do it.

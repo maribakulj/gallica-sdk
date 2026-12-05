@@ -87,10 +87,4 @@ Les modèles structurés issus de SRU, OAIRecord et ContentSearch conservent `ra
 
 ## Fonctionnalités volontairement non supportées
 
-Une capacité absente n'est pas automatiquement un bug. PDF reste non supporté parce que les formes automatisées historiques testées n'ont pas produit un contrat reproductible. De même, le SDK ne propose pas de sélection implicite de toutes les pages.
-
-La référence programmable est la meilleure source pour distinguer :
-
-- capacité supportée ;
-- service connu mais non supporté ;
-- preuve live récente ou devenue stale.
+Une capacité absente n'est pas automatiquement un bug. Le PDF n'est pas pris en charge : la passerelle ne publie pas de service PDF. `capabilities()` liste exactement ce qui est pris en charge.

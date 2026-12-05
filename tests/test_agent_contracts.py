@@ -79,7 +79,8 @@ def test_declared_services_are_gateway_routes() -> None:
 
 
 def test_recipes_only_reference_known_capabilities() -> None:
-    payload = json.loads(Path("agent/recipes.json").read_text(encoding="utf-8"))
+    recipes = Path(__file__).resolve().parents[1] / "agent" / "recipes.json"
+    payload = json.loads(recipes.read_text(encoding="utf-8"))
     known = {spec["id"] for spec in capabilities()}
     assert payload["recipes"]
     for recipe in payload["recipes"]:

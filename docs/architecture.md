@@ -2,102 +2,48 @@
 
 ## Mission
 
-`gallica-sdk` est une couche de référence programmable et vérifiée pour les services publics Gallica.
-
-Le projet fournit deux artefacts liés :
-
-1. un SDK Python léger pour notebooks, scripts et pipelines ;
-2. une représentation machine-readable des capacités, services, contraintes et preuves opérationnelles afin qu'un agent puisse raisonner sur une base validée sans reconstruire l'API à chaque session.
-
-Le projet ne crée pas une nouvelle API réseau. Le SDK appelle directement les services publics Gallica ; la référence programmable décrit ce que le projet a implémenté, observé et validé. La documentation et les services publics BnF restent l'autorité externe.
+`gallica-sdk` est un client Python typé pour Gallica. Toutes les requêtes passent par la passerelle officielle d'API de la BnF (`https://openapi.bnf.fr`). Le site `gallica.bnf.fr` n'est pas utilisé pour l'accès programmatique.
 
 ## Principes
 
-1. Accès direct aux API publiques Gallica.
-2. Pas de dépendance aux wrappers historiques PyGallica, Pyllica, Gallipy, gargallica ou bnfimage.
-3. Pas d'abstraction sans cas d'usage démontré.
-4. Pas d'effet de bord implicite : les méthodes retournent des valeurs ; l'écriture disque est explicite.
-5. Objets Python simples, signatures typées et erreurs explicites.
-6. Les primitives bas niveau restent accessibles lorsque l'abstraction de haut niveau ne suffit pas.
-7. Les contraintes réseau et quotas sont centralisés dans le transport partagé.
-8. Une opération réseau n'est dite supportée que lorsqu'elle dispose d'un test live public approprié.
-9. La documentation doit être exploitable à la fois par un humain et par un agent qui génère du code.
-10. La référence programmable, les signatures Python, les recettes agent et les preuves ne doivent pas dériver silencieusement les unes des autres.
-11. Une preuve live est une observation datée, pas une garantie éternelle d'un service externe.
-12. L'API publique doit rester petite et régulière.
+1. Un seul chemin réseau : la passerelle, via un transport partagé qui espace les requêtes et réessaie les erreurs passagères.
+2. Pas d'abstraction sans cas d'usage démontré ; les objets restent simples et typés.
+3. Pas d'effet de bord implicite : les méthodes renvoient des valeurs ; l'écriture sur disque est explicite (`Corpus.fetch`, `SearchResults.write_jsonl`).
+4. Pas de faux succès : une réponse inattendue, incomplète ou d'un autre document lève une erreur typée.
+5. La réponse d'origine reste disponible (`raw_xml`, `raw_json`) quand le modèle typé ne suffit pas.
+6. La description des opérations (`capabilities()`) est lue dans le code et ne peut pas dériver.
 
-## Architecture actuelle
+## Organisation
 
 ```text
-                      utilisateurs
-            humain / notebook / pipeline / agent
-                         |
-              +----------+----------+
-              |                     |
-      référence programmable      SDK Python
-        JSON / contrats          Gallica()
-              |                     |
-      services / preuves       +-----+---------+
-              |                |     |         |
-              |              Search Document  Corpus
-              |                      |          |
-              |                     Page    fichiers + manifest
-              |                      |
-              |              text / ALTO / image
-              |                      |
-              +----------+-----------+
-                         |
-                  transport HTTP
-                         |
-                services publics BnF
+        humain / notebook / pipeline / agent
+                        |
+                    Gallica()  ── capabilities()
+          ______________|______________________
+         |          |           |              |
+      search    Document    Periodical       Corpus
+                    |                     fichiers + journal
+                   Page
+                    |
+       texte / ALTO / IIIF / images précalculées
+                    |
+        Routes (adresses) + Transport (espacement, nouvelles tentatives, erreurs typées)
+                    |
+          passerelle d'API BnF (openapi.bnf.fr)
 ```
 
-`Document`, `Page` et `Periodical` restent des façades minces. `Corpus` ajoute uniquement les comportements nécessaires aux traitements longs : reprise, écritures atomiques, manifest et isolation des erreurs par ARK.
+- `routes.py` construit les adresses de chaque service de la passerelle.
+- `transport.py` espace les requêtes par service (avec un budget d'octets pour les images IIIF), réessaie les erreurs de connexion et les statuts 429, 502, 503 et 504, et convertit toute erreur en sous-classe de `GallicaError`.
+- `parsing.py` valide et convertit les réponses ; `models.py` définit les objets renvoyés.
+- `corpus.py` ajoute ce qu'exige un traitement long : écriture atomique, journal, reprise vérifiée, verrou de répertoire, erreurs isolées par artefact.
 
-La référence programmable est générée depuis la même source canonique que les contrats Python et relie les capacités aux services Gallica et aux preuves de validation.
+## Non-objectifs
 
-## Surface fonctionnelle actuelle
-
-Le SDK couvre notamment :
-
-- recherche SRU et pagination paresseuse ;
-- métadonnées OAIRecord ;
-- pagination documentaire ;
-- texte OCR et ContentSearch ;
-- ALTO ;
-- IIIF Image ;
-- résolution datée de numéros de périodiques via Issues ;
-- corpus reprenable pour métadonnées, texte, ALTO et images sur vues explicites.
-
-La référence programmable expose en plus :
-
-- index des capacités ;
-- catalogue des services ;
-- contraintes opérationnelles ;
-- preuves live ;
-- provenance des observations ;
-- fraîcheur des preuves.
-
-## Non-objectifs actuels
-
-- serveur web ;
-- MCP ;
-- interface graphique ;
-- framework de plugins ;
-- compatibilité exhaustive avec les wrappers historiques ;
-- cache distribué ;
-- framework d'agents ;
-- téléchargement implicite de toutes les vues ;
-- multiplication d'adaptateurs qui dupliquent la logique métier.
-
-Une CLI, une API async ou un MCP ne seront ajoutés que si un cas d'usage concret démontre qu'ils apportent une valeur supérieure à l'interface Python existante.
+Serveur web, interface graphique, cache distribué, framework de plugins, compatibilité avec les anciens wrappers Gallica, parallélisme qui contournerait l'espacement des requêtes.
 
 ## Validation
 
-La CI distingue :
-
-- tests locaux sans réseau ;
-- typage strict et lint ;
-- construction et réinstallation du wheel ;
-- tests hors ligne qui rejouent de vraies réponses de la passerelle (`tests/fixtures/gateway`) ;
-- tests en direct contre la passerelle, lancés à part.
+- tests hors ligne, dont des tests qui rejouent de vraies réponses de la passerelle (`tests/fixtures/gateway`) ;
+- typage strict (mypy) et lint (ruff) ;
+- construction et réinstallation du wheel et du sdist, sur Linux, macOS et Windows ;
+- tests en direct contre la passerelle (`pytest -m live`), dans un workflow séparé.
