@@ -51,4 +51,4 @@ Un statut HTTP 200 n'est pas considéré comme une preuve suffisante de succès.
 
 ## Provenance
 
-Les contraintes importantes sont également exposées dans `capabilities()` et dans la référence programmable. Lorsqu'un comportement dépend d'un service externe, consultez `evidence_freshness()` pour vérifier l'âge de la dernière observation live enregistrée.
+Les contraintes importantes sont également exposées dans `capabilities()`. Lorsqu'un comportement dépend d'un service externe, consultez `evidence_freshness()` pour vérifier l'âge de la dernière observation live enregistrée.

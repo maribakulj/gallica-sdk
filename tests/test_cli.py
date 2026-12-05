@@ -6,6 +6,7 @@ from typing import Self
 import pytest
 
 from gallica import cli
+from gallica.exceptions import GallicaNotFoundError
 from gallica.models import (
     Categories,
     CategoryValue,
@@ -26,18 +27,23 @@ def test_capabilities_command_emits_json(capsys: pytest.CaptureFixture[str]) -> 
     assert any(item["id"] == "page_alto" for item in payload)
 
 
-def test_contract_command_resolves_one_capability(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["contract", "page_alto"]) == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["id"] == "page_alto"
-    assert payload["call"] == "Page.alto"
-    assert payload["services"]
+def test_service_errors_exit_with_a_message(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class FailingGallica:
+        def __enter__(self) -> Self:
+            return self
 
+        def __exit__(self, *args: object) -> None:
+            return None
 
-def test_unknown_contract_is_a_cli_error() -> None:
-    with pytest.raises(SystemExit) as exc:
-        cli.main(["contract", "definitely_missing"])
-    assert exc.value.code == 2
+        def document(self, ark: str) -> object:
+            raise GallicaNotFoundError("no such document", status_code=404, url="https://x")
+
+    monkeypatch.setattr(cli, "Gallica", FailingGallica)
+
+    assert cli.main(["metadata", "bpt6k1"]) == 1
+    assert "GallicaNotFoundError: no such document" in capsys.readouterr().err
 
 
 def test_search_limit_is_bounded() -> None:

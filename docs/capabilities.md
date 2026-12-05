@@ -1,87 +1,61 @@
 # Matrice de capacités
 
-Cette page décrit le périmètre public actuel du SDK. La table centrale est générée depuis `capabilities()`, `capability_evidence()` et `programmable_reference()` afin que les signatures, services, retours et statuts ne dérivent pas de la surface réellement exposée.
-
-Pour régénérer la table après une évolution du SDK :
+Cette page liste toutes les opérations publiques du SDK. La table est générée depuis `capabilities()` : les signatures et les types de retour sont lus dans le code, seuls la description, les services de la passerelle et les contraintes sont écrits à la main.
 
 ```bash
-python scripts/generate_docs.py
+python scripts/generate_docs.py          # régénère la table
+python scripts/generate_docs.py --check  # échoue si elle n'est plus à jour (CI)
 ```
 
-La CI exécute `python scripts/generate_docs.py --check` et échoue si le bloc généré n'est plus à jour.
+La même description est disponible en JSON : `gallica capabilities` ou `Gallica.capabilities()`.
 
-## Capacités canoniques
+## Opérations
 
 <!-- BEGIN GENERATED: canonical-capabilities -->
-| ID | Appel Python | Service | Retour | Statut | Contraintes canoniques |
-|---|---|---|---|---|---|
-| `document` | `Gallica.document(ark) -> Document` | none; local handle construction | `Document` | local | accepts bare identifiers, ark:/12148/... and canonical Gallica URLs |
-| `periodical` | `Gallica.periodical(ark) -> Periodical` | none; local handle construction | `Periodical` | local | the ARK is normalized before use |
-| `corpus` | `Gallica.corpus(arks) -> Corpus` | none; local corpus construction | `Corpus` | local | ARKs are normalized and deduplicated while preserving first-seen order |
-| `search` | `Gallica.search(query, start_record=1, maximum_records=50) -> SearchResults` | SRU 1.2 | `SearchResults` | live-validated | maximum_records must be between 1 and 50 |
-| `categories` | `Gallica.categories(query) -> Categories` | /recherche/sru/gallica/1.0.0/categories | `Categories` | environment-limited | empty queries are rejected<br>the service returns at most 20 values per category<br>howMany counts are approximate<br>some categories are not exhaustive<br>raw JSON remains available as raw_json |
-| `search_all` | `Gallica.search_all(query, limit=None, page_size=50) -> Iterator[DublinCoreRecord]` | SRU 1.2 | `Iterator[DublinCoreRecord]` | live-validated | page_size must be between 1 and 50<br>limit must be >= 1 when supplied<br>results are fetched lazily page by page |
-| `document_metadata` | `Document.metadata() -> DocumentMetadata` | /document/oaidc/gallica/1.0.0/OAIRecord | `DocumentMetadata` | live-validated | raw XML remains available as raw_xml |
-| `document_pagination` | `Document.pagination() -> Pagination` | /document/pagination/gallica/1.0.0/Pagination | `Pagination` | live-validated | view orders are 1-based<br>raw XML remains available as raw_xml |
-| `document_page_count` | `Document.page_count() -> int` | /document/pagination/gallica/1.0.0/Pagination | `int` | live-validated | projects Pagination.image_views |
-| `document_toc` | `Document.toc() -> TocDocument` | /document/tdm/gallica/1.0.0/Toc | `TocDocument` | live-validated | returns format='html' for legacy TOCs and format='tei' for TEI XML<br>raw upstream content is preserved |
-| `document_iiif_manifest` | `Document.iiif_manifest() -> IIIFPresentationManifest` | IIIF Presentation | `IIIFPresentationManifest` | environment-limited | the SDK detects IIIF Presentation version explicitly<br>BnF documentation currently advertises Presentation v2<br>the SDK does not normalize v2 manifests into v3<br>raw JSON remains available as raw_json |
-| `document_text` | `Document.text() -> str` | .texteBrut | `str` | environment-limited | public quota documented as 5 requests/minute |
-| `content_search` | `Document.search_text(query, page=None, start_result=None) -> ContentSearchResults` | /occurence/texte/gallica/1.0.0/ContentSearch or /position/texte/gallica/1.0.0/ContentSearch | `ContentSearchResults` | live-validated | page and start_result must be >= 1 when supplied<br>the public service returns at most 10 items per request<br>when page is supplied, OCR word rectangles are returned relative to p_width/p_height<br>raw XML remains available as raw_xml |
-| `content_search_all` | `Document.search_text_all(query, page=None, limit=None) -> Iterator[ContentSearchItem]` | /occurence/texte/gallica/1.0.0/ContentSearch or /position/texte/gallica/1.0.0/ContentSearch | `Iterator[ContentSearchItem]` | live-validated | page must be >= 1 when supplied<br>limit must be >= 1 when supplied<br>pagination is lazy and follows the service's 10-item page cap |
-| `page_text` | `Page.text() -> str` | .texteBrut | `str` | environment-limited | public quota documented as 5 requests/minute |
-| `page_alto` | `Page.alto() -> bytes` | RequestDigitalElement E=ALTO | `bytes` | live-validated | view numbers are 1-based |
-| `page_iiif_info` | `Page.iiif_info() -> IIIFImageInfo` | IIIF Image info.json | `IIIFImageInfo` | live-validated | Image API is distinct from IIIF Presentation<br>the SDK detects Image API version from advertised contexts/profiles<br>positive width and height are required<br>raw JSON remains available as raw_json |
-| `page_image` | `Page.image(width=1000, fmt='jpg') -> bytes` | IIIF Image | `bytes` | live-validated | width must be >= 1<br>width > 1000 uses the HD rate bucket<br>1000px is the recommended default |
-| `periodical_issue` | `Periodical.issue(when) -> Document \| None` | /date/periodique/gallica/1.0.0/Issues | `Document \| None` | live-validated | resolution uses dayOfYear from the Issues response |
-| `corpus_fetch` | `Corpus.fetch(output, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport` | composition of supported SDK primitives | `CorpusReport` | mixed: environment-limited, live-validated | text, ALTO or images require views: view numbers or 'all'<br>text is fetched view by view<br>images are stored per width<br>resume validates the journal record, byte size and SHA-256<br>service failures are recorded per artifact; other exceptions propagate<br>one writer per directory |
+| Appel | Description | Services de la passerelle | Contraintes |
+|---|---|---|---|
+| `Gallica.document(ark) -> Document` | Create a handle for one document (no request). | aucun | accepts a bare ARK name, ark:/12148/... or a Gallica or gateway URL |
+| `Gallica.periodical(ark) -> Periodical` | Create a handle for a periodical title (no request). | aucun | use the title's ARK (cb...), not an issue ARK |
+| `Gallica.corpus(arks) -> Corpus` | Create a resumable corpus from ARKs (no request). | aucun | ARKs are normalized and deduplicated, first-seen order kept |
+| `Gallica.search(query, start_record=1, maximum_records=50) -> SearchResults` | Run one SRU (CQL) query and return one page of records. | `/recherche/sru/gallica/1.0.0/sru` | maximum_records between 1 and 50<br>an invalid query raises GallicaQueryError or a 500 |
+| `Gallica.search_all(query, limit=None, page_size=50) -> Iterator[DublinCoreRecord]` | Iterate over every record of an SRU query. | `/recherche/sru/gallica/1.0.0/sru` | page_size between 1 and 50<br>pages are requested lazily<br>raises GallicaIncompleteResultsError if the service stops early |
+| `Gallica.categories(query) -> Categories` | Return refinement categories for an SRU query. | `/recherche/sru/gallica/1.0.0/categories` | counts are approximate<br>at most 20 values per category |
+| `Document.page(number) -> Page` | Create a handle for one view of a document (no request). | aucun | view numbers start at 1 |
+| `Document.metadata() -> DocumentMetadata` | Return the Dublin Core record of a document. | `/document/oaidc/gallica/1.0.0/OAIRecord` | the raw XML is kept in raw_xml |
+| `Document.pagination() -> Pagination` | Return the list of views and page labels. | `/document/pagination/gallica/1.0.0/Pagination` | view numbers start at 1 |
+| `Document.page_count() -> int` | Return the number of image views. | `/document/pagination/gallica/1.0.0/Pagination` |  |
+| `Document.toc() -> TocDocument` | Return the table of contents (TEI or legacy HTML). | `/document/tdm/gallica/1.0.0/Toc` | the upstream representation is kept |
+| `Document.text() -> str` | Return the plain OCR text of the whole document. | `/texte/brut/gallica/1.0.0/ark:/12148/{ark}.texteBrut` | this service is deprecated upstream; prefer Page.text per view<br>pages are separated by \f |
+| `Document.search_text(query, page=None, start_result=None) -> ContentSearchResults` | Search the OCR of one document (one page of hits). | `/occurence/texte/gallica/1.0.0/ContentSearch`<br>`/position/texte/gallica/1.0.0/ContentSearch` | with page=, hits carry word rectangles<br>the raw payload is kept in raw_xml |
+| `Document.search_text_all(query, page=None, limit=None) -> Iterator[ContentSearchItem]` | Iterate over every OCR hit in one document. | `/occurence/texte/gallica/1.0.0/ContentSearch`<br>`/position/texte/gallica/1.0.0/ContentSearch` | raises GallicaIncompleteResultsError if the service stops early |
+| `Document.iiif_manifest() -> IIIFPresentationManifest` | Return the IIIF Presentation 3 manifest. | `/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/{ark}/manifest.json` | the raw JSON is kept in raw_json |
+| `Page.text() -> str` | Return the plain OCR text of one view. | `/texte/brut/gallica/1.0.0/ark:/12148/{ark}/f{view}.texteBrut` | a view without text returns an empty string |
+| `Page.alto() -> bytes` | Return the ALTO XML of one view, as bytes. | `/texte/ocr/gallica/1.0.0/RequestDigitalElement` | a mislabelled ISO-8859-1 declaration is corrected<br>a view without ALTO raises GallicaServerError |
+| `Page.iiif_alto() -> bytes` | Return the ALTO published with the IIIF manifest, as bytes. | `/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/{ark}/f{view}/alto.xml` |  |
+| `Page.iiif_info() -> IIIFImageInfo` | Return the IIIF Image info.json of one view. | `/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{ark}/f{view}/info.json` |  |
+| `Page.image(width=1000, fmt='jpg') -> bytes` | Return one view as an image through IIIF. | `/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{ark}/f{view}/full/{width},/0/default.{fmt}` | width defaults to 1000 px<br>IIIF transfers share a byte budget per minute |
+| `Page.precomputed_image(size='thumbnail') -> bytes` | Return a precomputed image of one view. | `/image/gallica/1.0.0/ark:/12148/{ark}/f{view}.{size}` | size is thumbnail, lowres, medres or highres |
+| `Periodical.years() -> tuple[int, ...]` | Return the years for which issues are listed. | `/date/periodique/gallica/1.0.0/Issues` |  |
+| `Periodical.issues(year) -> tuple[tuple[date, Document], ...]` | Return every (date, issue) of one year. | `/date/periodique/gallica/1.0.0/Issues` | listings are cached per client |
+| `Periodical.issues_on(when) -> tuple[Document, ...]` | Return every issue published on one date. | `/date/periodique/gallica/1.0.0/Issues` |  |
+| `Periodical.issue(when) -> Document \| None` | Return the issue published on one date, or None. | `/date/periodique/gallica/1.0.0/Issues` | raises GallicaError when several issues share the date; use issues_on |
+| `Corpus.fetch(output, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport` | Download documents' artifacts into a directory, resumably. | aucun | text, ALTO and images need views: view numbers or 'all'<br>files are fsynced and journaled one by one; resume checks size and SHA-256<br>service errors are recorded per artifact; other exceptions propagate<br>one writer per directory |
 <!-- END GENERATED: canonical-capabilities -->
 
-Le statut est lui aussi dérivé de la référence programmable. `local` signifie que la construction elle-même ne fait pas de requête réseau. `environment-limited` signifie que le SDK possède un contrat et un comportement testé, mais que l'accès public automatisé n'est pas reproductible depuis tous les runners. `mixed` apparaît pour une composition qui combine des services de statuts différents.
+Les chemins de service sont relatifs à `https://openapi.bnf.fr` (ou au `base_url` donné à `Gallica`). `{ark}`, `{view}`, `{width}`, `{fmt}` et `{size}` sont remplacés à l'appel.
 
-## Règle de statut
+## Modèles renvoyés
 
-Une primitive réseau n'est pas annoncée `live-validated` uniquement parce que son URL est connue. Elle doit disposer d'une construction de requête testée, d'un parsing ou d'une validation déterministe, d'au moins une preuve live pertinente et d'une documentation de ses contraintes opérationnelles.
+- SRU : `SearchResults` (total et `DublinCoreRecord`) ;
+- Categories : `Categories` (valeurs, comptes approximatifs, JSON d'origine) ;
+- OAIRecord : `DocumentMetadata` (Dublin Core répétable, champs techniques, XML d'origine) ;
+- Pagination : `Pagination` (nombre de vues, libellés de pages, XML d'origine) ;
+- Toc : `TocDocument` (TEI ou ancien HTML, contenu d'origine conservé) ;
+- IIIF Presentation : `IIIFPresentationManifest` ; IIIF Image : `IIIFImageInfo` ;
+- ContentSearch : `ContentSearchResults` (extraits ; avec `page=`, dimensions de la page et rectangles des mots).
 
-Depuis les attestations de preuve 2.0, le résultat du test et l'état observé du service sont séparés. Un test peut donc être `passed` tout en enregistrant `service_outcome=environment-limited`, par exemple lorsque Categories renvoie du HTML/403 ou lorsque `.texteBrut` déclenche un challenge anti-bot sur un runner public.
+Chaque modèle conserve la réponse d'origine (`raw_xml` ou `raw_json`).
 
-## Contrats structurés
+## Non pris en charge
 
-Le SDK transforme seulement les structures suffisamment stables pour apporter une vraie valeur :
-
-- SRU devient `SearchResults`, contenant le total et des `DublinCoreRecord` ;
-- Categories devient `Categories`, avec valeurs typées, compte `howMany` explicitement approximatif, mapping vers les champs CQL lorsqu'il est connu et JSON source conservé ;
-- OAIRecord devient `DocumentMetadata`, avec Dublin Core répétable, informations techniques Gallica et XML source ;
-- Pagination devient `Pagination`, avec nombre de vues, structure de navigation, labels logiques par vue et XML source ;
-- Toc devient `TocDocument` et conserve explicitement la différence entre anciens sommaires HTML et TEI XML ;
-- IIIF Presentation devient `IIIFPresentationManifest`, avec version détectée explicitement, identifiant, contextes, nombre de canvases et JSON source, sans conversion v2 vers v3 ;
-- IIIF Image `info.json` devient `IIIFImageInfo`, avec version détectée, identifiant, contextes, protocole, profils annoncés, dimensions et JSON source ;
-- ContentSearch devient `ContentSearchResults`, avec extraits, pagination, dimensions master et toutes les occurrences `ContentSearchMatch` lorsque la géométrie est demandée ;
-- `ContentSearchItem.alto_id` reste disponible pour compatibilité et pointe vers la valeur historique directe ou la première occurrence géométrique.
-
-Les modèles structurés conservent le payload amont brut (`raw_xml` ou `raw_json`) lorsque ce payload fait partie du contrat public.
-
-## Corpus reprenable
-
-`Gallica.corpus(arks)` normalise et déduplique les ARK en conservant l'ordre. `Corpus.fetch()` peut produire `metadata.json`, `pages/<vue>/text.txt`, `pages/<vue>/alto.xml` et `pages/<vue>/image-<largeur>.jpg` (vues explicites ou `views="all"`), avec un journal `artifacts.jsonl` qui permet la reprise et un `manifest.jsonl` de synthèse.
-
-Avec `resume=True`, la reprise vérifie le fingerprint de requête, la taille et le SHA-256 des artefacts. Un document partiel ne récupère que les fichiers manquants. Les écritures sont atomiques et les erreurs ordinaires sont isolées par artefact afin de ne pas interrompre les ARK ou artefacts indépendants.
-
-ALTO et images exigent `views=[...]`. Cette contrainte est intentionnelle : le SDK ne transforme jamais une requête de page en téléchargement implicite de l'intégralité d'un document. Le corpus reste synchrone et passe par le transport partagé, sans canal parallèle contournant les quotas.
-
-## Capacité explicitement non supportée
-
-Le PDF n'est volontairement pas exposé par `capabilities()`. Les formes historiques testées depuis GitHub Actions le 2 septembre 2026 ont répondu HTTP 200 avec du HTML plutôt qu'un flux PDF. Le service reste donc `not-supported` dans la référence tant qu'un contrat automatisable reproductible n'est pas établi.
-
-## Source de vérité opérationnelle
-
-La table ci-dessus est une projection générée. Les sources canoniques restent :
-
-- `capabilities()` pour appels, paramètres, retours et contraintes ;
-- `programmable_reference()` / `reference/gallica-reference.json` pour les services et leurs statuts ;
-- `capability_evidence()` pour les liens capacité → service → preuve ;
-- `evidence()` pour les déclarations de preuve ;
-- les attestations CI pour les observations datées et leur `service_outcome` ;
-- `operational_contract()` pour la vue résolue destinée aux consommateurs automatisés.
-
-La documentation BnF et les services publics Gallica restent l'autorité externe. Cette matrice décrit le contrat observé et vérifié par `gallica-sdk`, pas une nouvelle API officielle.
+Le PDF n'est pas exposé : la passerelle ne publie pas de service PDF.

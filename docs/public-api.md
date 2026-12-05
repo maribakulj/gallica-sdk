@@ -6,9 +6,9 @@ This page records the pre-release API audit for the first public `0.2.x` line. I
 
 The package-level compatibility boundary is `gallica.__all__` plus the documented methods and fields of the objects exported there.
 
-Importable implementation helpers that are not exported from `gallica` are not part of that compatibility promise. Examples include transport internals, parsers, live-evidence recording helpers and private `_...` client methods. They may move as the implementation evolves.
+Importable implementation helpers that are not exported from `gallica` are not part of that compatibility promise. Examples include parsers and private `_...` client methods. They may move as the implementation evolves.
 
-The machine-readable `capabilities()` contract is narrower than the whole Python public API: it describes operational user actions, not every result model, helper property or evidence type.
+The machine-readable `capabilities()` contract is narrower than the whole Python public API: it describes user operations, not every result model or helper property.
 
 ## Audit result
 
@@ -70,19 +70,11 @@ These types are public because resumability and failure provenance are part of t
 - `GallicaError`
 - `GallicaResponseError`
 
-`GallicaResponseError` represents an upstream payload that reached the SDK as an HTTP success but violates the expected service contract. Argument validation continues to use `ValueError`. Transport and HTTP failures that originate in `httpx` are not wrapped merely to create a larger exception hierarchy; their original information remains available to callers.
+`GallicaResponseError` represents an upstream payload that reached the SDK as an HTTP success but violates the expected service contract. Argument validation continues to use `ValueError`. Transport and HTTP failures are raised as typed `GallicaError` subclasses (`GallicaConnectionError`, `GallicaHTTPError` and its subclasses); the original `httpx` exception stays available as `__cause__`.
 
-### Programmable reference and evidence API: KEEP
+### Machine-readable description: KEEP
 
-The following exports remain public because the project explicitly serves agents and automated consumers as well as direct Python users:
-
-- `CapabilitySpec`, `capabilities()` and `Gallica.capabilities()`;
-- `ReferenceSpec` and `programmable_reference()`;
-- `OperationalContract`, `operational_contract()` and `operational_contracts()`;
-- `EvidenceSpec`, `CapabilityEvidence`, `EvidenceAttestation`, `EvidenceAttestationRecord`, `EvidenceFreshness`;
-- `evidence()`, `capability_evidence()`, `build_evidence_attestation()`, `load_evidence_attestation()` and `evidence_freshness()`.
-
-Low-level CI collection helpers such as `record_live_evidence()` are deliberately not re-exported from the package root. They remain implementation tooling rather than a general user contract.
+- `CapabilitySpec`, `capabilities()` and `Gallica.capabilities()`: signatures are read from the code, so the description cannot drift from the implementation.
 
 ### Constants and version: KEEP
 

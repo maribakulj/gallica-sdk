@@ -99,6 +99,5 @@ La CI distingue :
 - tests locaux sans réseau ;
 - typage strict et lint ;
 - construction et réinstallation du wheel ;
-- smoke tests live contre Gallica public.
-
-Le manifeste `reference/gallica-reference.json` doit correspondre exactement à sa représentation Python canonique. Les liens capacité → service → preuve doivent résoudre, et les preuves live enregistrent leur observation, commit et run CI.
+- tests hors ligne qui rejouent de vraies réponses de la passerelle (`tests/fixtures/gateway`) ;
+- tests en direct contre la passerelle, lancés à part.

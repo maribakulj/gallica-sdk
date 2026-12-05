@@ -2,41 +2,66 @@
   "recipes": [
     {
       "id": "search_then_fetch_metadata",
-      "description": "Search Gallica, collect ARKs from typed SRU results, then build a resumable metadata corpus.",
-      "capabilities": ["search", "corpus", "corpus_fetch"],
+      "description": "Search Gallica, take the ARKs of one result page, then download their metadata into a resumable corpus.",
+      "capabilities": [
+        "search",
+        "corpus",
+        "corpus_fetch"
+      ],
       "notes": [
-        "Use SearchResults.arks to pass one inspected result page directly to Gallica.corpus().",
-        "Keep maximum_records <= 50 per SRU request.",
-        "Use resume=true for repeatable corpus runs."
+        "SearchResults.arks gives the ARKs of the page.",
+        "maximum_records is at most 50 per request.",
+        "Running fetch again on the same directory resumes."
       ]
     },
     {
       "id": "paginated_search_pipeline",
-      "description": "Iterate lazily over more than one SRU result page without manually managing startRecord.",
-      "capabilities": ["search_all"],
+      "description": "Iterate over every record of a query without managing startRecord.",
+      "capabilities": [
+        "search_all"
+      ],
       "notes": [
-        "Use limit when the task needs a bounded number of records.",
-        "Keep page_size <= 50.",
-        "The iterator performs network requests lazily as records are consumed."
+        "Use limit to bound the number of records.",
+        "page_size is at most 50.",
+        "Pages are requested as records are consumed; the SRU service is paced to about one request every 6.5 seconds."
       ]
     },
     {
       "id": "selected_pages_ocr_and_images",
-      "description": "Retrieve ALTO and IIIF images for an explicit set of Gallica views.",
-      "capabilities": ["corpus_fetch"],
+      "description": "Download text, ALTO and images for chosen views of several documents.",
+      "capabilities": [
+        "corpus",
+        "corpus_fetch"
+      ],
       "notes": [
-        "Always provide explicit views.",
-        "Use image_width=1000 unless higher resolution is actually required.",
-        "Do not invent an implicit all-pages operation."
+        "Pass explicit view numbers, or views='all' to process every view (one request per view and per artifact).",
+        "image_width=1000 is enough for most uses; each width is stored separately."
       ]
     },
     {
       "id": "periodical_issue_to_text",
-      "description": "Resolve one periodical issue by date, then retrieve its OCR text or search within it.",
-      "capabilities": ["periodical_issue", "document_text", "content_search"],
+      "description": "Find the issues of a periodical on a date, then read or search their text.",
+      "capabilities": [
+        "periodical",
+        "periodical_issues_on",
+        "document_search_text",
+        "page_text"
+      ],
       "notes": [
-        "Periodical.issue may return null when no issue matches the exact date.",
-        "Plain text is rate limited by the shared transport."
+        "Several issues (editions) can share a date: issues_on returns all of them.",
+        "Page.text returns one view; Document.text uses a service marked deprecated upstream."
+      ]
+    },
+    {
+      "id": "locate_words_on_a_page",
+      "description": "Find where a word appears on one page image.",
+      "capabilities": [
+        "document",
+        "document_search_text",
+        "page_image"
+      ],
+      "notes": [
+        "search_text(query, page=n) returns word rectangles in the page's master-image coordinates (page_width, page_height)."
       ]
     }
   ]

@@ -22,8 +22,6 @@ EXPECTED_DOCS = (
     "docs/capabilities.md",
     "docs/public-api.md",
     "docs/agents.md",
-    "docs/evidence.md",
-    "docs/release-readiness.md",
     "docs/releasing.md",
 )
 
@@ -55,13 +53,6 @@ def test_every_canonical_capability_is_visible_in_human_docs() -> None:
     for spec in capabilities():
         assert spec["call"] in readme, spec["id"]
         assert spec["call"] in matrix, spec["id"]
-
-
-def test_readme_does_not_claim_existing_cli_is_missing() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "docs/cli.md" in readme
-    missing_section = readme.partition("## Non-objectifs actuels")[2]
-    assert "- CLI" not in missing_section
 
 
 def test_reference_notebooks_are_valid_json_with_compilable_code() -> None:

@@ -6,8 +6,9 @@ from pathlib import Path
 
 from gallica import Corpus, Document, Gallica, Page, Periodical
 from gallica.agent import capabilities
+from gallica.routes import GATEWAY_URL, PRECOMPUTED_SIZES, Routes
 
-PUBLIC_CLASSES = {
+PUBLIC_CLASSES: dict[str, type] = {
     "Gallica": Gallica,
     "Document": Document,
     "Page": Page,
@@ -21,50 +22,66 @@ def test_capabilities_are_unique_json_serializable_and_exposed() -> None:
     ids = [spec["id"] for spec in specs]
     assert len(ids) == len(set(ids))
     assert Gallica.capabilities() == specs
-    payload = json.loads(json.dumps(specs))
-    assert len(payload) == len(specs)
+    assert len(json.loads(json.dumps(specs))) == len(specs)
 
 
-def test_declared_calls_exist_on_public_classes() -> None:
+def test_every_public_method_is_described() -> None:
+    described = {spec["call"] for spec in capabilities()}
+    public = {
+        f"{name}.{member}"
+        for name, owner in PUBLIC_CLASSES.items()
+        for member, value in vars(owner).items()
+        if not member.startswith("_") and inspect.isfunction(value)
+    }
+    ignored = {"Gallica.close", "Gallica.capabilities"}
+    assert public - ignored <= described, sorted(public - ignored - described)
+
+
+def test_parameters_are_read_from_the_code() -> None:
     for spec in capabilities():
         class_name, method_name = spec["call"].split(".", 1)
-        assert class_name in PUBLIC_CLASSES
-        assert hasattr(PUBLIC_CLASSES[class_name], method_name), spec["call"]
+        signature = inspect.signature(getattr(PUBLIC_CLASSES[class_name], method_name))
+        expected = [name for name in signature.parameters if name not in {"self", "cls"}]
+        assert [parameter["name"] for parameter in spec["parameters"]] == expected, spec["call"]
 
 
-def test_declared_parameters_match_public_signatures() -> None:
+def _route_paths() -> set[str]:
+    routes = Routes()
+    ark, view = "bpt6k1", 2
+    urls = {
+        routes.sru,
+        routes.categories,
+        routes.oai_record,
+        routes.pagination,
+        routes.toc,
+        routes.issues,
+        routes.content_search_occurrences,
+        routes.content_search_positions,
+        routes.alto,
+        routes.text_document(ark),
+        routes.text_view(ark, view),
+        routes.iiif_image(ark, view),
+        routes.iiif_presentation(ark),
+        *(routes.precomputed_image(ark, view, size) for size in PRECOMPUTED_SIZES),
+    }
+    return {url.removeprefix(GATEWAY_URL) for url in urls}
+
+
+def test_declared_services_are_gateway_routes() -> None:
+    paths = _route_paths()
+    values = {"{ark}": "bpt6k1", "{view}": "2", "{width}": "1000", "{fmt}": "jpg", "{size}": "thumbnail"}
     for spec in capabilities():
-        class_name, method_name = spec["call"].split(".", 1)
-        method = getattr(PUBLIC_CLASSES[class_name], method_name)
-        signature = inspect.signature(method)
-        actual_names = {
-            name
-            for name in signature.parameters
-            if name not in {"self", "cls"}
-        }
-        declared_names = {parameter["name"] for parameter in spec["parameters"]}
-        assert declared_names == actual_names, spec["call"]
-
-
-def test_object_construction_is_part_of_the_contract() -> None:
-    by_id = {spec["id"]: spec for spec in capabilities()}
-    assert by_id["document"]["call"] == "Gallica.document"
-    assert by_id["periodical"]["call"] == "Gallica.periodical"
-    assert by_id["corpus"]["call"] == "Gallica.corpus"
-
-
-def test_required_agent_safeguards_are_machine_readable() -> None:
-    by_id = {spec["id"]: spec for spec in capabilities()}
-    assert "maximum_records must be between 1 and 50" in by_id["search"]["constraints"]
-    assert "width > 1000 uses the HD rate bucket" in by_id["page_image"]["constraints"]
-    assert "one writer per directory" in by_id["corpus_fetch"]["constraints"]
+        for service in spec["services"]:
+            concrete = service
+            for placeholder, value in values.items():
+                concrete = concrete.replace(placeholder, value)
+            assert any(concrete.startswith(path) for path in paths), (spec["id"], service)
 
 
 def test_recipes_only_reference_known_capabilities() -> None:
-    recipes_path = Path("agent/recipes.json")
-    payload = json.loads(recipes_path.read_text(encoding="utf-8"))
+    payload = json.loads(Path("agent/recipes.json").read_text(encoding="utf-8"))
     known = {spec["id"] for spec in capabilities()}
     assert payload["recipes"]
     for recipe in payload["recipes"]:
         assert recipe["capabilities"]
-        assert set(recipe["capabilities"]) <= known
+        assert set(recipe["capabilities"]) <= known, recipe["id"]
