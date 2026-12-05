@@ -10,18 +10,6 @@ from .corpus import (
     CorpusReport,
 )
 from .document import Document, Page
-from .evidence import (
-    CapabilityEvidence,
-    EvidenceAttestation,
-    EvidenceAttestationRecord,
-    EvidenceFreshness,
-    EvidenceSpec,
-    build_evidence_attestation,
-    capability_evidence,
-    evidence,
-    evidence_freshness,
-    load_evidence_attestation,
-)
 from .exceptions import (
     GallicaAccessError,
     GallicaBlockedError,
@@ -52,14 +40,11 @@ from .models import (
     SearchResults,
     TocDocument,
 )
-from .operational import OperationalContract, operational_contract, operational_contracts
 from .periodical import Periodical
-from .reference import ReferenceSpec, programmable_reference
 from .transport import RateLimiter, Transport, shared_rate_limiter
 
 __all__ = [
     "CATEGORY_CQL_FIELDS",
-    "CapabilityEvidence",
     "CapabilitySpec",
     "Categories",
     "CategoryValue",
@@ -75,10 +60,6 @@ __all__ = [
     "Document",
     "DocumentMetadata",
     "DublinCoreRecord",
-    "EvidenceAttestation",
-    "EvidenceAttestationRecord",
-    "EvidenceFreshness",
-    "EvidenceSpec",
     "Gallica",
     "GallicaAccessError",
     "GallicaBlockedError",
@@ -94,25 +75,15 @@ __all__ = [
     "GallicaServerError",
     "IIIFImageInfo",
     "IIIFPresentationManifest",
-    "OperationalContract",
     "Page",
     "Pagination",
     "PaginationPage",
     "Periodical",
     "RateLimiter",
-    "ReferenceSpec",
     "SearchResults",
     "TocDocument",
     "Transport",
     "__version__",
-    "build_evidence_attestation",
     "capabilities",
-    "capability_evidence",
-    "evidence",
-    "evidence_freshness",
-    "load_evidence_attestation",
-    "operational_contract",
-    "operational_contracts",
-    "programmable_reference",
     "shared_rate_limiter",
 ]

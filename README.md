@@ -1,13 +1,10 @@
 # gallica-sdk
 
-`gallica-sdk` est une couche de référence programmable et vérifiée pour les services publics Gallica.
+`gallica-sdk` est un client Python typé pour Gallica (BnF), qui passe par la passerelle officielle d'API de la BnF (`https://openapi.bnf.fr`).
 
-Le dépôt fournit deux choses liées :
+Il sert aux notebooks, scripts et chaînes de traitement : recherche, métadonnées, texte OCR, ALTO, images IIIF, périodiques et téléchargement de corpus avec reprise. `capabilities()` décrit chaque opération sous une forme lisible par un programme ou un agent.
 
-1. un SDK Python léger pour notebooks, scripts et pipelines ;
-2. une référence machine-readable des capacités, contraintes, services et preuves afin qu'un humain ou un agent puisse raisonner sur un contrat explicite plutôt que reconstruire l'API à chaque usage.
-
-Le projet ne remplace ni les services Gallica ni la documentation BnF, qui restent l'autorité externe. Il formalise ce qui a été implémenté, testé et observé publiquement.
+Le projet ne remplace ni les services Gallica ni la documentation de la BnF, qui restent la référence.
 
 ## Statut
 
@@ -64,7 +61,7 @@ with Gallica() as gallica:
         print(record.ark, record.title)
 ```
 
-Les champs Dublin Core restent répétables, le XML source SRU est conservé, et Categories expose explicitement des comptes `howMany` approximatifs. Le service Categories peut être `environment-limited` depuis certains runners publics ; le SDK rejette alors les réponses HTML/403 au lieu de les interpréter comme du JSON valide.
+Les champs Dublin Core restent répétables, le XML source SRU est conservé, et Categories expose explicitement des comptes `howMany` approximatifs. Une réponse qui n'est pas le JSON attendu est rejetée avec une erreur typée.
 
 Guide : [`docs/search.md`](docs/search.md).
 
@@ -148,7 +145,6 @@ Le package installe une CLI volontairement mince et JSON-first :
 
 ```bash
 gallica capabilities
-gallica contract page_alto
 gallica search 'gallica all "Verdun"' --limit 5
 gallica categories 'gallica all "Verdun"'
 gallica metadata bpt6k5738219s
@@ -161,55 +157,24 @@ gallica iiif-info btv1b53066668g 1
 
 Elle réutilise exclusivement les primitives du SDK au lieu de maintenir une deuxième logique réseau. Guide : [`docs/cli.md`](docs/cli.md).
 
-## Référence programmable
+## Description machine-readable
 
-Le dépôt contient une représentation machine-readable du contrat :
-
-```text
-reference/
-├── gallica-reference.json
-└── schema.json
-```
-
-Le manifeste checked-in est actuellement en `schema_version: 2.0`.
-
-`programmable_reference()` relie capacités, services, statuts, preuves et invariants. `capabilities()` décrit les appels publics, paramètres, retours et contraintes. `operational_contract()` résout ces informations avec la sémantique de sortie, les erreurs attendues et la preuve associée.
+`capabilities()` (ou `gallica capabilities`) décrit chaque opération publique : appel, paramètres et types lus dans le code, services de la passerelle utilisés et contraintes d'usage.
 
 ```python
-from gallica import capabilities, operational_contract
+from gallica import capabilities
 
 for capability in capabilities():
-    print(capability["id"], capability["call"])
-
-contract = operational_contract("page_alto")
-print(contract["services"])
-print(contract["freshness"])
+    print(capability["id"], capability["call"], capability["services"])
 ```
 
-### Preuves live et attestations
-
-Les déclarations de preuve checked-in ne contiennent plus de timestamp ou de run historique présenté comme état courant. Pendant la suite live, chaque preuve enregistre une observation réelle avec un `service_outcome` distinct du résultat pytest :
-
-- `operational` si le service a effectivement répondu selon le contrat ;
-- `environment-limited` si le test passe parce que le SDK a correctement identifié une limitation amont reproductible, par exemple un challenge anti-bot ou une réponse HTML/403.
-
-Après succès de la suite complète, la CI génère `evidence-attestation.json`, lié au commit et au run exacts. Les attestations 2.0 séparent `test_outcome` et `service_outcome` ; les anciennes attestations 1.0 restent lisibles sans être promues artificiellement en preuve d'opérabilité.
-
-```python
-from gallica import load_evidence_attestation, operational_contract
-
-attestation = load_evidence_attestation("evidence-attestation.json")
-contract = operational_contract("page_alto", attestation=attestation)
-print(contract["freshness"])
-```
-
-Documentation agent : [`docs/agents.md`](docs/agents.md). Modèle de preuve : [`docs/evidence.md`](docs/evidence.md).
+Documentation agent : [`docs/agents.md`](docs/agents.md).
 
 ## Quotas, validation des réponses et erreurs
 
 Le transport partagé centralise throttling, retries bornés et `Retry-After`. Un HTTP 200 n'est pas accepté aveuglément : ALTO, IIIF et réponses structurées sont validés avant d'être exposés.
 
-`.texteBrut` peut légitimement être servi en HTML, mais certains runners publics sont redirigés vers un challenge anti-bot. Le SDK détecte ce cas et le service reste explicitement `environment-limited` dans la référence.
+Le texte brut est converti en texte ordinaire (`<br/>` devient un saut de ligne). Une page de blocage anti-robot ou une page HTML inattendue lève une erreur typée (`GallicaBlockedError`, `GallicaResponseError`).
 
 Voir [`docs/quotas.md`](docs/quotas.md) et [`docs/errors.md`](docs/errors.md).
 
@@ -240,38 +205,36 @@ Gallica.document(ark) -> Document
 Gallica.periodical(ark) -> Periodical
 Gallica.corpus(arks) -> Corpus
 Gallica.search(query, start_record=1, maximum_records=50) -> SearchResults
-Gallica.categories(query) -> Categories
 Gallica.search_all(query, limit=None, page_size=50) -> Iterator[DublinCoreRecord]
+Gallica.categories(query) -> Categories
+Document.page(number) -> Page
 Document.metadata() -> DocumentMetadata
 Document.pagination() -> Pagination
 Document.page_count() -> int
 Document.toc() -> TocDocument
-Document.iiif_manifest() -> IIIFPresentationManifest
 Document.text() -> str
 Document.search_text(query, page=None, start_result=None) -> ContentSearchResults
 Document.search_text_all(query, page=None, limit=None) -> Iterator[ContentSearchItem]
+Document.iiif_manifest() -> IIIFPresentationManifest
 Page.text() -> str
 Page.alto() -> bytes
+Page.iiif_alto() -> bytes
 Page.iiif_info() -> IIIFImageInfo
 Page.image(width=1000, fmt='jpg') -> bytes
+Page.precomputed_image(size='thumbnail') -> bytes
+Periodical.years() -> tuple[int, ...]
+Periodical.issues(year) -> tuple[tuple[date, Document], ...]
+Periodical.issues_on(when) -> tuple[Document, ...]
 Periodical.issue(when) -> Document | None
 Corpus.fetch(output, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport
 ```
 <!-- END GENERATED: canonical-capabilities -->
 
-### Référence, preuves et helpers publics
+### Autres éléments publics
 
 ```text
 __version__ -> str
-programmable_reference() -> ReferenceSpec
 capabilities() -> tuple[CapabilitySpec, ...]
-operational_contracts(attestation=...) -> tuple[OperationalContract, ...]
-operational_contract(id, attestation=...) -> OperationalContract
-evidence() -> tuple[EvidenceSpec, ...]
-capability_evidence() -> tuple[CapabilityEvidence, ...]
-build_evidence_attestation(...) -> EvidenceAttestation
-load_evidence_attestation(path) -> EvidenceAttestation
-evidence_freshness(attestation=...) -> tuple[EvidenceFreshness, ...]
 Gallica.capabilities() -> tuple[CapabilitySpec, ...]
 SearchResults.arks -> tuple[str, ...]
 SearchResults.write_jsonl() -> Path
@@ -281,7 +244,7 @@ CorpusItemResult.retryable -> bool
 CorpusReport.retryable -> tuple[CorpusItemResult, ...]
 ```
 
-La matrice humaine générée avec services, statuts et contraintes se trouve dans [`docs/capabilities.md`](docs/capabilities.md).
+La matrice générée avec services et contraintes se trouve dans [`docs/capabilities.md`](docs/capabilities.md).
 
 ## Validation
 
@@ -294,7 +257,7 @@ pytest -m live tests/test_live.py tests/test_live_usability.py
 python scripts/execute_notebooks.py
 ```
 
-La CI couvre Python 3.11 à 3.14, Ruff, mypy strict, documentation générée, couverture déterministe, wheel/sdist avec réinstallation, Windows/macOS, tests Gallica publics, attestations de preuve et notebooks.
+La CI couvre Python 3.11 à 3.14, Ruff, mypy strict, documentation générée, couverture déterministe, wheel/sdist avec réinstallation, Windows/macOS et notebooks ; les tests en direct contre la passerelle tournent à part.
 
 ## Documentation
 
@@ -310,8 +273,6 @@ La CI couvre Python 3.11 à 3.14, Ruff, mypy strict, documentation générée, c
 - [`docs/capabilities.md`](docs/capabilities.md) : matrice générée des capacités ;
 - [`docs/public-api.md`](docs/public-api.md) : frontière publique auditée et politique de compatibilité ;
 - [`docs/agents.md`](docs/agents.md) : consommation par agents ;
-- [`docs/evidence.md`](docs/evidence.md) : preuves et attestations ;
-- [`docs/release-readiness.md`](docs/release-readiness.md) : préparation de release ;
 - [`docs/releasing.md`](docs/releasing.md) : procédure de release ;
 - [`AGENTS.md`](AGENTS.md) : contraintes pour agents de développement.
 

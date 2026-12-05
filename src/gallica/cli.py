@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections.abc import Sequence
 from typing import Any
 
 from .agent import capabilities
 from .client import Gallica
+from .exceptions import GallicaError
 from .models import Categories, IIIFImageInfo, IIIFPresentationManifest, Pagination, TocDocument
-from .operational import operational_contract
-from .reference import programmable_reference
 
 
 def _bounded_records(value: str) -> int:
@@ -28,9 +28,13 @@ def _positive_int(value: str) -> int:
 
 def _dump(payload: object, *, pretty: bool) -> None:
     if pretty:
-        print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
+        print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True, default=str))
     else:
-        print(json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+        print(
+            json.dumps(
+                payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True, default=str
+            )
+        )
 
 
 def _metadata_payload(metadata: Any) -> dict[str, object]:
@@ -116,15 +120,13 @@ def _iiif_info_payload(ark: str, view: int, info: IIIFImageInfo) -> dict[str, ob
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="gallica", description="Typed access to public Gallica services.")
+    parser = argparse.ArgumentParser(
+        prog="gallica", description="Typed access to Gallica through the BnF API gateway."
+    )
     parser.add_argument("--pretty", action="store_true", help="Pretty-print JSON output.")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    subparsers.add_parser("reference", help="Print the programmable Gallica reference.")
-    subparsers.add_parser("capabilities", help="Print the compact capability contracts.")
-
-    contract = subparsers.add_parser("contract", help="Print one resolved operational contract.")
-    contract.add_argument("capability_id")
+    subparsers.add_parser("capabilities", help="Describe every public operation (no request).")
 
     search = subparsers.add_parser("search", help="Run one SRU search page.")
     search.add_argument("query")
@@ -160,20 +162,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     pretty = bool(args.pretty)
 
-    if args.command == "reference":
-        _dump(programmable_reference(), pretty=pretty)
-        return 0
     if args.command == "capabilities":
         _dump(capabilities(), pretty=pretty)
         return 0
-    if args.command == "contract":
-        try:
-            contract = operational_contract(args.capability_id)
-        except KeyError as exc:
-            build_parser().error(str(exc))
-        _dump(contract, pretty=pretty)
-        return 0
 
+    try:
+        return _run(args, pretty=pretty)
+    except GallicaError as exc:
+        print(f"gallica: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+
+
+def _run(args: argparse.Namespace, *, pretty: bool) -> int:
     with Gallica() as gallica:
         if args.command == "search":
             if args.start_record < 1:

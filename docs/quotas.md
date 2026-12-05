@@ -43,7 +43,7 @@ page.image(width=1000)
 
 Un statut HTTP 200 n'est pas considéré comme une preuve suffisante de succès. La validation est spécifique à chaque service : ALTO doit être du XML ALTO, une image IIIF doit être une image et les réponses structurées principales doivent présenter leur structure minimale attendue.
 
-`.texteBrut` constitue une exception importante : malgré son nom, sa représentation publique peut légitimement être HTML. Le SDK accepte cette représentation mais rejette explicitement le challenge anti-bot vers lequel les runners publics froids sont actuellement susceptibles d'être redirigés. Le service est donc déclaré `environment-limited` dans la référence programmable plutôt que `live-validated`.
+Le texte brut (`.texteBrut`) est du texte simple où `<br/>` marque les fins de ligne et `</BR>` les changements de page ; le SDK le convertit en texte ordinaire. Une page HTML à la place est rejetée avec `GallicaResponseError`.
 
 ## Corpus
 
@@ -51,4 +51,4 @@ Un statut HTTP 200 n'est pas considéré comme une preuve suffisante de succès.
 
 ## Provenance
 
-Les contraintes importantes sont également exposées dans `capabilities()` et dans la référence programmable. Lorsqu'un comportement dépend d'un service externe, consultez `evidence_freshness()` pour vérifier l'âge de la dernière observation live enregistrée.
+Les contraintes importantes sont également exposées dans `capabilities()`.

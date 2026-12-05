@@ -12,6 +12,4 @@ dist/
 coverage.xml
 htmlcov/
 .ipynb_checkpoints/
-evidence-attestation.json
-live-evidence-results.jsonl
 .DS_Store

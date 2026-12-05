@@ -1,63 +1,25 @@
 # Agent instructions
 
-This repository is a verified programmable reference and thin Python SDK over the public Gallica services. Do not invent additional network layers, undocumented endpoints, or wrapper-specific behavior.
+`gallica-sdk` is a thin, typed Python client for Gallica (BnF) through the official API gateway `https://openapi.bnf.fr`. Do not add other network layers, undocumented endpoints or requests to `gallica.bnf.fr`.
 
-## Preferred workflow
+## Before using the SDK
 
-1. Inspect `reference/gallica-reference.json` or `programmable_reference()` for the validated service/capability/evidence graph.
-2. Inspect `Gallica.capabilities()` or run `python scripts/export_capabilities.py` for detailed machine-readable signatures and constraints.
-3. Read `agent/recipes.json` for common compositions.
-4. Use the typed Python API rather than reconstructing Gallica URLs manually when a supported primitive already exists.
-5. Check `evidence_freshness()` when relying on volatile external behavior.
-6. Keep `raw_xml` when an advanced use case needs data not yet promoted into typed models.
-7. For corpus work, use `Corpus.fetch(..., resume=True)` rather than writing an independent downloader unless the SDK genuinely lacks the required primitive.
+1. Read `gallica capabilities` (or `Gallica.capabilities()`): every public call with its parameters, gateway services and constraints, derived from the code.
+2. Read `agent/recipes.json` for common compositions.
+3. Use the typed API rather than building gateway URLs by hand.
 
-## Safety and quota rules
+## Rules
 
-- SRU `maximum_records` must be between 1 and 50.
-- `.texteBrut` is throttled by the SDK; do not bypass the shared transport.
-- IIIF images default to 1000 px. Widths above 1000 px use the HD rate bucket.
-- Corpus ALTO/images require explicit `views`.
-- Never reinterpret a missing `views` argument as “all pages”.
-- PDF is not a supported SDK capability. Historical `.pdf` forms returned HTML in public automated validation on 2026-09-02.
-- Do not add concurrency that bypasses transport throttling.
+- One `Transport` pacing applies to the whole process; do not add concurrency that bypasses it.
+- SRU `maximum_records` and `page_size` are between 1 and 50.
+- Per-view text (`Page.text`) is preferred to whole-document text (`Document.text`), which is deprecated upstream.
+- `Corpus.fetch` needs `views` (numbers or `"all"`) for text, ALTO and images; `"all"` means one request per view and per artifact.
+- Service errors are typed (`GallicaError` subclasses); `retryable` tells whether trying again can help.
+- PDF is not supported.
 
-## Architecture constraints
+## Development
 
-Keep the dependency direction simple:
-
-```text
-reference JSON / humans / notebooks / agents
-                  |
-               Gallica
-          ________|________
-         |        |        |
-      Search   Document   Corpus
-                  |
-                 Page
-                  |
-              Transport
-                  |
-        public Gallica services
-```
-
-The programmable reference describes the same capabilities; it is not a second implementation layer.
-
-Avoid service/repository/factory layers unless a concrete case proves they reduce complexity.
-
-## Validation requirement
-
-A network primitive is not considered supported merely because its URL is known. It requires deterministic tests and a public live smoke test. Corpus features additionally require resume and partial-artifact tests.
-
-Reference changes must preserve the capability → service → evidence graph and the equality between the checked-in JSON manifest and its canonical Python representation.
-
-Run before proposing a change:
-
-```bash
-ruff check src tests
-mypy src/gallica
-pytest -m 'not live'
-pytest -m live tests/test_live.py tests/test_live_usability.py
-```
-
-Live tests intentionally exercise the public service and should not be multiplied casually.
+- `ruff check src tests scripts`, `mypy src/gallica` (strict) and `pytest -m "not live"` must pass.
+- Offline tests replay real gateway responses from `tests/fixtures/gateway` (see `PROVENANCE.json`); recapture them with `scripts/capture_gateway_fixtures.py`, at most one request every few seconds.
+- After changing a public signature, run `python scripts/generate_docs.py`.
+- Live tests (`pytest -m live`) call the real gateway; keep them few and spaced.

@@ -1,14 +1,22 @@
+"""Machine-readable description of the SDK's public operations.
+
+Signatures and return types are read from the code with :mod:`inspect`, so they
+cannot drift from the implementation. Only the one-line description, the gateway
+services used and a few usage constraints are written by hand.
+"""
+
 from __future__ import annotations
 
+import inspect
 from typing import TypedDict
 
 
 class ParameterSpec(TypedDict, total=False):
     name: str
+    kind: str
     type: str
     required: bool
     default: object
-    description: str
 
 
 class CapabilitySpec(TypedDict):
@@ -16,35 +24,210 @@ class CapabilitySpec(TypedDict):
     call: str
     description: str
     returns: str
-    network_service: str
+    services: tuple[str, ...]
     parameters: tuple[ParameterSpec, ...]
     constraints: tuple[str, ...]
 
 
-CAPABILITIES: tuple[CapabilitySpec, ...] = (
-    {"id": "document", "call": "Gallica.document", "description": "Create a normalized document handle for a Gallica ARK.", "returns": "Document", "network_service": "none; local handle construction", "parameters": ({"name": "ark", "type": "str", "required": True},), "constraints": ("accepts bare identifiers, ark:/12148/... and canonical Gallica URLs",)},
-    {"id": "periodical", "call": "Gallica.periodical", "description": "Create a periodical handle used to resolve dated issues.", "returns": "Periodical", "network_service": "none; local handle construction", "parameters": ({"name": "ark", "type": "str", "required": True},), "constraints": ("the ARK is normalized before use",)},
-    {"id": "corpus", "call": "Gallica.corpus", "description": "Create an ordered, deduplicated corpus from Gallica ARKs.", "returns": "Corpus", "network_service": "none; local corpus construction", "parameters": ({"name": "arks", "type": "Iterable[str]", "required": True},), "constraints": ("ARKs are normalized and deduplicated while preserving first-seen order",)},
-    {"id": "search", "call": "Gallica.search", "description": "Search Gallica through SRU 1.2 and return one typed result page.", "returns": "SearchResults", "network_service": "SRU 1.2", "parameters": ({"name": "query", "type": "str", "required": True, "description": "SRU/CQL query."}, {"name": "start_record", "type": "int", "required": False, "default": 1}, {"name": "maximum_records", "type": "int", "required": False, "default": 50}), "constraints": ("maximum_records must be between 1 and 50",)},
-    {"id": "categories", "call": "Gallica.categories", "description": "Retrieve typed Gallica search-refinement categories for an SRU/CQL query.", "returns": "Categories", "network_service": "/recherche/sru/gallica/1.0.0/categories", "parameters": ({"name": "query", "type": "str", "required": True, "description": "SRU/CQL query to aggregate."},), "constraints": ("empty queries are rejected", "the service returns at most 20 values per category", "howMany counts are approximate", "some categories are not exhaustive", "raw JSON remains available as raw_json")},
-    {"id": "search_all", "call": "Gallica.search_all", "description": "Iterate lazily over paginated SRU results without manually managing startRecord.", "returns": "Iterator[DublinCoreRecord]", "network_service": "SRU 1.2", "parameters": ({"name": "query", "type": "str", "required": True, "description": "SRU/CQL query."}, {"name": "limit", "type": "int | None", "required": False, "default": None}, {"name": "page_size", "type": "int", "required": False, "default": 50}), "constraints": ("page_size must be between 1 and 50", "limit must be >= 1 when supplied", "results are fetched lazily page by page")},
-    {"id": "document_metadata", "call": "Document.metadata", "description": "Retrieve OAIRecord metadata as typed Dublin Core plus Gallica technical fields.", "returns": "DocumentMetadata", "network_service": "/document/oaidc/gallica/1.0.0/OAIRecord", "parameters": (), "constraints": ("raw XML remains available as raw_xml",)},
-    {"id": "document_pagination", "call": "Document.pagination", "description": "Retrieve the full typed Pagination structure, including logical page labels and document navigation metadata.", "returns": "Pagination", "network_service": "/document/pagination/gallica/1.0.0/Pagination", "parameters": (), "constraints": ("view orders are 1-based", "raw XML remains available as raw_xml")},
-    {"id": "document_page_count", "call": "Document.page_count", "description": "Return the number of image views reported by Gallica Pagination.", "returns": "int", "network_service": "/document/pagination/gallica/1.0.0/Pagination", "parameters": (), "constraints": ("projects Pagination.image_views",)},
-    {"id": "document_toc", "call": "Document.toc", "description": "Retrieve a Gallica table of contents while preserving whether the upstream representation is legacy HTML or TEI XML.", "returns": "TocDocument", "network_service": "/document/tdm/gallica/1.0.0/Toc", "parameters": (), "constraints": ("returns format='html' for legacy TOCs and format='tei' for TEI XML", "raw upstream content is preserved")},
-    {"id": "document_iiif_manifest", "call": "Document.iiif_manifest", "description": "Retrieve the IIIF Presentation manifest with explicit protocol-version detection.", "returns": "IIIFPresentationManifest", "network_service": "IIIF Presentation", "parameters": (), "constraints": ("the SDK detects IIIF Presentation version explicitly", "BnF documentation currently advertises Presentation v2", "the SDK does not normalize v2 manifests into v3", "raw JSON remains available as raw_json")},
-    {"id": "document_text", "call": "Document.text", "description": "Retrieve plain OCR text for a document.", "returns": "str", "network_service": ".texteBrut", "parameters": (), "constraints": ("public quota documented as 5 requests/minute",)},
-    {"id": "content_search", "call": "Document.search_text", "description": "Search within OCR and return one typed ContentSearch page plus the raw payload.", "returns": "ContentSearchResults", "network_service": "/occurence/texte/gallica/1.0.0/ContentSearch or /position/texte/gallica/1.0.0/ContentSearch", "parameters": ({"name": "query", "type": "str", "required": True}, {"name": "page", "type": "int | None", "required": False, "default": None}, {"name": "start_result", "type": "int | None", "required": False, "default": None}), "constraints": ("page and start_result must be >= 1 when supplied", "the public service returns at most 10 items per request", "when page is supplied, OCR word rectangles are returned relative to p_width/p_height", "raw XML remains available as raw_xml")},
-    {"id": "content_search_all", "call": "Document.search_text_all", "description": "Iterate lazily over ContentSearch results without manually managing startResult.", "returns": "Iterator[ContentSearchItem]", "network_service": "/occurence/texte/gallica/1.0.0/ContentSearch or /position/texte/gallica/1.0.0/ContentSearch", "parameters": ({"name": "query", "type": "str", "required": True}, {"name": "page", "type": "int | None", "required": False, "default": None}, {"name": "limit", "type": "int | None", "required": False, "default": None}), "constraints": ("page must be >= 1 when supplied", "limit must be >= 1 when supplied", "pagination is lazy and follows the service's 10-item page cap")},
-    {"id": "page_text", "call": "Page.text", "description": "Retrieve plain OCR text for exactly one Gallica view.", "returns": "str", "network_service": ".texteBrut", "parameters": (), "constraints": ("public quota documented as 5 requests/minute",)},
-    {"id": "page_alto", "call": "Page.alto", "description": "Retrieve raw ALTO XML bytes for one view.", "returns": "bytes", "network_service": "RequestDigitalElement E=ALTO", "parameters": (), "constraints": ("view numbers are 1-based",)},
-    {"id": "page_iiif_info", "call": "Page.iiif_info", "description": "Retrieve typed IIIF Image API info.json metadata for one view.", "returns": "IIIFImageInfo", "network_service": "IIIF Image info.json", "parameters": (), "constraints": ("Image API is distinct from IIIF Presentation", "the SDK detects Image API version from advertised contexts/profiles", "positive width and height are required", "raw JSON remains available as raw_json")},
-    {"id": "page_image", "call": "Page.image", "description": "Retrieve one IIIF image with a conservative default width.", "returns": "bytes", "network_service": "IIIF Image", "parameters": ({"name": "width", "type": "int", "required": False, "default": 1000}, {"name": "fmt", "type": "str", "required": False, "default": "jpg"}), "constraints": ("width must be >= 1", "width > 1000 uses the HD rate bucket", "1000px is the recommended default")},
-    {"id": "periodical_issue", "call": "Periodical.issue", "description": "Resolve a periodical issue for an exact calendar date.", "returns": "Document | None", "network_service": "/date/periodique/gallica/1.0.0/Issues", "parameters": ({"name": "when", "type": "datetime.date", "required": True},), "constraints": ("resolution uses dayOfYear from the Issues response",)},
-    {"id": "corpus_fetch", "call": "Corpus.fetch", "description": "Fetch resumable corpus artifacts with atomic writes and per-artifact failure isolation.", "returns": "CorpusReport", "network_service": "composition of supported SDK primitives", "parameters": ({"name": "output", "type": "str | Path", "required": True}, {"name": "metadata", "type": "bool", "required": False, "default": True}, {"name": "text", "type": "bool", "required": False, "default": False}, {"name": "alto", "type": "bool", "required": False, "default": False}, {"name": "images", "type": "bool", "required": False, "default": False}, {"name": "views", "type": "Iterable[int] | Literal['all'] | None", "required": False, "default": None}, {"name": "image_width", "type": "int", "required": False, "default": 1000}, {"name": "resume", "type": "bool", "required": False, "default": True}), "constraints": ("text, ALTO or images require views: view numbers or 'all'", "text is fetched view by view", "images are stored per width", "resume validates the journal record, byte size and SHA-256", "service failures are recorded per artifact; other exceptions propagate", "one writer per directory")},
+_SRU = "/recherche/sru/gallica/1.0.0/sru"
+_ISSUES = "/date/periodique/gallica/1.0.0/Issues"
+_PAGINATION = "/document/pagination/gallica/1.0.0/Pagination"
+_CONTENT_SEARCH = (
+    "/occurence/texte/gallica/1.0.0/ContentSearch",
+    "/position/texte/gallica/1.0.0/ContentSearch",
+)
+_IIIF_IMAGE = "/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{ark}/f{view}"
+_PRESENTATION = "/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/{ark}"
+
+# (id, call, description, gateway services, constraints)
+_OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "document", "Gallica.document", "Create a handle for one document (no request).", (),
+        ("accepts a bare ARK name, ark:/12148/... or a Gallica or gateway URL",),
+    ),
+    (
+        "periodical", "Gallica.periodical", "Create a handle for a periodical title (no request).",
+        (), ("use the title's ARK (cb...), not an issue ARK",),
+    ),
+    (
+        "corpus", "Gallica.corpus", "Create a resumable corpus from ARKs (no request).", (),
+        ("ARKs are normalized and deduplicated, first-seen order kept",),
+    ),
+    (
+        "search", "Gallica.search", "Run one SRU (CQL) query and return one page of records.",
+        (_SRU,),
+        ("maximum_records between 1 and 50", "an invalid query raises GallicaQueryError or a 500"),
+    ),
+    (
+        "search_all", "Gallica.search_all", "Iterate over every record of an SRU query.", (_SRU,),
+        (
+            "page_size between 1 and 50",
+            "pages are requested lazily",
+            "raises GallicaIncompleteResultsError if the service stops early",
+        ),
+    ),
+    (
+        "categories", "Gallica.categories", "Return refinement categories for an SRU query.",
+        ("/recherche/sru/gallica/1.0.0/categories",),
+        ("counts are approximate", "the service returns at most 20 values per category"),
+    ),
+    (
+        "document_page", "Document.page", "Create a handle for one view of a document (no request).",
+        (), ("view numbers start at 1",),
+    ),
+    (
+        "document_metadata", "Document.metadata", "Return the Dublin Core record of a document.",
+        ("/document/oaidc/gallica/1.0.0/OAIRecord",),
+        ("the raw XML is kept in raw_xml",),
+    ),
+    (
+        "document_pagination", "Document.pagination", "Return the list of views and page labels.",
+        (_PAGINATION,), ("view numbers start at 1",),
+    ),
+    (
+        "document_page_count", "Document.page_count", "Return the number of image views.",
+        (_PAGINATION,), (),
+    ),
+    (
+        "document_toc", "Document.toc", "Return the table of contents (TEI or legacy HTML).",
+        ("/document/tdm/gallica/1.0.0/Toc",), ("the upstream representation is kept",),
+    ),
+    (
+        "document_text", "Document.text", "Return the plain OCR text of the whole document.",
+        ("/texte/brut/gallica/1.0.0/ark:/12148/{ark}.texteBrut",),
+        ("this service is deprecated upstream; prefer Page.text per view", "pages are separated by \\f"),
+    ),
+    (
+        "document_search_text", "Document.search_text", "Search the OCR of one document (one page of hits).",
+        _CONTENT_SEARCH,
+        ("with page=, hits carry word rectangles", "the raw payload is kept in raw_xml"),
+    ),
+    (
+        "document_search_text_all", "Document.search_text_all", "Iterate over every OCR hit in one document.",
+        _CONTENT_SEARCH,
+        ("raises GallicaIncompleteResultsError if the service stops early",),
+    ),
+    (
+        "document_iiif_manifest", "Document.iiif_manifest", "Return the IIIF Presentation 3 manifest.",
+        (f"{_PRESENTATION}/manifest.json",), ("the raw JSON is kept in raw_json",),
+    ),
+    (
+        "page_text", "Page.text", "Return the plain OCR text of one view.",
+        ("/texte/brut/gallica/1.0.0/ark:/12148/{ark}/f{view}.texteBrut",),
+        ("a view without text returns an empty string",),
+    ),
+    (
+        "page_alto", "Page.alto", "Return the ALTO XML of one view, as bytes.",
+        ("/texte/ocr/gallica/1.0.0/RequestDigitalElement",),
+        ("a mislabelled ISO-8859-1 declaration is corrected", "the gateway answers a view without ALTO with HTTP 500 (GallicaServerError, not retryable)"),
+    ),
+    (
+        "page_iiif_alto", "Page.iiif_alto", "Return the ALTO published with the IIIF manifest, as bytes.",
+        (f"{_PRESENTATION}/f{{view}}/alto.xml",), (),
+    ),
+    (
+        "page_iiif_info", "Page.iiif_info", "Return the IIIF Image info.json of one view.",
+        (f"{_IIIF_IMAGE}/info.json",), (),
+    ),
+    (
+        "page_image", "Page.image", "Return one view as an image through IIIF.",
+        (f"{_IIIF_IMAGE}/full/{{width}},/0/default.{{fmt}}",),
+        ("width defaults to 1000 px", "IIIF transfers share a byte budget per minute"),
+    ),
+    (
+        "page_precomputed_image", "Page.precomputed_image", "Return a precomputed image of one view.",
+        ("/image/gallica/1.0.0/ark:/12148/{ark}/f{view}.{size}",),
+        ("size is thumbnail, lowres, medres or highres",),
+    ),
+    (
+        "periodical_years", "Periodical.years", "Return the years for which issues are listed.",
+        (_ISSUES,), (),
+    ),
+    (
+        "periodical_issues", "Periodical.issues", "Return every (date, issue) of one year.",
+        (_ISSUES,), ("listings are cached per client",),
+    ),
+    (
+        "periodical_issues_on", "Periodical.issues_on", "Return every issue published on one date.",
+        (_ISSUES,), (),
+    ),
+    (
+        "periodical_issue", "Periodical.issue", "Return the issue published on one date, or None.",
+        (_ISSUES,), ("raises GallicaError when several issues share the date; use issues_on",),
+    ),
+    (
+        "corpus_fetch", "Corpus.fetch", "Download documents' artifacts into a directory, resumably.",
+        (
+            "/document/oaidc/gallica/1.0.0/OAIRecord",
+            _PAGINATION,
+            "/texte/brut/gallica/1.0.0/ark:/12148/{ark}/f{view}.texteBrut",
+            "/texte/ocr/gallica/1.0.0/RequestDigitalElement",
+            f"{_IIIF_IMAGE}/full/{{width}},/0/default.jpg",
+        ),
+        (
+            "text, ALTO and images need views: view numbers or 'all'",
+            "files are fsynced and journaled one by one; resume checks size and SHA-256",
+            "service errors are recorded per artifact; other exceptions propagate",
+            "one writer per directory",
+        ),
+    ),
 )
 
 
+def _owners() -> dict[str, type]:
+    from .client import Gallica
+    from .corpus import Corpus
+    from .document import Document, Page
+    from .periodical import Periodical
+
+    return {
+        "Gallica": Gallica,
+        "Document": Document,
+        "Page": Page,
+        "Periodical": Periodical,
+        "Corpus": Corpus,
+    }
+
+
+def _annotation(value: object) -> str:
+    if value is inspect.Parameter.empty:
+        return "object"
+    return value if isinstance(value, str) else inspect.formatannotation(value)
+
+
+def _parameters(signature: inspect.Signature) -> tuple[ParameterSpec, ...]:
+    specs: list[ParameterSpec] = []
+    for parameter in signature.parameters.values():
+        if parameter.name in {"self", "cls"}:
+            continue
+        spec: ParameterSpec = {
+            "name": parameter.name,
+            "kind": "keyword" if parameter.kind is parameter.KEYWORD_ONLY else "positional",
+            "type": _annotation(parameter.annotation),
+            "required": parameter.default is inspect.Parameter.empty,
+        }
+        if parameter.default is not inspect.Parameter.empty:
+            spec["default"] = parameter.default
+        specs.append(spec)
+    return tuple(specs)
+
+
 def capabilities() -> tuple[CapabilitySpec, ...]:
-    """Return the stable machine-readable capability description."""
-    return CAPABILITIES
+    """Describe every public operation: call, signature, services and constraints."""
+    owners = _owners()
+    result: list[CapabilitySpec] = []
+    for identifier, call, description, services, constraints in _OPERATIONS:
+        owner_name, method_name = call.split(".")
+        signature = inspect.signature(getattr(owners[owner_name], method_name))
+        result.append(
+            {
+                "id": identifier,
+                "call": call,
+                "description": description,
+                "returns": _annotation(signature.return_annotation),
+                "services": services,
+                "parameters": _parameters(signature),
+                "constraints": constraints,
+            }
+        )
+    return tuple(result)

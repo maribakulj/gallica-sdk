@@ -65,17 +65,13 @@ for failure in report.failures:
 
 Le traitement continue après une erreur ordinaire sur un ARK. Avec `resume=True`, les artefacts déjà présents ne sont pas téléchargés une nouvelle fois.
 
-## Vérifier ce qui est réellement supporté
+## Vérifier ce qui est pris en charge
 
 ```python
-from gallica import capabilities, evidence_freshness, programmable_reference
+from gallica import capabilities
 
-print(programmable_reference()["schema_version"])
-print([item["id"] for item in capabilities()])
-print(evidence_freshness())
+print([item["call"] for item in capabilities()])
 ```
-
-La référence programmable distingue les capacités supportées des comportements non validés. PDF, par exemple, reste volontairement non supporté.
 
 ## Suite
 
