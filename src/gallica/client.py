@@ -383,8 +383,8 @@ class Gallica:
 
     def __init__(
         self,
-        transport: Transport | None = None,
         *,
+        transport: Transport | None = None,
         base_url: str = GATEWAY_URL,
     ) -> None:
         self._routes = Routes(base_url)

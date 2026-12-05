@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in gallica-sdk does not behave as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: Minimal code
+      description: The smallest script that shows the problem, with the ARK used.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened
+      description: Full error with traceback, or the unexpected result. Include `error.status_code` and `error.reference` for a `GallicaHTTPError`.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `python -c "import gallica, sys; print(gallica.__version__, sys.version)"`
+    validations:
+      required: true

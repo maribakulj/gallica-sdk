@@ -32,6 +32,7 @@ from gallica import (
 
 EXPECTED_ROOT_EXPORTS = (
     "CATEGORY_CQL_FIELDS",
+    "DEFAULT_INTERVALS",
     "CapabilitySpec",
     "Categories",
     "CategoryValue",
@@ -186,7 +187,7 @@ def test_typed_result_fields_are_the_audited_release_schema() -> None:
 
 def test_core_constructor_and_factory_shapes_are_stable() -> None:
     assert _parameter_shape(Gallica) == (
-        ("transport", "POSITIONAL_OR_KEYWORD", None),
+        ("transport", "KEYWORD_ONLY", None),
         ("base_url", "KEYWORD_ONLY", "https://openapi.bnf.fr"),
     )
     assert _parameter_shape(Gallica.close) == ()

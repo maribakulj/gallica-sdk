@@ -41,10 +41,11 @@ from .models import (
     TocDocument,
 )
 from .periodical import Periodical
-from .transport import RateLimiter, Transport, shared_rate_limiter
+from .transport import DEFAULT_INTERVALS, RateLimiter, Transport, shared_rate_limiter
 
 __all__ = [
     "CATEGORY_CQL_FIELDS",
+    "DEFAULT_INTERVALS",
     "CapabilitySpec",
     "Categories",
     "CategoryValue",

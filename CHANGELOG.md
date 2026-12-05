@@ -4,9 +4,40 @@ All notable changes to `gallica-sdk` will be documented in this file.
 
 The project follows semantic versioning for public release candidates and releases.
 
-## Unreleased
+## 1.0.0 - Unreleased
 
-No changes yet since `0.2.0rc1`.
+First stable release. Upgrading from 0.2: see [`docs/migration.md`](docs/migration.md).
+
+### Changed
+
+- All requests go through the BnF API gateway (`https://openapi.bnf.fr`) instead of `gallica.bnf.fr`. `Gallica(base_url=...)` selects another gateway instance and is validated.
+- Every error is a typed `GallicaError` subclass: `GallicaConnectionError`, `GallicaHTTPError` (`GallicaNotFoundError`, `GallicaGoneError`, `GallicaAccessError`, `GallicaBlockedError`, `GallicaRateLimitError`, `GallicaServerError`), `GallicaResponseError` (`GallicaQueryError`, `GallicaIncompleteResultsError`). No `httpx` exception escapes. Each error says whether it is `retryable`.
+- Requests are paced by default with a thread-safe limiter shared by the whole process: a global interval plus one interval per service, and a byte budget per minute for IIIF images. `Retry-After` is honoured up to `max_retry_wait`. HTTP 500 is no longer retried.
+- `Gallica(transport=...)` is keyword-only.
+- `Page.text()` returns plain text for one view (`""` when the view has no text); `Document.text()` separates pages with `\f`.
+- `Document.iiif_manifest()` returns the gateway's IIIF Presentation 3 manifest.
+- `Corpus.fetch()`: text is fetched view by view and needs `views` like ALTO and images; `views="all"` reads the pagination first; images are named by width; each file is fsynced and recorded in an `artifacts.jsonl` journal before the next request; resume checks size and SHA-256; one writer per directory (`CorpusLockedError`); only service errors are recorded per artifact. `CorpusItemResult.text_path` became `text_paths`. Corpora written by 0.2 are not resumed.
+- `capabilities()` is derived from the code (signatures, types, defaults) and lists the gateway services and constraints of each operation.
+
+### Added
+
+- `Page.iiif_alto()` and `Page.precomputed_image(size)`.
+- `Periodical.years()`, `Periodical.issues(year)` and `Periodical.issues_on(date)`.
+- `Transport`, `RateLimiter`, `shared_rate_limiter` and `DEFAULT_INTERVALS` exported from `gallica`.
+- Offline tests replaying real gateway responses, runnable examples tested offline, and a weekly live test workflow against the gateway.
+
+### Fixed
+
+- SRU diagnostics, missing record counts and records beyond the announced total raise instead of returning partial results; `search_all()` and `search_text_all()` raise `GallicaIncompleteResultsError` when the service stops early.
+- An OAIRecord answer about another document than the one requested raises `GallicaResponseError`; a record without Dublin Core raises instead of returning empty metadata.
+- ARK normalization rejects words such as `"hello"` or `"services"` and accepts gateway URLs.
+- `Periodical.issue()` raises when several issues share a date instead of returning the first.
+- Corpus `views` accept integers only (not `True` or `2.5`).
+- ALTO with a wrong `ISO-8859-1` declaration over UTF-8 content is corrected.
+
+### Removed
+
+- The programmable reference, operational contracts and live evidence layer: `programmable_reference()`, `ReferenceSpec`, `operational_contract()`, `operational_contracts()`, `OperationalContract`, `evidence()`, `capability_evidence()`, `evidence_freshness()`, `build_evidence_attestation()`, `load_evidence_attestation()` and their types; the `gallica reference` and `gallica contract` commands.
 
 ## 0.2.0rc1 - 2026-09-08
 

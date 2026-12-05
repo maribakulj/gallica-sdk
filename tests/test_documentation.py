@@ -23,6 +23,8 @@ EXPECTED_DOCS = (
     "docs/public-api.md",
     "docs/agents.md",
     "docs/releasing.md",
+    "docs/migration.md",
+    "docs/repository-governance.md",
 )
 
 EXPECTED_NOTEBOOKS = (
