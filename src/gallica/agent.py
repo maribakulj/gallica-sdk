@@ -106,7 +106,11 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "document_search_text", "Document.search_text", "Search the OCR of one document (one page of hits).",
         _CONTENT_SEARCH,
-        ("with page=, hits carry word rectangles", "the raw payload is kept in raw_xml"),
+        (
+            "item.view is the view number of item.page_id ('PAG_64' -> 64)",
+            "page= takes a view number; only then do hits carry word rectangles and alto_id",
+            "the raw payload is kept in raw_xml",
+        ),
     ),
     (
         "document_search_text_all", "Document.search_text_all", "Iterate over every OCR hit in one document.",
@@ -131,7 +135,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "page_alto", "Page.alto", "Return the ALTO XML of one view, as bytes.",
         ("/texte/ocr/gallica/1.0.0/RequestDigitalElement",),
-        ("a mislabelled ISO-8859-1 declaration is corrected", "the gateway answers a view without ALTO with HTTP 500 (GallicaServerError, not retryable)"),
+        ("a mislabelled ISO-8859-1 declaration is corrected", "the gateway answers a view without ALTO, or one that does not exist, with HTTP 500 (GallicaServerError, not retryable)"),
     ),
     (
         "page_iiif_alto", "Page.iiif_alto", "Return the ALTO published with the IIIF manifest, as bytes.",

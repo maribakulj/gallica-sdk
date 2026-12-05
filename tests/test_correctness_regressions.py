@@ -315,3 +315,14 @@ def test_issue_listings_cache_is_bounded() -> None:
     assert len(gallica._issues_cache) == 64
     assert calls.count("1869") == 1
     assert calls.count("1800") == 2
+
+
+@pytest.mark.parametrize(
+    ("page_id", "view"),
+    [("PAG_64", 64), ("PAG_00000010", 10), ("PAG_0", None), ("PAG_x", None), ("F64", None), (None, None)],
+)
+def test_content_search_item_view_is_the_number_of_its_page_id(page_id: str | None, view: int | None) -> None:
+    from gallica import ContentSearchItem
+
+    item = ContentSearchItem(page_id=page_id, content_html=None, alto_id=None, score=None)
+    assert item.view == view
