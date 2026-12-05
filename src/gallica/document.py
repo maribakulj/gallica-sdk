@@ -87,8 +87,8 @@ class Document:
     ) -> Iterator[ContentSearchItem]:
         """Iterate lazily over ContentSearch results using ``startResult`` pagination."""
         check_text("query", query)
-        check_optional_int("page", page)
-        check_optional_int("limit", limit)
+        page = check_optional_int("page", page)
+        limit = check_optional_int("limit", limit)
         return self._search_text_all(query, page=page, limit=limit)
 
     def _search_text_all(

@@ -47,7 +47,7 @@ First stable release. Upgrading from 0.2: see [`docs/migration.md`](docs/migrati
 - `capabilities()` describes `SearchResults.write_jsonl`; `gallica --version`.
 - Docs: `Document.text()` skips views without text, so its pieces do not match view numbers.
 - Integer arguments accept any integer type (`numpy.int64` from a DataFrame included), never `bool`, floats or strings; `Corpus.fetch()` raises `TypeError` for views or `image_width` of the wrong type; a pandas `NaT` date raises `ValueError`.
-- `search_all()` and `search_text_all()` compare each page with the previous one only, so memory stays bounded on long traversals.
+- `search_all()` and `search_text_all()` compare each page with the previous one only, so memory stays bounded on long traversals; a repetition of an older, non-adjacent page is no longer detected.
 
 ### Removed
 

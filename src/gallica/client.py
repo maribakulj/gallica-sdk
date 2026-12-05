@@ -428,8 +428,8 @@ class Gallica:
         maximum_records: int = 50,
     ) -> SearchResults:
         check_text("query", query)
-        check_int("start_record", start_record)
-        check_int("maximum_records", maximum_records, maximum=50)
+        start_record = check_int("start_record", start_record)
+        maximum_records = check_int("maximum_records", maximum_records, maximum=50)
         response = self._transport.get(
             self._routes.sru,
             params={
@@ -461,8 +461,8 @@ class Gallica:
         page_size: int = 50,
     ) -> Iterator[DublinCoreRecord]:
         check_text("query", query)
-        check_optional_int("limit", limit)
-        check_int("page_size", page_size, maximum=50)
+        limit = check_optional_int("limit", limit)
+        page_size = check_int("page_size", page_size, maximum=50)
         return self._search_all(query, limit=limit, page_size=page_size)
 
     def _search_all(
@@ -571,8 +571,8 @@ class Gallica:
         start_result: int | None = None,
     ) -> ContentSearchResults:
         check_text("query", query)
-        check_optional_int("page", page)
-        check_optional_int("start_result", start_result)
+        page = check_optional_int("page", page)
+        start_result = check_optional_int("start_result", start_result)
         params = {"ark": self._ark_param(ark), "query": query}
         url = self._routes.content_search_occurrences
         if page is not None:
@@ -629,7 +629,7 @@ class Gallica:
         return tuple(sorted(set(years)))
 
     def _issues_for_year(self, ark: str, year: int) -> tuple[tuple[date, str], ...]:
-        check_int("year", year, maximum=9999)
+        year = check_int("year", year, maximum=9999)
         key = (normalize_ark(ark), year)
         with self._issues_cache_lock:
             cached = self._issues_cache.get(key)
@@ -693,8 +693,8 @@ class Gallica:
         width: int = 1000,
         fmt: str = "jpg",
     ) -> bytes:
-        check_int("view", view)
-        check_int("width", width)
+        view = check_int("view", view)
+        width = check_int("width", width)
         if not isinstance(fmt, str):
             raise TypeError(f"fmt must be a string, not {type(fmt).__name__}")
         if not re.fullmatch(r"[A-Za-z0-9]+", fmt):
