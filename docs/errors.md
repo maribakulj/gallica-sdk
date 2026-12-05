@@ -67,7 +67,7 @@ for item in report.failures:
 
 Chaque échec conserve donc le même fingerprint de requête que celui qui aurait identifié un artefact réussi, ainsi que ses paramètres et la version du SDK. Le manifest JSONL ajoute également `_manifest_version`, `_sdk_version` et `_written_at`. Un échec d'image à 800 px n'est plus historiquement indiscernable d'un échec à 3000 px, prouesse jusque-là réservée aux journaux qui détestent leurs lecteurs.
 
-`report.retryable` renvoie les items en erreur qui contiennent au moins une panne classée comme transitoire. Cette classification est volontairement conservatrice : erreurs de transport `httpx` et statuts HTTP `429`, `500`, `502`, `503`, `504` sont retryables ; une erreur sémantique ou locale n'est pas automatiquement rejouable.
+`report.retryable` renvoie les items en erreur qui contiennent au moins une panne classée comme transitoire. Sont classées passagères : les erreurs de connexion et les statuts HTTP `429`, `502`, `503` et `504`. Une réponse `500` de la passerelle (vue absente, requête invalide) ne change pas en réessayant ; une erreur de contenu ou une erreur locale non plus.
 
 Les interruptions système ne sont pas absorbées. Le manifest, les écritures atomiques et les checksums permettent ensuite de reprendre le traitement sans approuver automatiquement un fichier présent sur disque.
 

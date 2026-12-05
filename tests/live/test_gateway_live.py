@@ -9,12 +9,11 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
-from datetime import date
 from pathlib import Path
 
 import pytest
 
-from gallica import Gallica, GallicaServerError, RateLimiter, Transport
+from gallica import Gallica, GallicaError, GallicaServerError, RateLimiter, Transport
 from gallica.transport import DEFAULT_INTERVALS
 
 pytestmark = pytest.mark.live
@@ -146,8 +145,14 @@ def test_periodical_issues(gallica: Gallica) -> None:
     first_day, first_issue = issues[0]
     assert first_day.year == 1840
     assert first_issue.ark.startswith("bpt6k")
-    assert first_issue.ark in [document.ark for document in periodical.issues_on(first_day)]
-    assert periodical.issue(date(1840, 1, 1)) is None or first_day == date(1840, 1, 1)
+    editions = periodical.issues_on(first_day)
+    assert first_issue.ark in [document.ark for document in editions]
+    if len(editions) == 1:
+        issue = periodical.issue(first_day)
+        assert issue is not None and issue.ark == first_issue.ark
+    else:
+        with pytest.raises(GallicaError, match="issues were published"):
+            periodical.issue(first_day)
 
 
 def test_corpus_fetch_and_resume(gallica: Gallica, tmp_path: Path) -> None:
