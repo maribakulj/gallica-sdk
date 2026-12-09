@@ -18,6 +18,7 @@ from gallica.limiting import (
     BYTE_WINDOW_SECONDS,
     LimiterBackend,
     MemoryLimiterBackend,
+    Reservation,
     SQLiteLimiterBackend,
 )
 from gallica.transport import RateLimiter
@@ -159,12 +160,50 @@ def test_byte_budget_waits_for_the_window(name: str) -> None:
     _with_backend(name, check)
 
 
+class _Recording:
+    """Backend wrapper that records the slot of every reservation: the moment the
+    backend read (its clock) plus the wait it returned. Unlike the time a process
+    wakes up, the slot does not depend on how the system schedules the processes."""
+
+    def __init__(self, inner: LimiterBackend, moments: list[float], slots: list[float]) -> None:
+        self.inner, self.moments, self.slots = inner, moments, slots
+
+    def reserve(
+        self, keys: tuple[str, ...], intervals: dict[str, float], byte_budget: int | None
+    ) -> Reservation:
+        reservation = self.inner.reserve(keys, intervals, byte_budget)
+        self.slots.append(self.moments[-1] + reservation.wait)
+        return reservation
+
+    def admitted(self, epoch: int) -> bool:
+        return self.inner.admitted(epoch)
+
+    def cooldown(self, seconds: float) -> None:
+        self.inner.cooldown(seconds)
+
+    def pause_remaining(self) -> float:
+        return self.inner.pause_remaining()
+
+    def record_transfer(self, size: int) -> None:
+        self.inner.record_transfer(size)
+
+
 def _worker(path: str, rounds: int, queue: multiprocessing.Queue) -> None:  # type: ignore[type-arg]
-    backend = SQLiteLimiterBackend(path)
-    limiter = RateLimiter({"global": 0.05}, image_bytes_per_minute=None, backend=backend)
+    moments: list[float] = []
+
+    def clock() -> float:
+        moments.append(time.time())
+        return moments[-1]
+
+    backend = SQLiteLimiterBackend(path, clock=clock)
+    slots: list[float] = []
+    limiter = RateLimiter(
+        {"global": 0.05}, image_bytes_per_minute=None, backend=_Recording(backend, moments, slots)
+    )
     for _ in range(rounds):
         limiter.acquire("document")
-        queue.put(time.time())
+    for slot in slots:
+        queue.put(slot)
     backend.close()
 
 
@@ -175,14 +214,15 @@ def test_processes_share_the_sqlite_limit(tmp_path: Path) -> None:
     workers = [context.Process(target=_worker, args=(path, 8, queue)) for _ in range(4)]
     for worker in workers:
         worker.start()
-    departures = sorted(queue.get(timeout=60) for _ in range(32))
+    slots = sorted(queue.get(timeout=60) for _ in range(32))
     for worker in workers:
         worker.join(timeout=60)
-    gaps = [b - a for a, b in itertools.pairwise(departures)]
-    # Unshared, four processes would leave together; shared, 0.05 s apart. The
-    # tolerance covers the time between admission and the timestamp.
-    assert min(gaps) >= 0.05 - 0.01, min(gaps)
-    assert departures[-1] - departures[0] >= 31 * 0.05 - 0.05
+    gaps = [b - a for a, b in itertools.pairwise(slots)]
+    # Unshared, the four processes would reserve the same slots; shared, the 32
+    # slots are 0.05 s apart, whatever the scheduling of the processes. A wall-clock
+    # timestamp (about 1.8e9 s) carries about 2.4e-7 s of rounding: 1e-4 s of tolerance.
+    assert min(gaps) >= 0.05 - 1e-4, min(gaps)
+    assert slots[-1] - slots[0] >= 31 * 0.05 - 1e-4
 
 
 def test_rate_limiter_takes_one_clock(tmp_path: Path) -> None:
