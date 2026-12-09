@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import csv
+import hashlib
+import io
 import json
 from pathlib import Path
 
@@ -11,7 +14,7 @@ from gateway_replay import Replay
 
 from gallica import Gallica, Transport
 from gallica.corpus import JOURNAL_NAME
-from gallica.export import ExportError, export_bag
+from gallica.export import CSV_COLUMNS, ExportError, export_bag, export_csv
 
 LICENSE = "http://rightsstatements.org/vocab/NoC-NC/1.0/"
 
@@ -43,6 +46,7 @@ def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
         p.relative_to(bag).as_posix() for p in (bag / "data").rglob("*") if p.is_file()
     )
     assert payload == [
+        "data/artifacts.csv",
         "data/artifacts.jsonl",
         "data/documents/bpt6k5738219s/metadata.json",
         "data/documents/bpt6k5738219s/pages/10/alto.xml",
@@ -50,11 +54,11 @@ def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
         "data/documents/bpt6k5738219s/pagination.xml",
         "data/ro-crate-metadata.json",
     ]
-    for name in payload[1:-1]:
+    for name in payload[2:-1]:
         assert (bag / name).read_bytes() == (corpus / name.removeprefix("data/")).read_bytes()
     info = (bag / "bag-info.txt").read_text()
     size = sum((bag / name).stat().st_size for name in payload)
-    assert f"Payload-Oxum: {size}.6\n" in info
+    assert f"Payload-Oxum: {size}.7\n" in info
     graph = {
         entity["@id"]: entity
         for entity in json.loads((bag / "data" / "ro-crate-metadata.json").read_text())["@graph"]
@@ -69,7 +73,7 @@ def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
     assert graph["#author"]["@type"] == "Person" and graph["#publisher"]["@type"] == "Organization"
     journal = [json.loads(line) for line in (bag / "data" / JOURNAL_NAME).read_text().splitlines()]
     assert [line["path"] for line in journal] == [
-        name.removeprefix("data/") for name in payload[1:-1]
+        name.removeprefix("data/") for name in payload[2:-1]
     ]
 
 
@@ -129,3 +133,40 @@ def test_refusals(corpus: Path, tmp_path: Path) -> None:
         )
     with pytest.raises(ValueError, match="license_url"):
         export_bag(corpus, tmp_path / "out", title="t", description="d", license_url=" ")
+
+
+def test_rights_and_source_of_each_document(corpus: Path, tmp_path: Path) -> None:
+    bag = _export(corpus, tmp_path)
+    graph = {
+        entity["@id"]: entity
+        for entity in json.loads((bag / "data" / "ro-crate-metadata.json").read_text())["@graph"]
+    }
+    document = graph["https://gallica.bnf.fr/ark:/12148/bpt6k5738219s"]
+    assert document["name"].startswith("La plage d'Etretat")
+    assert document["copyrightNotice"] == "domaine public | public domain"
+    assert document["creditText"].startswith("Bibliothèque nationale de France")
+    assert graph["artifacts.csv"]["encodingFormat"] == "text/csv"
+
+    rows = list(csv.DictReader(io.StringIO((bag / "data" / "artifacts.csv").read_text())))
+    assert tuple(rows[0]) == CSV_COLUMNS
+    assert [row["kind"] for row in rows] == ["metadata", "alto", "text", "pagination"]
+    alto = rows[1]
+    assert (alto["view"], alto["width"], alto["rights"]) == ("10", "", "domaine public | public domain")
+    assert alto["sha256"] == hashlib.sha256(
+        (corpus / "documents/bpt6k5738219s/pages/10/alto.xml").read_bytes()
+    ).hexdigest()
+    assert alto["run_id"] and alto["version"] == "2018-04-26"
+
+
+def test_export_csv_alone(corpus: Path, tmp_path: Path) -> None:
+    table = tmp_path / "corpus.csv"
+    report = export_csv(corpus, table)
+    assert report.artifacts == 4 and report.path == str(table)
+    bag = _export(corpus, tmp_path)
+    assert table.read_bytes() == (bag / "data" / "artifacts.csv").read_bytes()
+    with pytest.raises(ExportError, match="already exists"):
+        export_csv(corpus, table)
+    (corpus / "documents/bpt6k5738219s/pages/10/text.txt").write_text("autre", encoding="utf-8")
+    with pytest.raises(ExportError, match="does not match"):
+        export_csv(corpus, tmp_path / "other.csv")
+    assert not (tmp_path / "other.csv").exists()

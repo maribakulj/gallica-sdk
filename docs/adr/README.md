@@ -11,3 +11,4 @@ Chaque décision structurante est consignée ici : contexte, décision, conséqu
 | [0005](0005-dataclasses-sans-pydantic.md) | Dataclasses figées, sans pydantic | accepté |
 | [0006](0006-sortie-cli.md) | Une enveloppe JSON par appel de la CLI | accepté |
 | [0007](0007-etat-partage-du-limiteur.md) | L'état du limiteur dans un backend : mémoire, fichier SQLite ou Redis | accepté |
+| [0008](0008-stockage-du-corpus.md) | Stockage du corpus : arborescence lisible, journal et index, sans blobs ni migration | accepté |

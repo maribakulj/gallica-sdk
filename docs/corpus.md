@@ -185,7 +185,7 @@ report.plan_id
 
 `CorpusItemResult` : `ark`, `status`, `metadata_path`, `text_paths`, `alto_paths`, `image_paths`, `artifacts` (des `CorpusArtifactRecord`), `failure_details` (des `CorpusArtifactFailure`), `error`.
 
-## Export : BagIt et RO-Crate
+## Exports : BagIt et RO-Crate, CSV
 
 ```python
 from gallica.export import export_bag
@@ -203,7 +203,11 @@ export_bag(
 
 ou `gallica export corpus-etretat corpus-etretat-bag --title … --description … --license …`.
 
-Le résultat est un sac [BagIt 1.0](https://www.rfc-editor.org/rfc/rfc8493) (manifestes SHA-256 et SHA-512, `bag-info.txt` avec `Payload-Oxum`) dont le dossier `data/` est un [RO-Crate 1.1](https://w3id.org/ro/crate/1.1) : les fichiers du corpus, `artifacts.jsonl` (le journal des artefacts exportés) et `ro-crate-metadata.json`. Le crate décrit chaque fichier (type de média, taille, date de récupération, `contentUrl` : l'adresse exacte interrogée), le document Gallica dont il provient (permalien et ARK), et une action de récupération qui relie le SDK, sa version, les documents et les fichiers.
+Le résultat est un sac [BagIt 1.0](https://www.rfc-editor.org/rfc/rfc8493) (manifestes SHA-256 et SHA-512, `bag-info.txt` avec `Payload-Oxum`) dont le dossier `data/` est un [RO-Crate 1.1](https://w3id.org/ro/crate/1.1) : les fichiers du corpus, `artifacts.jsonl` (le journal des artefacts exportés), `artifacts.csv` (la même liste en table) et `ro-crate-metadata.json`. Le crate décrit chaque fichier (type de média, taille, date de récupération, `contentUrl` : l'adresse exacte interrogée), le document Gallica dont il provient (permalien, ARK, titre, droits et source), et une action de récupération qui relie le SDK, sa version, les documents et les fichiers.
+
+**Droits et source, par document.** Les droits des documents Gallica varient : domaine public, documents sous droits, documents de partenaires. Chaque export reprend, pour chaque document, son `dc:rights` (souvent une mention par langue, séparées par ` | `) et son `dc:source` tels que les donne la notice stockée, sans les résumer : dans le crate, `copyrightNotice` et `creditText` de l'entité du document (termes schema.org ajoutés au contexte RO-Crate 1.1 par leur IRI) ; dans la table, les colonnes `rights` et `source`.
+
+**Table CSV seule.** `export_csv(corpus, "corpus.csv")` (ou `gallica export-csv corpus corpus.csv`) écrit la table sans copier les fichiers : une ligne par artefact, avec `ark`, `kind`, `view`, `width`, `path`, `media_type`, `size`, `sha256`, `source_url`, `retrieved_at`, `run_id`, `version`, `title`, `rights` et `source`. Chaque fichier est d'abord comparé au journal, comme pour le sac.
 
 Garanties :
 

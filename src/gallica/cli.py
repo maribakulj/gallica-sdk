@@ -16,7 +16,7 @@ from .agent import capabilities
 from .client import Gallica
 from .corpus import Corpus, CorpusLockedError
 from .exceptions import GallicaError, GallicaIdentityError
-from .export import ExportError, export_bag
+from .export import ExportError, export_bag, export_csv
 from .models import DublinCoreRecord, SearchResults
 
 #: Exit codes, documented in docs/cli.md.
@@ -42,6 +42,7 @@ COMMANDS: dict[str, str | None] = {
     "years": "periodical_years",
     "issues": "periodical_issues",
     "export": None,
+    "export-csv": None,
     "corpus-status": "corpus_status",
 }
 
@@ -191,6 +192,13 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--author", help="Person who made the corpus.")
     export.add_argument("--publisher", help="Organization that publishes the corpus.")
 
+    table = subparsers.add_parser(
+        "export-csv",
+        help="Write the artifacts of a corpus as one CSV table, with rights (no request).",
+    )
+    table.add_argument("corpus", help="Corpus directory written by Corpus.fetch.")
+    table.add_argument("destination", help="CSV file to create.")
+
     status = subparsers.add_parser(
         "corpus-status",
         help="Expected against stored artifacts of a corpus directory (no request).",
@@ -213,6 +221,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             warnings.simplefilter("always")
             if args.command == "capabilities":
                 data: object = capabilities()
+            elif args.command == "export-csv":
+                data = export_csv(args.corpus, args.destination)
             elif args.command == "corpus-status":
                 data = Corpus.status(args.corpus, verify=bool(args.verify))
             elif args.command == "export":
