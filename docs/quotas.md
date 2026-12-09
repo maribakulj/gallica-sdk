@@ -110,6 +110,19 @@ Une page de blocage anti-robot lève `GallicaBlockedError` ; une autre réponse 
 
 Le texte brut (`.texteBrut`) est du texte simple où `<br/>` marque les fins de ligne ; le SDK le convertit en texte ordinaire.
 
+## Ce que mesure le réseau public
+
+Le workflow `mesures` (à la main ou chaque mois, depuis GitHub Actions) compare la passerelle à sa documentation publique en une vingtaine de requêtes espacées. Relevé du 9 décembre 2026, sur la vue 10 de `bpt6k5738219s` (1252 × 2103) :
+
+- `max` et `pct:100` rendent 626 × 1051 : la moitié de chaque côté, **arrondie à l'entier inférieur** (2103 / 2 = 1051,5) ; c'est le `max` = `pct:50` publié ;
+- une hauteur demandée au-delà de 1500 px (`,2103`) est ramenée à 1500 (893 × 1500) ; une largeur native (`1252,`) est servie telle quelle, en 1252 × 2103, alors que la hauteur dépasse 1500 px : le plafond observé porte sur la dimension demandée. Le SDK s'en tient au plafond publié, de 1500 px **par côté** ;
+- `info.json` déclare `maxWidth` 1252, `maxHeight` 2103 et `maxArea` 2 632 956 : les dimensions natives, sans les plafonds publiés ;
+- les images précalculées mesurent 114 × 192 (`thumbnail`), 228 × 414 (`lowres`), 457 × 798 (`medres`) et 914 × 1566 (`highres`) pour cette vue : elles ne suivent pas exactement ses proportions, et `highres` dépasse 1500 px ;
+- Pagination ne renvoie ni `ETag` ni `Last-Modified` : aucun moyen de savoir sans la relire si une réponse a changé ;
+- SRU : `recordPosition` commence à 0 dans chaque page (contrairement à SRU 1.2), `nextRecordPosition` est absolu ; avec `collapsing=true`, `numberOfRecords` compte les notices regroupées (311) et `numberOfRecordsDecollapser` toutes (377).
+
+Ces faits sont des observations, pas des garanties : le rapport mensuel dira s'ils changent.
+
 ## Ce que le SDK ne fait pas
 
 - pas de parallélisme ;

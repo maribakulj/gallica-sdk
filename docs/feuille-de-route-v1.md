@@ -461,7 +461,7 @@ Total : **environ 5 à 6 mois**.
 ## 7. Décisions ouvertes
 
 - **Gouvernance** : organisation de publication, nom du paquet, licence, mainteneurs, canal de support. Hors du périmètre technique de ce document.
-- **Mesures à faire sur l'API publique** (job A4) : ce que déclare `info.json` sous les limites ; format de `Retry-After` ; en-têtes de version (`ETag`, `Last-Modified`) ; valeurs de `collapsing` ; limite de pagination profonde du SRU ; dimensions des images précalculées ; motif `alto.<n>` selon les préfixes d'ARK ; présence du caractère de vérification NOID.
+- **Mesures sur l'API publique** (job A4, premier relevé le 9 décembre 2026, voir quotas.md) : *faites* — ce que déclare `info.json` (dimensions natives, sans plafond), en-têtes de version (absents sur Pagination), valeurs de `collapsing`, dimensions des images précalculées, arrondi de `max` (entier inférieur) ; *restent* — format de `Retry-After` (le job ne provoque jamais de 429), limite de pagination profonde du SRU, motif `alto.<n>` selon les préfixes d'ARK, présence du caractère de vérification NOID (banc documentaire A3).
 - **Questions à `api@bnf.fr`**, si les mesures ne suffisent pas : définition de `nqamoyen` ; sens de `recordPosition` à partir de 0 ; existence d'un indice de ré-océrisation.
 
 ---
