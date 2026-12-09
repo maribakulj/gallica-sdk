@@ -7,17 +7,26 @@ import json
 import sys
 import warnings
 from collections.abc import Mapping, Sequence
-from dataclasses import fields, is_dataclass
-from datetime import UTC, date, datetime, timedelta
-from enum import Enum
+from datetime import UTC, datetime, timedelta
 
 from ._version import __version__
 from .agent import capabilities
 from .client import Gallica
-from .corpus import Corpus, CorpusLockedError
+from .corpus import Corpus, CorpusLockedError, CorpusStatusReport
 from .exceptions import GallicaError, GallicaIdentityError
-from .export import ExportError, export_bag, export_csv
-from .models import DublinCoreRecord, SearchResults
+from .export import ExportError, ExportReport, export_bag, export_csv
+from .geometry import Evidence
+from .identity import IdentityEvidence
+from .models import (
+    Categories,
+    DocumentMetadata,
+    IIIFImageInfo,
+    IIIFPresentationManifest,
+    Pagination,
+    SearchResults,
+    TocDocument,
+)
+from .schema import JSON_SCHEMA_DIALECT, to_json, type_schema
 
 #: Exit codes, documented in docs/cli.md.
 EXIT_OK = 0
@@ -46,12 +55,27 @@ COMMANDS: dict[str, str | None] = {
     "corpus-status": "corpus_status",
 }
 
-_RAW_FIELDS = frozenset({"raw_xml", "raw_json", "raw"})
-#: Left out even with ``--raw``: bytes have no faithful JSON form, and
-#: ``raw_content`` is the byte-exact copy of ``raw_xml``, which ``--raw`` gives.
-_BYTES_FIELDS = frozenset({"raw_content"})
-#: ``records`` duplicates ``items``, which adds position, ARK and extra data.
-_DUPLICATES: dict[type, frozenset[str]] = {SearchResults: frozenset({"records"})}
+#: Capabilities without a command, and why: the parity test checks that every
+#: capability has a command or a reason here (roadmap G).
+NOT_IN_CLI: dict[str, str] = {
+    "document": "a handle: every document command takes the ARK",
+    "periodical": "a handle: years and issues take the ARK",
+    "corpus": "a handle: corpus commands take the directory",
+    "document_page": "a handle: page commands take the view",
+    "search_all": "an unbounded walk: use search with --start-record, or the Python API",
+    "document_text": "deprecated by the BnF: use text, view by view",
+    "document_search_text": "positions are given per view by evidence",
+    "document_search_text_all": "an unbounded walk: use evidence per view, or the Python API",
+    "page_alto": "bytes: the Python API or the corpus store them",
+    "page_iiif_alto": "bytes: the Python API stores them",
+    "page_image": "bytes: the Python API or the corpus store them",
+    "page_precomputed_image": "bytes: the Python API stores them",
+    "search_results_write_jsonl": "writes a file from Python results",
+    "periodical_issues_on": "issues gives every issue of a year",
+    "periodical_issue": "issues gives every issue of a year",
+    "corpus_fetch": "a long download: the Python API reports per document",
+    "corpus_fetch_iter": "a long download: the Python API reports per document",
+}
 
 
 def _bounded_records(value: str) -> int:
@@ -69,28 +93,7 @@ def _positive_int(value: str) -> int:
 
 
 def _jsonable(value: object, *, raw: bool) -> object:
-    if is_dataclass(value) and not isinstance(value, type):
-        if isinstance(value, DublinCoreRecord):
-            return value.as_dict()
-        skipped = _DUPLICATES.get(type(value), frozenset()) | _BYTES_FIELDS
-        if not raw:
-            skipped |= _RAW_FIELDS
-        return {
-            item.name: _jsonable(getattr(value, item.name), raw=raw)
-            for item in fields(value)
-            if item.name not in skipped
-        }
-    if isinstance(value, Enum):
-        return value.value
-    if isinstance(value, Mapping):
-        return {str(key): _jsonable(item, raw=raw) for key, item in value.items()}
-    if isinstance(value, (tuple, list)):
-        return [_jsonable(item, raw=raw) for item in value]
-    if isinstance(value, (date, datetime)):
-        return value.isoformat()
-    if value is None or isinstance(value, (str, int, float, bool)):
-        return value
-    return str(value)
+    return to_json(value, raw=raw)
 
 
 def _dump(payload: object, *, pretty: bool) -> None:
@@ -320,3 +323,152 @@ def _run(gallica: Gallica, args: argparse.Namespace) -> object:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# Output schema -------------------------------------------------------------------
+
+_ARK = {"type": "string"}
+
+
+def _object(**properties: Mapping[str, object]) -> dict[str, object]:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+def _data_schemas(defs: dict[str, object]) -> dict[str, dict[str, object]]:
+    """The schema of ``data`` for each command."""
+    integer: dict[str, object] = {"type": "integer"}
+    string: dict[str, object] = {"type": "string"}
+    return {
+        "capabilities": {"type": "array", "items": {"type": "object"}},
+        "search": type_schema(SearchResults, defs),
+        "categories": type_schema(Categories, defs),
+        "metadata": type_schema(DocumentMetadata, defs),
+        "page-count": _object(ark=_ARK, page_count=integer),
+        "pagination": type_schema(Pagination, defs),
+        "toc": type_schema(TocDocument, defs),
+        "iiif-manifest": type_schema(IIIFPresentationManifest, defs),
+        "iiif-info": type_schema(IIIFImageInfo, defs),
+        "text": _object(ark=_ARK, view=integer, text=string),
+        "evidence": _object(
+            ark=_ARK,
+            view=integer,
+            query=string,
+            evidence={"type": "array", "items": type_schema(Evidence, defs)},
+        ),
+        "years": _object(ark=_ARK, years={"type": "array", "items": integer}),
+        "issues": _object(
+            ark=_ARK,
+            year=integer,
+            issues={
+                "type": "array",
+                "items": _object(date={"type": "string", "format": "date"}, ark=_ARK),
+            },
+        ),
+        "export": type_schema(ExportReport, defs),
+        "export-csv": type_schema(ExportReport, defs),
+        "corpus-status": type_schema(CorpusStatusReport, defs),
+    }
+
+
+def output_schema() -> dict[str, object]:
+    """JSON Schema (2020-12) of everything the command line prints on stdout."""
+    defs: dict[str, object] = {}
+    data = _data_schemas(defs)
+    identity = {"anyOf": [{"type": "null"}, type_schema(IdentityEvidence, defs)]}
+    nullable_string = {"type": ["string", "null"]}
+    success = {
+        "type": "object",
+        "required": ["ok", "command", "data", "identity", "provenance", "warnings"],
+        "properties": {
+            "ok": {"const": True},
+            "command": {"enum": list(COMMANDS)},
+            "data": {},
+            "identity": identity,
+            "provenance": _object(
+                sdk_version={"type": "string"},
+                gateway=nullable_string,
+                retrieved_at={"type": "string", "format": "date-time"},
+            ),
+            "warnings": {"type": "array", "items": {"type": "string"}},
+        },
+        "additionalProperties": False,
+        "allOf": [
+            {
+                "if": {"properties": {"command": {"const": command}}},
+                "then": {"properties": {"data": schema}},
+            }
+            for command, schema in data.items()
+        ],
+    }
+    failure = _object(
+        ok={"const": False},
+        error=_object(
+            type={"type": "string"},
+            message={"type": "string"},
+            retryable={"type": "boolean"},
+            status={"type": ["integer", "null"]},
+            reference=nullable_string,
+            not_before={"anyOf": [{"type": "null"}, {"type": "string", "format": "date-time"}]},
+        ),
+    )
+    return {
+        "$schema": JSON_SCHEMA_DIALECT,
+        "title": "Output of the gallica command line",
+        "oneOf": [{"$ref": "#/$defs/success"}, {"$ref": "#/$defs/failure"}],
+        "$defs": {"success": success, "failure": failure, **defs},
+    }
+
+
+def mcp_tools() -> list[dict[str, object]]:
+    """Tool descriptors (name, description, input schema) for an MCP server that runs
+    the commands: one per command, read from the argument parser."""
+    tools: list[dict[str, object]] = []
+    subparsers = next(
+        action
+        for action in build_parser()._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    helps = {choice.dest: choice.help for choice in subparsers._choices_actions}
+    for name, parser in subparsers.choices.items():
+        properties: dict[str, object] = {}
+        required: list[str] = []
+        for action in parser._actions:
+            if isinstance(action, argparse._HelpAction):
+                continue
+            schema: dict[str, object]
+            if isinstance(action, argparse._StoreTrueAction):
+                schema = {"type": "boolean", "default": False}
+            elif action.type in (int, _positive_int, _bounded_records):
+                schema = {"type": "integer", "minimum": 1}
+                if action.type is _bounded_records:
+                    schema["maximum"] = 50
+            else:
+                schema = {"type": "string"}
+            if action.choices is not None:
+                schema["enum"] = list(action.choices)
+            if action.default not in (None, False, argparse.SUPPRESS):
+                schema["default"] = action.default
+            if action.help:
+                schema["description"] = action.help
+            properties[action.dest] = schema
+            if action.required or not action.option_strings:
+                required.append(action.dest)
+        tools.append(
+            {
+                "name": f"gallica_{name.replace('-', '_')}",
+                "description": helps.get(name) or name,
+                "capability": COMMANDS[name],
+                "inputSchema": {
+                    "type": "object",
+                    "properties": properties,
+                    "required": required,
+                    "additionalProperties": False,
+                },
+            }
+        )
+    return tools

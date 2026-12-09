@@ -50,6 +50,14 @@ class ExportReport:
     payload_bytes: int
 
 
+def _corpus_root(corpus: str | Path) -> Path:
+    """The corpus directory; an export never creates it (the lock would)."""
+    root = Path(corpus)
+    if not (root / JOURNAL_NAME).is_file():
+        raise ExportError(f"{root} is not a corpus directory (no {JOURNAL_NAME})")
+    return root
+
+
 def _safe_relative(path: str) -> PurePosixPath:
     relative = PurePosixPath(path)
     if (
@@ -324,7 +332,7 @@ def export_bag(
     """
     if not title.strip() or not description.strip() or not license_url.strip():
         raise ValueError("title, description and license_url must not be empty")
-    root = Path(corpus)
+    root = _corpus_root(corpus)
     target = Path(destination)
     if target.exists():
         raise ExportError(f"{target} already exists")
@@ -407,7 +415,7 @@ def export_csv(corpus: str | Path, destination: str | Path) -> ExportReport:
     against the journal (size and SHA-256) first; ``destination`` is written
     atomically and must not exist.
     """
-    root = Path(corpus)
+    root = _corpus_root(corpus)
     target = Path(destination)
     if target.exists():
         raise ExportError(f"{target} already exists")

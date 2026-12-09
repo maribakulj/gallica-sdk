@@ -40,6 +40,8 @@ dev = [
   "ruff>=0.6,<1",
   "mypy>=1.11,<2",
   "import-linter>=2.1,<3",
+  # Checks the generated JSON Schemas against real outputs (roadmap G).
+  "jsonschema>=4.18,<5",
 ]
 # Third-party validators of corpus exports (BagIt, RO-Crate); used by the tests.
 validation = [
@@ -124,6 +126,7 @@ source_modules = [
   "gallica.parsing",
   "gallica.quotas",
   "gallica.routes",
+  "gallica.schema",
   "gallica.search",
 ]
 forbidden_modules = [
@@ -206,6 +209,7 @@ source_modules = [
   "gallica.periodical",
   "gallica.quotas",
   "gallica.routes",
+  "gallica.schema",
   "gallica.search",
   "gallica.transport",
   "gallica.formats",

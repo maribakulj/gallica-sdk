@@ -431,30 +431,30 @@ Total : **environ 5 à 6 mois**.
 
 **Qualité et preuve**
 
-- [ ] Chaque point de l'audit et des § 1.2 à 1.4 est fermé ou accepté par un ADR motivé (§ 8).
-- [ ] Le banc adversarial passe ; aucun `xfail` ne reste.
-- [ ] Mutation ≥ 80 % sur `formats`, `identity`, `validation`.
-- [ ] Couverture des branches ≥ 90 % au total, ≥ 95 % sur ces trois modules.
-- [ ] Banc documentaire : 100 % des issues conformes à l'oracle ; 100 % des artefacts porteurs d'un signal `VERIFIED`.
+- [ ] Chaque point de l'audit et des § 1.2 à 1.4 est fermé ou accepté par un ADR motivé (§ 8). *Restent les trois points qui dépendent du banc A3.*
+- [x] Le banc adversarial passe ; aucun `xfail` ne reste.
+- [x] Mutation ≥ 80 % sur `formats`, `identity`, `validation`. *99 % ; plancher CI à 95 %.*
+- [x] Couverture des branches ≥ 90 % au total, ≥ 95 % sur ces trois modules. *Seuils appliqués par le job `coverage`.*
+- [ ] Banc documentaire : 100 % des issues conformes à l'oracle ; 100 % des artefacts porteurs d'un signal `VERIFIED`. *Outillé (`banc.yml`) ; oracle à produire puis à relire par une personne.*
 
 **Transport et politesse**
 
-- [ ] Propriétés du limiteur prouvées sur les trois backends.
-- [ ] Politique de quotas conforme à api.bnf.fr à la date de publication, source et date incluses.
-- [ ] Mesures A4 au vert depuis un réseau public.
+- [x] Propriétés du limiteur prouvées sur les trois backends. *Mémoire, SQLite, Redis (job `redis-backend`).*
+- [x] Politique de quotas conforme à api.bnf.fr à la date de publication, source et date incluses.
+- [x] Mesures A4 au vert depuis un réseau public. *Relevé du 9 décembre 2026 (quotas.md).*
 
 **Corpus**
 
-- [ ] Tests d'interruption (≥ 500 tirages) sans état incohérent.
-- [ ] Million d'artefacts : reprise sans réseau < 10 min, < 500 Mo de RAM.
-- [ ] Exports RO-Crate et BagIt validés par des outils tiers.
+- [x] Tests d'interruption (≥ 500 tirages) sans état incohérent.
+- [x] Million d'artefacts : reprise sans réseau < 10 min, < 500 Mo de RAM. *167 s, 43 Mo sur un runner GitHub.*
+- [x] Exports RO-Crate et BagIt validés par des outils tiers. *`bagit`, `rocrate-validator`.*
 
 **Exploitation**
 
-- [ ] SBOM publié, `pip-audit` propre, `SECURITY.md` à jour.
-- [ ] Documentation complète ; chaque garantie renvoie à son test.
-- [ ] Pilote mené sur au moins deux projets réels.
-- [ ] Gouvernance de publication décidée (§ 7).
+- [x] SBOM publié, `pip-audit` propre, `SECURITY.md` à jour.
+- [x] Documentation complète ; chaque garantie renvoie à son test. *[garanties.md](garanties.md).*
+- [ ] Pilote mené sur au moins deux projets réels. *Dépend de personnes.*
+- [ ] Gouvernance de publication décidée (§ 7). *Dépend de personnes.*
 
 ---
 
@@ -468,37 +468,39 @@ Total : **environ 5 à 6 mois**.
 
 ## 8. Traçabilité
 
-| Point | Chantier | Test d'acceptation |
-|---|---|---|
-| Fausses images | C2 | A1 « Image » |
-| ALTO non validé | C3, E11 | A1 « ALTO » |
-| Identité supposée | C1 | A1 « Identité » |
-| Texte non validé | C4 | A1 « Texte » |
-| Budget d'octets post hoc | B3 | propriété « budget » |
-| Pause contournée | B3 | propriété « aucune requête pendant une pause » |
-| Quotas non conformes (§ 1.3) | B4 | test de la politique contre la table publiée |
-| `Retry-After` raccourci | B3 | A1 « Transport » |
-| Multi-processus | B5 | propriétés des backends |
-| Intégrité, authenticité, reproductibilité | C1, F2, F5 | rapport de cohérence |
-| Empreinte sans la source | F4 | A1 « Corpus » |
-| Incohérence temporelle | F5 | A1 « OCR modifié » |
-| Originaux et dérivés | P1, C6, F3 | A1 « Encodage » |
-| Corpus comme entité | F1, F2 | `plan_id`, `run_id` |
-| Échelle | F3, F7 | million d'artefacts |
-| Exhaustivité de la recherche | E2 | A1 « SRU » |
-| Typologie et vues | D2, D3 | banc A3 |
-| Qualificatifs d'ARK | D1 | aller-retour de `ResourceRef` |
-| Dublin Core mutable | D5 | test d'immuabilité |
-| IIIF (canvas, limites de taille) | E8, E9, D6 | A1 « IIIF », mesures A4 |
-| ContentSearch | E7, C5, D6 | A1 « ContentSearch » |
-| Architecture | § 3, H | `import-linter` |
-| Agents et CLI | G | parité, schémas |
-| 1.0 prématurée | § 5.1 | classifieur Beta |
-| Documentation qui promet trop | J | renvois des garanties vers les tests |
-| `source_url` reconstruite | B1, F4 | URL effective stockée |
-| Documents sonores | D3, C5 | banc A3 |
-| 403 d'accès refusé | B2, D3 | banc A3 |
-| Texte brut du document déprécié | E12 | `DeprecationWarning` testé |
+État au 9 décembre 2026. Chaque test cité existe : `tests/test_guarantees.py` le vérifie.
+
+| Point | Chantier | Test d'acceptation | État |
+|---|---|---|---|
+| Fausses images | C2 | A1 « Image » | fermé : `tests/adversarial/test_images.py::test_text_served_as_jpeg_is_rejected`, `tests/adversarial/test_images.py::test_truncated_jpeg_is_rejected` |
+| ALTO non validé | C3, E11 | A1 « ALTO » | fermé : `tests/adversarial/test_alto.py::test_alto_of_another_document_is_rejected`, `tests/adversarial/test_alto.py::test_word_outside_the_page_is_rejected` |
+| Identité supposée | C1 | A1 « Identité » | fermé : `tests/adversarial/test_identity.py::test_record_without_ark_is_not_attributed_the_requested_ark`, `tests/test_identity.py::test_strict_mode_refuses_what_cannot_be_verified` |
+| Texte non validé | C4 | A1 « Texte » | fermé : `tests/adversarial/test_text.py::test_html_content_type_is_rejected`, `tests/adversarial/test_text.py::test_undeclared_latin1_is_decoded_without_replacement` |
+| Budget d'octets post hoc | B3 | propriété « budget » | fermé : `tests/test_limiter_backends.py::test_byte_budget_waits_for_the_window` |
+| Pause contournée | B3 | propriété « aucune requête pendant une pause » | fermé : `tests/adversarial/test_transport.py::test_a_request_already_waiting_does_not_leave_during_the_pause`, `tests/test_limiter_backends.py::test_a_pause_invalidates_waiting_reservations` |
+| Quotas non conformes (§ 1.3) | B4 | test de la politique contre la table publiée | fermé : `tests/test_quotas.py::test_published_table_is_sourced_dated_and_complete`, `tests/test_quotas.py::test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota` |
+| `Retry-After` raccourci | B3 | A1 « Transport » | fermé : `tests/adversarial/test_transport.py::test_the_whole_retry_after_is_applied_to_the_shared_pause`, `tests/test_transport.py::test_a_shorter_pause_does_not_shorten_the_current_one` |
+| Multi-processus | B5 | propriétés des backends | fermé (mémoire, SQLite, Redis ; ADR 0007) : `tests/test_limiter_backends.py::test_slots_respect_intervals_pauses_and_byte_budget`, `tests/test_limiter_backends.py::test_processes_share_the_limit` |
+| Intégrité, authenticité, reproductibilité | C1, F2, F5 | rapport de cohérence | fermé : `tests/test_corpus.py::test_resume_refetches_missing_and_corrupted_files`, `tests/test_corpus_runs.py::test_status_compares_the_last_plan_with_the_directory`, `tests/test_corpus_freshness.py::test_temporal_status_across_runs` |
+| Empreinte sans la source | F4 | A1 « Corpus » | fermé : `tests/test_corpus.py::test_a_journal_record_that_does_not_match_the_request_is_not_trusted`, `tests/adversarial/test_corpus.py::test_resume_from_another_gateway_fetches_again` |
+| Incohérence temporelle | F5 | A1 « OCR modifié » | fermé : `tests/test_corpus_freshness.py::test_if_changed_reads_the_notice_and_fetches_a_changed_document_again`, `tests/test_corpus_freshness.py::test_temporal_status_across_runs` |
+| Originaux et dérivés | P1, C6, F3 | A1 « Encodage » | fermé ; stockage sans blobs (ADR 0008) : `tests/adversarial/test_corpus.py::test_pagination_is_stored_byte_for_byte`, `tests/test_gateway_fixtures.py::test_alto_declared_encoding_is_corrected` |
+| Corpus comme entité | F1, F2 | `plan_id`, `run_id` | fermé : `tests/test_corpus_runs.py::test_plan_id_is_canonical`, `tests/test_corpus_runs.py::test_a_run_records_its_plan_and_its_end` |
+| Échelle | F3, F7 | million d'artefacts | fermé : job CI `million-artifacts` (reprise en 167 s, 43 Mo) ; `tests/test_corpus_index.py::test_scale_benchmark_runs_on_a_small_corpus` |
+| Exhaustivité de la recherche | E2 | A1 « SRU » | fermé : `tests/test_sru_records.py::test_complete_walk_and_report`, `tests/test_sru_records.py::test_total_changed_at_the_end_is_drift`, `tests/adversarial/test_search.py::test_non_adjacent_repetition_is_detected` |
+| Typologie et vues | D2, D3 | banc A3 | **ouvert** : banc A3 outillé (`tests/test_document_bench.py::test_observe_a_document_on_real_responses`) ; exécution depuis GitHub Actions et relecture humaine de l'oracle à faire |
+| Qualificatifs d'ARK | D1 | aller-retour de `ResourceRef` | fermé : `tests/adversarial/test_model.py::test_view_reference_round_trips` |
+| Dublin Core mutable | D5 | test d'immuabilité | fermé : `tests/adversarial/test_model.py::test_dublin_core_record_does_not_change_with_its_source` |
+| IIIF (canvas, limites de taille) | E8, E9, D6 | A1 « IIIF », mesures A4 | fermé : `tests/adversarial/test_identity.py::test_manifest_with_invalid_canvases_is_rejected`, `tests/test_response_validation.py::test_image_scaled_down_to_the_published_limit_is_accepted` ; mesures A4 au vert (quotas.md) |
+| ContentSearch | E7, C5, D6 | A1 « ContentSearch » | fermé : `tests/adversarial/test_structured.py::test_hit_on_another_view_is_rejected`, `tests/test_identity.py::test_content_search` |
+| Architecture | § 3, H | `import-linter` | fermé : quatre contrats de couches dans `pyproject.toml`, vérifiés en CI |
+| Agents et CLI | G | parité, schémas | fermé : `tests/test_cli_schema.py::test_every_capability_has_a_command_or_a_reason`, `tests/test_cli_schema.py::test_outputs_validate` |
+| 1.0 prématurée | § 5.1 | classifieur Beta | fermé : `tests/test_release_validation.py::test_classifier_stays_beta_until_a_final_one_point_zero` |
+| Documentation qui promet trop | J | renvois des garanties vers les tests | fermé : [garanties.md](garanties.md), `tests/test_guarantees.py::test_every_cited_test_exists` |
+| `source_url` reconstruite | B1, F4 | URL effective stockée | fermé : `tests/test_corpus.py::test_recorded_source_urls_are_the_urls_actually_requested` |
+| Documents sonores | D3, C5 | banc A3 | **en partie** : `tests/adversarial/test_structured.py::test_sound_only_document_is_accepted` ; strate sonore du banc A3 à exécuter |
+| 403 d'accès refusé | B2, D3 | banc A3 | **en partie** : `tests/test_transport.py::test_non_retryable_statuses_raise_typed_errors_immediately` ; strate « accès restreint » du banc A3 à exécuter |
+| Texte brut du document déprécié | E12 | `DeprecationWarning` testé | fermé : `tests/test_response_validation.py::test_text_rejects_an_html_page_instead_of_plain_text`, `tests/test_cli.py::test_deprecation_warnings_are_reported` |
 
 ---
 

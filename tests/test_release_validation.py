@@ -53,3 +53,19 @@ def test_release_needs_a_changelog_section(monkeypatch: pytest.MonkeyPatch, tmp_
     project["version"] = "3.0.0"
     with pytest.raises(ValueError, match="no '## 3.0.0"):
         module.validate(tag="v3.0.0")
+
+
+def test_classifier_stays_beta_until_a_final_one_point_zero() -> None:
+    """Roadmap § 5.1: the refonte is published as Beta pre-releases; only a final 1.x
+    may claim Production/Stable."""
+    import tomllib
+
+    from packaging.version import Version
+
+    project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+    version = Version(project["version"])
+    statuses = [c for c in project["classifiers"] if c.startswith("Development Status")]
+    stable = version.major >= 1 and not version.is_prerelease
+    assert statuses == [
+        "Development Status :: 5 - Production/Stable" if stable else "Development Status :: 4 - Beta"
+    ]

@@ -17,10 +17,22 @@ gallica evidence bpt6k5738219s 10 Etretat
 gallica years cb344551004
 gallica issues cb344551004 1840
 gallica export corpus-etretat corpus-etretat-bag --title … --description … --license …
+gallica export-csv corpus-etretat corpus-etretat.csv
+gallica corpus-status corpus-etretat --verify
 gallica --pretty --raw metadata bpt6k5738219s
 ```
 
-`gallica --version` affiche la version installée. Les commandes réseau passent par le même client que l'API Python, avec le même espacement des requêtes. Chaque commande correspond à une opération de `gallica capabilities` (`gallica.cli.COMMANDS` ; un test vérifie la correspondance).
+`gallica --version` affiche la version installée. Les commandes réseau passent par le même client que l'API Python, avec le même espacement des requêtes. Chaque commande correspond à une opération de `gallica capabilities` (`gallica.cli.COMMANDS`). Une opération sans commande a sa raison dans `gallica.cli.NOT_IN_CLI` (une poignée sans requête, des octets, un parcours sans borne) ; un test vérifie la parité dans les deux sens.
+
+## Schémas
+
+Tout ce que la CLI écrit sur la sortie standard est décrit par un JSON Schema 2020-12, [`docs/reference/cli-output.schema.json`](reference/cli-output.schema.json) : l'enveloppe de réussite et d'échec, et pour chaque commande la forme de `data`. Le schéma est généré depuis les dataclasses elles-mêmes (`gallica.schema`, sans pydantic) par `scripts/generate_docs.py`, et les tests valident avec `jsonschema` la sortie réelle de chaque commande, avec et sans `--raw`, ainsi que des erreurs : il ne peut pas dériver du code. Les objets sont fermés (`additionalProperties: false`) : un champ ajouté au SDK change le schéma dans la même PR.
+
+[`agent/mcp-tools.json`](../agent/mcp-tools.json) donne, pour un serveur MCP qui exécuterait ces commandes, un descripteur par commande (nom, description, schéma d'entrée lu dans l'analyseur d'arguments, avec les bornes, et l'opération correspondante). `scripts/mcp_server.py` est un prototype de serveur MCP (stdio, JSON-RPC 2.0, sans dépendance) qui s'appuie sur ces descripteurs : `tools/list` les sert, `tools/call` exécute la commande dans le processus, comme la CLI (même client, même espacement des requêtes), et renvoie son enveloppe en texte et en `structuredContent`. Un échec du service ou un argument refusé est un résultat d'outil `isError`, pas une erreur de protocole. `export` et `export-csv` écrivent où on le leur demande : ne branchez ce serveur qu'à un client de confiance. Le prototype ne fait pas partie de l'API publique.
+
+```json
+{"mcpServers": {"gallica": {"command": "python", "args": ["scripts/mcp_server.py"]}}}
+```
 
 ## Réussite
 

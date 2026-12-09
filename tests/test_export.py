@@ -127,10 +127,14 @@ def test_refusals(corpus: Path, tmp_path: Path) -> None:
     (tmp_path / "taken").mkdir()
     with pytest.raises(ExportError, match="already exists"):
         _export(corpus, tmp_path, "taken")
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "empty" / JOURNAL_NAME).write_bytes(b"")
     with pytest.raises(ExportError, match="no stored artifact"):
         export_bag(
             tmp_path / "empty", tmp_path / "out", title="t", description="d", license_url=LICENSE
         )
+    with pytest.raises(ExportError, match="no stored artifact"):
+        export_csv(tmp_path / "empty", tmp_path / "out.csv")
     with pytest.raises(ValueError, match="license_url"):
         export_bag(corpus, tmp_path / "out", title="t", description="d", license_url=" ")
 
@@ -170,3 +174,12 @@ def test_export_csv_alone(corpus: Path, tmp_path: Path) -> None:
     with pytest.raises(ExportError, match="does not match"):
         export_csv(corpus, tmp_path / "other.csv")
     assert not (tmp_path / "other.csv").exists()
+
+
+def test_export_never_creates_the_corpus_directory(tmp_path: Path) -> None:
+    missing = tmp_path / "missing"
+    with pytest.raises(ExportError, match="not a corpus directory"):
+        export_csv(missing, tmp_path / "corpus.csv")
+    with pytest.raises(ExportError, match="not a corpus directory"):
+        _export(missing, tmp_path)
+    assert not missing.exists()
