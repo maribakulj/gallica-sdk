@@ -21,6 +21,7 @@ The 1.0 refonte described in [`docs/feuille-de-route-v1.md`](docs/feuille-de-rou
 - `gallica.quotas`: the published quota table with its source and date, and `intervals_for(share)` / `image_bytes_for(share)` to derive a limiter from a chosen fraction of it.
 - `docs/feuille-de-route-v1.md`: the roadmap to 1.0.
 - `tests/adversarial/`: the adversarial bench of the roadmap (chantier A1). Each known defect is a strict `xfail` pinned to its failure signature, next to a control case built on a real gateway response; a fix turns its case green and must remove the marker.
+- `scripts/measure_gateway.py` and the `mesures` workflow (by hand or monthly): about twenty spaced requests from a public network that compare the gateway with its public documentation (IIIF size limits, `max` as `pct:50`, version headers, SRU `collapsing`) and publish a report (roadmap, chantier A4).
 
 ## 1.0.0 - Unreleased
 
