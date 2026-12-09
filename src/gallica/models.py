@@ -56,9 +56,34 @@ class DublinCoreRecord:
 
     @property
     def ark(self) -> str | None:
-        """The first Gallica ARK among the record's identifiers, if any."""
-        arks = self.gallica_arks
+        """The first ARK of a document among the record's identifiers, if any.
+
+        An identifier qualified by ``/date`` is a periodical's list of issues, not
+        the record's own document: SRU gives one to every press issue (observed on
+        the gateway, December 2026). See :attr:`periodical_arks`.
+        """
+        arks = self.document_arks
         return arks[0] if arks else None
+
+    @property
+    def document_arks(self) -> tuple[str, ...]:
+        """The Gallica ARKs of the identifiers that name a document (no ``/date``)."""
+        periodical = set(self._date_qualified())
+        return tuple(ark for ark in self.gallica_arks if ark not in periodical)
+
+    @property
+    def periodical_arks(self) -> tuple[str, ...]:
+        """The periodical titles whose list of issues (``…/date``) the record cites:
+        for a press issue in SRU results, the title it belongs to."""
+        return tuple(dict.fromkeys(self._date_qualified()))
+
+    def _date_qualified(self) -> Iterator[str]:
+        for identifier in self.identifiers:
+            if "ark:/12148/" in identifier and _DATE_QUALIFIER.search(identifier):
+                try:
+                    yield normalize_ark(identifier)
+                except ValueError:
+                    continue
 
     @property
     def gallica_arks(self) -> tuple[str, ...]:
@@ -80,6 +105,9 @@ class DublinCoreRecord:
             "ark": self.ark,
             "fields": {name: list(values) for name, values in self.fields.items()},
         }
+
+
+_DATE_QUALIFIER = re.compile(r"ark:/12148/[^/?#\s]+/date(?:\d{4}(?:\d{4})?)?(?:[/.?#]|$)")
 
 
 @dataclass(frozen=True, slots=True)

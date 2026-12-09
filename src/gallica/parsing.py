@@ -142,15 +142,24 @@ def _sru_record(element: ET.Element, *, start_record: int, rank: int) -> SearchR
             f"SRU recordPosition {served_rank} where {rank} was expected: records out of order"
         )
     ark: str | None = None
-    if extra.get("uri"):
+    uri = extra.get("uri")
+    if uri and uri.startswith("oai:") and "ark:/" not in uri:
+        # A partner's record (provenance other than Gallica): its uri is the OAI
+        # identifier of the partner's repository and ``link`` the document there; it
+        # has no Gallica ARK (observed on the gateway, December 2026).
+        uri = None
+    if uri:
         try:
-            ark = normalize_ark(extra["uri"])
+            ark = normalize_ark(uri)
         except ValueError as exc:
-            raise GallicaResponseError(f"SRU record uri is not an ARK: {extra['uri']!r}") from exc
-        if record.gallica_arks and ark not in record.gallica_arks:
+            raise GallicaResponseError(f"SRU record uri is not an ARK: {uri!r}") from exc
+        # A press issue cites its title's list of issues (``cb…/date``) besides, or
+        # instead of, its own ARK: only identifiers naming a document can contradict.
+        own = record.document_arks
+        if own and ark not in own:
             evidence = IdentityEvidence(
                 IdentityStatus.CONTRADICTED,
-                (f"uri={ark}", f"dc:identifier={','.join(record.gallica_arks)}"),
+                (f"uri={ark}", f"dc:identifier={','.join(own)}"),
             )
             raise GallicaIdentityError(
                 f"SRU record {start_record + rank}: uri {ark} and dc:identifier disagree",

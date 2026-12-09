@@ -216,3 +216,21 @@ def test_collapsing_must_be_a_boolean() -> None:
         _gallica(Index(ARKS)).search("q", collapsing="no")  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         _gallica(Index(ARKS)).search_all("q", collapsing=1)  # type: ignore[arg-type]
+
+
+def test_a_date_qualified_identifier_does_not_contradict_the_uri() -> None:
+    title = b"<dc:identifier>https://gallica.bnf.fr/ark:/12148/cb34428663h/date</dc:identifier>"
+    body = SRU.replace(b"<uri>btv1b8442486p</uri>", b"<uri>bpt6k6361334q</uri>", 1)
+    body = body.replace(
+        b"https://gallica.bnf.fr/ark:/12148/btv1b8442486p", b"https://gallica.bnf.fr/ark:/12148/cb34428663h/date", 1
+    )
+    assert title in body
+    assert parse_sru(body, fallback_query="q").items[0].ark == "bpt6k6361334q"
+
+
+def test_a_foreign_oai_uri_is_a_record_without_ark_but_a_gallica_one_is_checked() -> None:
+    foreign = SRU.replace(b"<uri>btv1b8442486p</uri>", b"<uri>oai:www.e-rara.ch:1</uri>", 1)
+    assert parse_sru(foreign, fallback_query="q").items[0].ark is None
+    gallica = SRU.replace(b"<uri>btv1b8442486p</uri>", b"<uri>oai:bnf.fr:gallica/ark:/12148/nope!</uri>", 1)
+    with pytest.raises(GallicaResponseError, match="uri is not an ARK"):
+        parse_sru(gallica, fallback_query="q")

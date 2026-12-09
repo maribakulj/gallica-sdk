@@ -49,6 +49,31 @@ CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
             "maximumRecords": "1",
         },
     ),
+    (
+        # Press issues: SRU cites the title's list of issues (cb…/date) as dc:identifier.
+        "sru_fascicules.xml",
+        f"{BASE}/recherche/sru/gallica/1.0.0/sru",
+        {
+            "operation": "searchRetrieve",
+            "version": "1.2",
+            "query": 'dc.type all "fascicule" and gallicapublication_date>="1880" '
+            'and gallicapublication_date<"1890"',
+            "startRecord": "1",
+            "maximumRecords": "3",
+        },
+    ),
+    (
+        # Partners' records: an OAI identifier of their repository as uri, no ARK.
+        "sru_partenaires.xml",
+        f"{BASE}/recherche/sru/gallica/1.0.0/sru",
+        {
+            "operation": "searchRetrieve",
+            "version": "1.2",
+            "query": 'dc.type all "monographie" not provenance adj "bnf.fr"',
+            "startRecord": "1",
+            "maximumRecords": "3",
+        },
+    ),
     ("categories.json", f"{BASE}/recherche/sru/gallica/1.0.0/categories", {"SRU": '(dc.title all "Etretat")'}),
     ("oairecord.xml", f"{BASE}/document/oaidc/gallica/1.0.0/OAIRecord", {"ark": f"ark:/12148/{DOC}"}),
     ("pagination.xml", f"{BASE}/document/pagination/gallica/1.0.0/Pagination", {"ark": f"ark:/12148/{DOC}"}),
