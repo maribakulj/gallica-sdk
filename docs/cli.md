@@ -28,7 +28,11 @@ gallica --pretty --raw metadata bpt6k5738219s
 
 Tout ce que la CLI écrit sur la sortie standard est décrit par un JSON Schema 2020-12, [`docs/reference/cli-output.schema.json`](reference/cli-output.schema.json) : l'enveloppe de réussite et d'échec, et pour chaque commande la forme de `data`. Le schéma est généré depuis les dataclasses elles-mêmes (`gallica.schema`, sans pydantic) par `scripts/generate_docs.py`, et les tests valident avec `jsonschema` la sortie réelle de chaque commande, avec et sans `--raw`, ainsi que des erreurs : il ne peut pas dériver du code. Les objets sont fermés (`additionalProperties: false`) : un champ ajouté au SDK change le schéma dans la même PR.
 
-[`agent/mcp-tools.json`](../agent/mcp-tools.json) donne, pour un serveur MCP qui exécuterait ces commandes, un descripteur par commande (nom, description, schéma d'entrée lu dans l'analyseur d'arguments, avec les bornes, et l'opération correspondante). Le SDK ne fournit pas de serveur MCP.
+[`agent/mcp-tools.json`](../agent/mcp-tools.json) donne, pour un serveur MCP qui exécuterait ces commandes, un descripteur par commande (nom, description, schéma d'entrée lu dans l'analyseur d'arguments, avec les bornes, et l'opération correspondante). `scripts/mcp_server.py` est un prototype de serveur MCP (stdio, JSON-RPC 2.0, sans dépendance) qui s'appuie sur ces descripteurs : `tools/list` les sert, `tools/call` exécute la commande dans le processus, comme la CLI (même client, même espacement des requêtes), et renvoie son enveloppe en texte et en `structuredContent`. Un échec du service ou un argument refusé est un résultat d'outil `isError`, pas une erreur de protocole. `export` et `export-csv` écrivent où on le leur demande : ne branchez ce serveur qu'à un client de confiance. Le prototype ne fait pas partie de l'API publique.
+
+```json
+{"mcpServers": {"gallica": {"command": "python", "args": ["scripts/mcp_server.py"]}}}
+```
 
 ## Réussite
 

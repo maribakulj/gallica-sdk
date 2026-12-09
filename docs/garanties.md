@@ -72,6 +72,7 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 | Une référence de vue fait l'aller-retour | `tests/adversarial/test_model.py::test_view_reference_round_trips` |
 | Les champs publics sont ceux du schéma audité | `tests/test_public_api.py::test_typed_result_fields_are_the_audited_release_schema` |
 | Chaque commande de la CLI nomme une capacité ; les recettes n'emploient que des capacités connues | `tests/test_cli.py::test_every_command_names_a_capability`, `tests/test_agent_contracts.py::test_recipes_only_reference_known_capabilities` |
+| Un agent MCP peut exécuter chaque commande à partir des seuls descripteurs publiés ; un échec reste un résultat d'outil | `tests/test_mcp_server.py::test_calls_return_the_cli_envelope`, `tests/test_mcp_server.py::test_failures_are_tool_errors_not_protocol_errors`, `tests/test_mcp_server.py::test_stdio_end_to_end` |
 | Chaque capacité a une commande ou une raison écrite de ne pas en avoir | `tests/test_cli_schema.py::test_every_capability_has_a_command_or_a_reason` |
 | La sortie réelle de chaque commande, réussite ou erreur, est conforme au schéma JSON publié, qui est à jour | `tests/test_cli_schema.py::test_outputs_validate`, `tests/test_cli_schema.py::test_corpus_commands_validate`, `tests/test_cli_schema.py::test_errors_validate`, `tests/test_cli_schema.py::test_generated_files_are_committed` |
 | Les couches respectent leurs contrats d'import | `lint-imports` (contrats de `pyproject.toml`), en CI |

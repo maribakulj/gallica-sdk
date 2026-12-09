@@ -51,16 +51,18 @@ def _strict(validator: Any, payload: dict[str, Any]) -> None:
 
 COMMANDS = [
     ("capabilities",),
-    ("search", 'dc.title all "plage"', "--limit", "2"),
-    ("categories", 'gallica all "Etretat"'),
+    ("search", 'dc.title all "Etretat"', "--limit", "3"),
+    ("categories", 'dc.title all "Etretat"'),
     ("metadata", "bpt6k5738219s"),
     ("page-count", "bpt6k5738219s"),
     ("pagination", "bpt6k5738219s"),
     ("toc", "bpt6k5738219s"),
-    ("iiif-manifest", "bpt6k5738219s"),
+    ("iiif-manifest", "btv1b8427279v"),
     ("iiif-info", "bpt6k5738219s", "10"),
     ("text", "bpt6k5738219s", "10"),
-    ("evidence", "bpt6k5738219s", "10", "plage"),
+    ("evidence", "bpt6k5738219s", "10", "Etretat"),
+    ("years", "cb344551004"),
+    ("issues", "cb344551004", "1840"),
 ]
 
 
@@ -68,8 +70,7 @@ COMMANDS = [
 @pytest.mark.parametrize("raw", [False, True], ids=["plain", "raw"])
 def test_outputs_validate(run: Any, validator: Any, argv: tuple[str, ...], raw: bool) -> None:
     code, payload = run(*(("--raw",) if raw else ()), *argv)
-    if code != cli.EXIT_OK:  # the fixture does not hold this response: still a valid error
-        assert payload["ok"] is False
+    assert code == cli.EXIT_OK, payload
     _strict(validator, payload)
 
 
