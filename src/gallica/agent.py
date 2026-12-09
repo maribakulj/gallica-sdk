@@ -228,6 +228,17 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
             "same artifacts, journal and resume as Corpus.fetch",
             "memory does not grow with the corpus: the journal is indexed in SQLite",
             "the directory stays locked until the iteration ends or the iterator is closed",
+            "returns a CorpusRun that knows its run_id and plan_id before the first document",
+        ),
+    ),
+    (
+        "corpus_status", "Corpus.status",
+        "Expected against stored artifacts of a corpus directory, document by document.",
+        (),
+        (
+            "no request: reads runs.jsonl, artifacts.jsonl and the stored files",
+            "expects what the plan of the last run asked for",
+            "verify=True also checks the SHA-256 of every stored file",
         ),
     ),
 )

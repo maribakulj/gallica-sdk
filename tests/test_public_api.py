@@ -14,8 +14,11 @@ from gallica import (
     Corpus,
     CorpusArtifactFailure,
     CorpusArtifactRecord,
+    CorpusArtifactState,
+    CorpusDocumentStatus,
     CorpusItemResult,
     CorpusReport,
+    CorpusStatusReport,
     Document,
     DocumentMetadata,
     DublinCoreRecord,
@@ -44,9 +47,13 @@ EXPECTED_ROOT_EXPORTS = (
     "Corpus",
     "CorpusArtifactFailure",
     "CorpusArtifactRecord",
+    "CorpusArtifactState",
+    "CorpusDocumentStatus",
     "CorpusItemResult",
     "CorpusLockedError",
     "CorpusReport",
+    "CorpusRun",
+    "CorpusStatusReport",
     "Document",
     "DocumentMetadata",
     "DublinCoreRecord",
@@ -182,6 +189,7 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "source_url",
             "media_type",
             "retrieved_at",
+            "run_id",
         ),
     ),
     (
@@ -196,6 +204,7 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "retryable",
             "status_code",
             "sdk_version",
+            "run_id",
         ),
     ),
     (
@@ -212,7 +221,10 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "error",
         ),
     ),
-    (CorpusReport, ("items", "manifest_path", "journal_path")),
+    (CorpusReport, ("items", "manifest_path", "journal_path", "run_id", "plan_id")),
+    (CorpusArtifactState, ("kind", "path", "state", "error_type", "retryable", "run_id")),
+    (CorpusDocumentStatus, ("ark", "artifacts")),
+    (CorpusStatusReport, ("plan_id", "plan", "runs", "documents")),
 )
 
 

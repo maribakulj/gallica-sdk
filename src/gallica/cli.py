@@ -14,7 +14,7 @@ from enum import Enum
 from ._version import __version__
 from .agent import capabilities
 from .client import Gallica
-from .corpus import CorpusLockedError
+from .corpus import Corpus, CorpusLockedError
 from .exceptions import GallicaError, GallicaIdentityError
 from .export import ExportError, export_bag
 from .models import DublinCoreRecord, SearchResults
@@ -42,6 +42,7 @@ COMMANDS: dict[str, str | None] = {
     "years": "periodical_years",
     "issues": "periodical_issues",
     "export": None,
+    "corpus-status": "corpus_status",
 }
 
 _RAW_FIELDS = frozenset({"raw_xml", "raw_json", "raw"})
@@ -190,6 +191,15 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--author", help="Person who made the corpus.")
     export.add_argument("--publisher", help="Organization that publishes the corpus.")
 
+    status = subparsers.add_parser(
+        "corpus-status",
+        help="Expected against stored artifacts of a corpus directory (no request).",
+    )
+    status.add_argument("corpus", help="Corpus directory written by Corpus.fetch.")
+    status.add_argument(
+        "--verify", action="store_true", help="Also check the SHA-256 of every stored file."
+    )
+
     return parser
 
 
@@ -203,6 +213,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             warnings.simplefilter("always")
             if args.command == "capabilities":
                 data: object = capabilities()
+            elif args.command == "corpus-status":
+                data = Corpus.status(args.corpus, verify=bool(args.verify))
             elif args.command == "export":
                 data = export_bag(
                     args.corpus,

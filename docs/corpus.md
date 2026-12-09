@@ -81,7 +81,7 @@ Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) 
 
 La reprise est éprouvée par un test de propriétés (`tests/test_corpus_interruptions.py`, 500 tirages à chaque exécution de la CI) : une ou deux pannes sont simulées à n'importe quel appel d'écriture du corpus, avant, pendant ou après son effet. Une panne « pendant » laisse ce que laisserait un processus tué : un fichier temporaire abandonné, ou une ligne de journal coupée à n'importe quel octet. Après reprise, le répertoire contient exactement les fichiers d'une exécution sans panne, chaque enregistrement du journal correspond au fichier sur disque, une exécution suivante ne refait aucune requête, et l'export (qui revérifie tout) réussit. Les fichiers temporaires abandonnés (`.<nom>.….tmp`) ne sont jamais pris pour des artefacts ; on peut les supprimer.
 
-## Journal et manifest
+## Journal
 
 `artifacts.jsonl` est le journal sur lequel repose la reprise. Chaque ligne décrit un artefact stocké (`"event": "stored"`) ou un échec (`"event": "failed"`) :
 
@@ -100,12 +100,43 @@ La reprise est éprouvée par un test de propriétés (`tests/test_corpus_interr
     "media_type": "image/jpeg",
     "retrieved_at": "2026-12-05T10:00:00Z",
     "ark": "bpt6k5738219s",
-    "sdk_version": "1.0.0"
+    "sdk_version": "1.0.0",
+    "run_id": "0193a6f0-5c1e-7d2a-9b41-6c3e8f0a2d17"
   }
 }
 ```
 
 Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse exacte interrogée.
+
+## Exécutions et plan
+
+Chaque appel de `fetch` (ou de `fetch_iter`) est une **exécution** : elle reçoit un `run_id` (UUID version 7, donc classé par date) que portent toutes les lignes qu'elle écrit, dans le journal comme dans le manifest. Elle exécute un **plan** : la passerelle, les documents, les artefacts, les vues et la largeur des images demandés. `plan_id` est le SHA-256 du plan en JSON canonique : deux exécutions de même `plan_id` ont demandé la même chose, par exemple une reprise.
+
+`runs.jsonl` reçoit une ligne au début de chaque exécution (`"event": "started"`, avec le plan entier et la version du SDK) et une ligne à sa fin (`"event": "finished"`, avec le nombre de documents traités). Une exécution sans ligne de fin a été interrompue.
+
+```python
+run = corpus.fetch_iter("corpus", text=True, views="all")
+run.run_id, run.plan_id, run.plan   # connus avant le premier document
+for item in run:
+    ...
+```
+
+## État du corpus, sans réseau
+
+`Corpus.status(répertoire)` compare ce que demande le plan de la dernière exécution à ce que contient le répertoire, document par document, sans aucune requête :
+
+```python
+status = Corpus.status("corpus", verify=True)
+status.complete                  # tout ce qui est attendu est stocké
+status.count("failed")           # derniers essais en échec
+for document in status.documents:
+    for artifact in document.artifacts:
+        artifact.path, artifact.state, artifact.error_type, artifact.retryable
+```
+
+Chaque artefact attendu est dans l'un de quatre états : `stored` (fichier présent, de la taille enregistrée ; avec `verify=True`, de la même empreinte SHA-256), `failed` (le dernier essai a échoué ; `error_type` et `retryable` disent pourquoi), `damaged` (enregistré, mais le fichier manque ou a changé) ou `missing` (jamais tenté, par exemple après une interruption). Les artefacts de page sont attendus pour les vues que contient la pagination stockée ; une vue demandée qui n'existe pas apparaît en `failed` (`ViewNotFound`). En ligne de commande : `gallica corpus-status corpus --verify`.
+
+## Manifest
 
 `manifest.jsonl` reçoit une ligne de synthèse par document traité (statut, chemins relatifs au répertoire du corpus, artefacts, échecs). Dans le rapport Python, les chemins (`metadata_path`, `text_paths`...) sont ceux du répertoire passé à `fetch`.
 
@@ -125,6 +156,8 @@ report.failures    # au moins un échec
 report.retryable   # échecs qui peuvent réussir en relançant
 report.journal_path
 report.manifest_path
+report.run_id      # l'exécution, et le plan qu'elle a suivi
+report.plan_id
 ```
 
 `CorpusItemResult` : `ark`, `status`, `metadata_path`, `text_paths`, `alto_paths`, `image_paths`, `artifacts` (des `CorpusArtifactRecord`), `failure_details` (des `CorpusArtifactFailure`), `error`.

@@ -57,6 +57,8 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 | Après un arrêt à n'importe quelle écriture (500 tirages), la reprise rend le même corpus | `tests/test_corpus_interruptions.py::test_resume_after_any_crash`, `tests/test_corpus_interruptions.py::test_crash_points_cover_every_primitive_call` |
 | Une dernière ligne de journal déchirée est isolée ; un enregistrement qui ne correspond pas à la requête n'est pas cru | `tests/test_corpus.py::test_torn_last_journal_line_is_ignored_and_isolated`, `tests/test_corpus.py::test_a_journal_record_that_does_not_match_the_request_is_not_trusted` |
 | Un million d'artefacts : reprise sans réseau en moins de 10 min et 500 Mo | workflow `scale` (`scripts/bench_corpus_scale.py`) |
+| Chaque ligne d'une exécution porte son `run_id` ; le plan est identifié par son empreinte canonique ; une exécution interrompue n'a pas de fin | `tests/test_corpus_runs.py::test_a_run_records_its_plan_and_its_end`, `tests/test_corpus_runs.py::test_an_interrupted_run_has_no_end`, `tests/test_corpus_runs.py::test_plan_id_is_canonical` |
+| L'état du corpus, calculé sans réseau, distingue fichiers stockés, échecs, fichiers altérés et artefacts jamais obtenus | `tests/test_corpus_runs.py::test_status_compares_the_last_plan_with_the_directory` |
 | Les exports BagIt et RO-Crate sont valides pour les outils tiers | `tests/test_export.py::test_bagit_validates`, `tests/test_export.py::test_ro_crate_validates` |
 
 ## Modèle, API et outils

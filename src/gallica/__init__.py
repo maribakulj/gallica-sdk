@@ -5,9 +5,13 @@ from .corpus import (
     Corpus,
     CorpusArtifactFailure,
     CorpusArtifactRecord,
+    CorpusArtifactState,
+    CorpusDocumentStatus,
     CorpusItemResult,
     CorpusLockedError,
     CorpusReport,
+    CorpusRun,
+    CorpusStatusReport,
 )
 from .document import Document, Page
 from .exceptions import (
@@ -62,9 +66,13 @@ __all__ = [
     "Corpus",
     "CorpusArtifactFailure",
     "CorpusArtifactRecord",
+    "CorpusArtifactState",
+    "CorpusDocumentStatus",
     "CorpusItemResult",
     "CorpusLockedError",
     "CorpusReport",
+    "CorpusRun",
+    "CorpusStatusReport",
     "Document",
     "DocumentMetadata",
     "DublinCoreRecord",

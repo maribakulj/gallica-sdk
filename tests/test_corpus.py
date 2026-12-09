@@ -129,9 +129,13 @@ def test_fetch_writes_files_journal_and_manifest(tmp_path: Path) -> None:
     summary = json.loads((tmp_path / MANIFEST_NAME).read_text(encoding="utf-8"))
     assert summary["text_paths"] == ["documents/bpt6k1/pages/2/text.txt"]
     assert summary["metadata_path"] == "documents/bpt6k1/metadata.json"
-    assert summary["_manifest_version"] == 3
+    assert summary["_manifest_version"] == 4
     assert summary["status"] == "success"
     assert report.journal_path == str(tmp_path / JOURNAL_NAME)
+    # Every line of the run carries its identifiers.
+    assert report.run_id and report.plan_id
+    assert (summary["run_id"], summary["plan_id"]) == (report.run_id, report.plan_id)
+    assert {event["artifact"]["run_id"] for event in _journal(tmp_path)} == {report.run_id}
 
 
 def test_records_describe_provenance(tmp_path: Path) -> None:
