@@ -114,3 +114,20 @@ def test_deleting_the_index_costs_nothing_but_time(tmp_path: Path) -> None:
         == "skipped"
     )
     assert replay.requested == []
+
+
+def test_scale_benchmark_runs_on_a_small_corpus(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "bench_corpus_scale.py"
+    root = tmp_path / "corpus"
+    for step in ("generate", "resume"):
+        done = subprocess.run(
+            [sys.executable, str(script), step, str(root), "--documents", "5", "--views", "3"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert done.returncode == 0, done.stderr
+    assert '"artifacts": 25' in done.stdout

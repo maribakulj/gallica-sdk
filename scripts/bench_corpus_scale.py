@@ -28,7 +28,7 @@ from pathlib import Path
 import httpx
 
 from gallica import Gallica, Transport
-from gallica.corpus import JOURNAL_NAME, Corpus, CorpusArtifactRecord
+from gallica.corpus import JOURNAL_NAME, Corpus, CorpusArtifactRecord, _relative_path
 from gallica.ids import noid_check_character
 
 
@@ -65,8 +65,16 @@ def generate(root: Path, documents: int, views: int) -> None:
         root.mkdir(parents=True, exist_ok=True)
         for ark in corpus.arks:
             requests = [
-                (corpus._request(root, "metadata.json", ark=ark, kind="metadata"), b"{}"),
-                (corpus._request(root, "pagination.xml", ark=ark, kind="pagination"), pagination),
+                (
+                    corpus._request(root, _relative_path(ark, "metadata"), ark=ark, kind="metadata"),
+                    b"{}",
+                ),
+                (
+                    corpus._request(
+                        root, _relative_path(ark, "pagination"), ark=ark, kind="pagination"
+                    ),
+                    pagination,
+                ),
             ]
             requests += [
                 (corpus._page_request(root, ark, "text", view, 1000), f"vue {view}".encode())
