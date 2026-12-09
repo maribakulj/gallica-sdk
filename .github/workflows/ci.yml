@@ -87,6 +87,31 @@ jobs:
           pytest -q -rs tests/test_export.py | tee export-tests.txt
           ! grep -q SKIPPED export-tests.txt
 
+  redis-backend:
+    # The limiter properties on a real Redis server (the other runs use fakeredis or skip).
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
+    env:
+      GALLICA_TEST_REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -e '.[dev,redis]'
+      - name: Limiter backends, Redis included and none skipped
+        run: |
+          set -o pipefail
+          pytest -q -rs tests/test_limiter_backends.py | tee limiter-tests.txt
+          ! grep -q SKIPPED limiter-tests.txt
+
   package:
     runs-on: ubuntu-latest
     steps:

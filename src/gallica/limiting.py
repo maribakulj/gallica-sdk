@@ -8,8 +8,11 @@ reservations), and the bytes recently transferred for the image budget.
 - :class:`MemoryLimiterBackend` (default): the threads of one process.
 - :class:`SQLiteLimiterBackend`: the processes of one machine, through a SQLite
   file locked for each operation; no dependency beyond the standard library.
+- :class:`RedisLimiterBackend`: several machines (behind one public address), through
+  a Redis server; each operation is one Lua script, timed by the server's clock.
 
-Every operation is atomic, so the same properties hold for both (tests/test_limiter_backends.py).
+Every operation is atomic, so the same properties hold for all three
+(tests/test_limiter_backends.py).
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 #: The image byte budget counts the bytes of the last minute (sliding window).
 BYTE_WINDOW_SECONDS = 60.0
@@ -225,3 +228,158 @@ class SQLiteLimiterBackend:
 
     def close(self) -> None:
         self._db.close()
+
+
+#: Lua shared by the Redis scripts. ``ARGV[1]`` is the moment given by a test clock,
+#: or empty for the server clock. Numbers are stored with 17 significant digits, so
+#: a timestamp keeps its microseconds (``tostring`` keeps 14).
+_LUA_PRELUDE = """
+local function now()
+  if ARGV[1] ~= '' then return tonumber(ARGV[1]) end
+  local t = redis.call('TIME')
+  return tonumber(t[1]) + tonumber(t[2]) / 1000000
+end
+local function num(x) return string.format('%.17g', x) end
+local function pause()
+  local p = redis.call('HMGET', KEYS[1], 'until', 'epoch')
+  return tonumber(p[1]) or 0, tonumber(p[2]) or 0
+end
+"""
+
+# KEYS: pause hash, transfers sorted set, then one slot key per bucket.
+# ARGV: moment, byte budget or '', window, then one interval per bucket.
+_LUA_RESERVE = """
+local t = now()
+local until_, epoch = pause()
+local slot = math.max(t, until_)
+for i = 3, #KEYS do
+  local v = tonumber(redis.call('GET', KEYS[i]))
+  if v then slot = math.max(slot, v) end
+end
+if ARGV[2] ~= '' then
+  local budget, window = tonumber(ARGV[2]), tonumber(ARGV[3])
+  redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', num(t - window))
+  local rows = redis.call('ZRANGE', KEYS[2], 0, -1, 'WITHSCORES')
+  local sizes, total = {}, 0
+  for i = 1, #rows, 2 do
+    sizes[i] = tonumber(string.match(rows[i], ':(%d+)$'))
+    total = total + sizes[i]
+  end
+  local ready = t
+  for i = 1, #rows, 2 do
+    if total < budget then break end
+    total = total - sizes[i]
+    ready = tonumber(rows[i + 1]) + window
+  end
+  slot = math.max(slot, ready)
+end
+for i = 3, #KEYS do
+  local interval = tonumber(ARGV[i + 1])
+  if interval > 0 then
+    local ttl = math.ceil(slot + interval - t) + 3600
+    redis.call('SET', KEYS[i], num(slot + interval), 'EX', string.format('%d', ttl))
+  end
+end
+return {num(slot - t), epoch}
+"""
+
+# ARGV: moment, epoch of the reservation.
+_LUA_ADMITTED = """
+local until_, epoch = pause()
+if epoch == tonumber(ARGV[2]) and now() >= until_ then return 1 end
+return 0
+"""
+
+# ARGV: moment, seconds.
+_LUA_COOLDOWN = """
+local until_ = pause()
+local new = now() + tonumber(ARGV[2])
+if new > until_ then
+  redis.call('HSET', KEYS[1], 'until', num(new))
+  redis.call('HINCRBY', KEYS[1], 'epoch', 1)
+end
+return 0
+"""
+
+# ARGV: moment.
+_LUA_PAUSE_REMAINING = """
+local until_ = pause()
+return num(math.max(0, until_ - now()))
+"""
+
+# ARGV: moment, size, window. Members are "<sequence>:<size>", unique per transfer.
+_LUA_RECORD = """
+local t = now()
+local seq = redis.call('HINCRBY', KEYS[1], 'seq', 1)
+redis.call('ZADD', KEYS[2], num(t), seq .. ':' .. ARGV[2])
+redis.call('EXPIRE', KEYS[2], string.format('%d', math.ceil(tonumber(ARGV[3])) + 3600))
+return 0
+"""
+
+
+class RedisClient(Protocol):
+    """What the backend needs from a Redis client: ``redis.Redis`` (redis-py) and
+    clients with the same ``register_script`` (valkey-py) fit."""
+
+    def register_script(self, script: str) -> Any: ...
+
+
+class RedisLimiterBackend:
+    """State shared through a Redis server, for clients on several machines.
+
+    The quotas are counted per public address: share one backend between the
+    machines that leave through the same address. Each operation is one Lua script,
+    so it is atomic on the server, and its moment is the server's clock (``TIME``):
+    the machines' own clocks may disagree. The keys share the hash tag of
+    ``prefix``, so they stay on one node of a Redis Cluster. Slot and transfer keys
+    expire an hour after they stop mattering; the pause and its epoch stay.
+
+    ``clock`` replaces the server clock, for tests only.
+    """
+
+    def __init__(
+        self,
+        client: RedisClient,
+        *,
+        prefix: str = "{gallica-limiter}",
+        clock: Callable[[], float] | None = None,
+    ) -> None:
+        self.prefix = prefix
+        self._clock = clock
+        self._pause_key = f"{prefix}:pause"
+        self._transfers_key = f"{prefix}:transfers"
+        self._reserve = client.register_script(_LUA_PRELUDE + _LUA_RESERVE)
+        self._admitted = client.register_script(_LUA_PRELUDE + _LUA_ADMITTED)
+        self._cooldown = client.register_script(_LUA_PRELUDE + _LUA_COOLDOWN)
+        self._pause_remaining = client.register_script(_LUA_PRELUDE + _LUA_PAUSE_REMAINING)
+        self._record = client.register_script(_LUA_PRELUDE + _LUA_RECORD)
+
+    def _moment(self) -> str:
+        return "" if self._clock is None else repr(float(self._clock()))
+
+    def _call(self, script: Any, args: list[str], slots: tuple[str, ...] = ()) -> Any:
+        keys = [self._pause_key, self._transfers_key, *(f"{self.prefix}:slot:{k}" for k in slots)]
+        return script(keys=keys, args=[self._moment(), *args])
+
+    def reserve(
+        self, keys: tuple[str, ...], intervals: Mapping[str, float], byte_budget: int | None
+    ) -> Reservation:
+        args = [
+            "" if byte_budget is None else str(byte_budget),
+            repr(BYTE_WINDOW_SECONDS),
+            *(repr(float(intervals.get(key, 0.0))) for key in keys),
+        ]
+        wait, epoch = self._call(self._reserve, args, keys)
+        return Reservation(float(wait), int(epoch))
+
+    def admitted(self, epoch: int) -> bool:
+        return int(self._call(self._admitted, [str(epoch)])) == 1
+
+    def cooldown(self, seconds: float) -> None:
+        self._call(self._cooldown, [repr(float(seconds))])
+
+    def pause_remaining(self) -> float:
+        return float(self._call(self._pause_remaining, []))
+
+    def record_transfer(self, size: int) -> None:
+        self._call(self._record, [str(int(size)), repr(BYTE_WINDOW_SECONDS)])

@@ -49,7 +49,18 @@ gallica = Gallica(transport=Transport(limiter=limiter))
 
 Chaque processus ouvre son propre `SQLiteLimiterBackend` sur le même fichier (pas d'héritage par `fork`). Le fichier doit être sur un disque local : les verrous de fichiers ne sont pas fiables sur certains systèmes de fichiers réseau. Les réservations, la pause demandée par la passerelle et le budget d'octets des images sont alors communs à tous.
 
-Les deux états, en mémoire et en fichier, satisfont les mêmes propriétés, vérifiées par le même test (`tests/test_limiter_backends.py`) : espacement de chaque compartiment et du compartiment global, aucune requête admise pendant une pause, aucun créneau réservé pendant une pause avant sa fin, budget d'octets sur une fenêtre glissante d'une minute. Un test lance quatre processus réels sur un même fichier et vérifie l'espacement de leurs requêtes.
+Pour des machines distinctes qui sortent par la même adresse publique, l'état peut vivre dans un serveur Redis (`pip install 'gallica-sdk[redis]'`) :
+
+```python
+import redis
+from gallica.limiting import RedisLimiterBackend
+
+limiter = RateLimiter(backend=RedisLimiterBackend(redis.Redis(host="localhost")))
+```
+
+Chaque opération est un script Lua, atomique sur le serveur, et prend l'heure du serveur (`TIME`) : les horloges des machines peuvent diverger sans fausser l'espacement. Les clés partagent l'étiquette de hachage du préfixe (`{gallica-limiter}` par défaut), donc tiennent sur un seul nœud d'un Redis Cluster ; les créneaux et les transferts expirent une heure après avoir cessé de compter.
+
+Les trois états, en mémoire, en fichier et dans Redis, satisfont les mêmes propriétés, vérifiées par le même test (`tests/test_limiter_backends.py`) : espacement de chaque compartiment et du compartiment global, aucune requête admise pendant une pause, aucun créneau réservé pendant une pause avant sa fin, budget d'octets sur une fenêtre glissante d'une minute. Un test lance quatre processus réels sur un même état partagé (fichier SQLite, et serveur Redis dans le job `redis-backend` de la CI) et vérifie l'espacement des créneaux qu'ils ont réservés.
 
 ## Changer l'espacement
 
