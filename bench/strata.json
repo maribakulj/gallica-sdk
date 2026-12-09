@@ -1,0 +1,32 @@
+{
+  "description": "Strates du banc documentaire (feuille de route, chantier A3). Une strate a soit une requête CQL du SRU public, d'où le script tire ses documents, soit des ARK choisis à la main ; une strate sans l'un ni l'autre reste à compléter par une personne qui connaît les collections.",
+  "strata": [
+    {"id": "monographie-ocr", "group": "Monographies imprimées", "label": "avec OCR", "query": "dc.type all \"monographie\" and gallicapublication_date>=\"1880\" and gallicapublication_date<\"1890\"", "pick": "ocr-high", "count": 4, "arks": ["bpt6k5738219s"]},
+    {"id": "monographie-sans-ocr", "group": "Monographies imprimées", "label": "sans OCR", "query": "dc.type all \"monographie\" and gallicapublication_date>=\"1700\" and gallicapublication_date<\"1720\"", "pick": "ocr-none", "count": 2},
+    {"id": "monographie-ocr-partiel", "group": "Monographies imprimées", "label": "OCR partiel ou de faible qualité", "query": "dc.type all \"monographie\" and gallicapublication_date>=\"1800\" and gallicapublication_date<\"1830\"", "pick": "ocr-low", "count": 2},
+    {"id": "monographie-microfilm", "group": "Monographies imprimées", "label": "microfilm", "query": "dc.type all \"monographie\" and gallica all \"microfilm\"", "count": 2},
+    {"id": "presse-fascicule", "group": "Presse", "label": "fascicule simple", "query": "dc.type all \"fascicule\" and gallicapublication_date>=\"1880\" and gallicapublication_date<\"1890\"", "count": 3},
+    {"id": "presse-olr", "group": "Presse", "label": "fascicule avec OLR", "query": null, "count": 2, "hint": "fascicule dont le texte est structuré en articles (OLR)"},
+    {"id": "presse-grand-format", "group": "Presse", "label": "grand format", "query": "dc.type all \"fascicule\" and dc.title all \"Le Temps\"", "count": 3},
+    {"id": "presse-meme-jour", "group": "Presse", "label": "plusieurs fascicules le même jour", "query": null, "count": 2, "hint": "titre avec éditions du matin et du soir, ou suppléments datés du même jour"},
+    {"id": "manuscrit-codex", "group": "Manuscrits", "label": "codex", "query": "dc.type all \"manuscrit\"", "count": 3},
+    {"id": "manuscrit-rouleau", "group": "Manuscrits", "label": "rouleau", "query": "dc.type all \"manuscrit\" and gallica all \"rouleau\"", "count": 1},
+    {"id": "image-photographie", "group": "Images", "label": "photographie", "query": "dc.type all \"image\" and gallica all \"photographie\"", "count": 3},
+    {"id": "image-estampe", "group": "Images", "label": "estampe", "query": "dc.type all \"image\" and gallica all \"estampe\"", "count": 3, "arks": ["btv1b8427279v"]},
+    {"id": "image-album", "group": "Images", "label": "album", "query": "dc.type all \"image\" and dc.title all \"album\"", "count": 3},
+    {"id": "carte", "group": "Images", "label": "carte", "query": "dc.type all \"carte\"", "count": 3},
+    {"id": "partition", "group": "Musique et audiovisuel", "label": "partition", "query": "dc.type all \"partition\"", "count": 3},
+    {"id": "sonore", "group": "Musique et audiovisuel", "label": "enregistrement sonore", "query": "dc.type all \"sonore\"", "count": 3},
+    {"id": "video", "group": "Musique et audiovisuel", "label": "vidéo", "query": "dc.type all \"vidéo\"", "count": 1},
+    {"id": "partenaire", "group": "Droits", "label": "document d'un partenaire", "query": "dc.type all \"monographie\" not provenance adj \"bnf.fr\"", "count": 3},
+    {"id": "acces-refuse", "group": "Droits", "label": "document dont l'accès anonyme est refusé (403)", "query": null, "count": 1, "hint": "document sous droits ou réservé, refusé sans authentification"},
+    {"id": "multivolume", "group": "Structure", "label": "multivolume", "query": "dc.type all \"monographie\" and dc.title all \"tome\"", "count": 3},
+    {"id": "table-des-matieres", "group": "Structure", "label": "table des matières", "query": null, "count": 1, "arks": ["bpt6k5738219s"]},
+    {"id": "reliure", "group": "Structure", "label": "vues de reliure", "query": null, "count": 1, "hint": "vues de plats et de dos, non paginées"},
+    {"id": "planches", "group": "Structure", "label": "planches", "query": "dc.type all \"monographie\" and gallica all \"planches\"", "count": 2},
+    {"id": "plus-de-1000-vues", "group": "Cas limites", "label": "plus de 1 000 vues", "query": null, "count": 1, "hint": "annuaire, dictionnaire ou recueil relié"},
+    {"id": "ark-redirige", "group": "Cas limites", "label": "ARK redirigé (303)", "query": null, "count": 1, "hint": "ARK fusionné ou remplacé"},
+    {"id": "ark-retire", "group": "Cas limites", "label": "ressource retirée (410)", "query": null, "count": 1, "hint": "ARK retiré de Gallica"},
+    {"id": "ark-inconnu", "group": "Cas limites", "label": "ARK inconnu", "query": null, "count": 1, "arks": ["bpt6k99999999j"], "note": "nom syntaxiquement valide, caractère de vérification NOID compris, qui ne désigne aucun document"}
+  ]
+}
