@@ -10,6 +10,8 @@ pip install gallica-sdk
 
 Python 3.11 ou plus récent. Seule dépendance : `httpx`.
 
+**Statut : bêta.** L'API peut encore changer avant la 1.0. Ce qui reste à faire, et pourquoi, est décrit dans la [feuille de route](https://github.com/maribakulj/gallica-sdk/blob/main/docs/feuille-de-route-v1.md).
+
 ## En bref
 
 ```python

@@ -71,7 +71,14 @@ transport = Transport(timeout=30, retries=5, max_retry_wait=120)
 
 ## Validation des réponses
 
-Un statut 200 ne suffit pas. Chaque réponse est vérifiée avant d'être renvoyée : XML ALTO pour l'ALTO, image pour une image, structure attendue pour la recherche, la notice, la pagination et ContentSearch, notice du document demandé et non d'un autre. Une page de blocage anti-robot lève `GallicaBlockedError` ; une autre réponse inattendue lève `GallicaResponseError`. Une réponse de plus de 64 Mio (`max_response_bytes`) est refusée.
+Un statut 200 ne suffit pas, mais les contrôles actuels sont **superficiels** ; la feuille de route (chantier C) les renforce. Aujourd'hui :
+
+- une image est acceptée si son `Content-Type` est `image/*` ou si ses premiers octets ressemblent à une signature d'image : le contenu n'est pas décodé et ses dimensions ne sont pas vérifiées ;
+- un ALTO est accepté s'il s'agit de XML bien formé dont la racine s'appelle `alto` : l'espace de noms, la page et la géométrie ne sont pas vérifiés ;
+- la recherche, la pagination et ContentSearch doivent avoir la structure attendue ;
+- une notice qui cite un autre ARK que celui demandé est refusée, mais une notice qui ne cite aucun ARK est acceptée.
+
+Une page de blocage anti-robot lève `GallicaBlockedError` ; une autre réponse inattendue lève `GallicaResponseError`. Une réponse de plus de 64 Mio (`max_response_bytes`) est refusée.
 
 Le texte brut (`.texteBrut`) est du texte simple où `<br/>` marque les fins de ligne ; le SDK le convertit en texte ordinaire. Une page HTML à la place est rejetée.
 
