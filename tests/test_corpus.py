@@ -27,6 +27,24 @@ PAGINATION_XML = (
 )
 
 
+def oai_record(ark: str, datestamp: str = "2018-04-26") -> str:
+    """A valid OAIRecord response for ``ark`` (shape of tests/fixtures/gateway/oairecord.xml)."""
+    return (
+        "<results><notice><record><header>"
+        f"<identifier>oai:bnf.fr:gallica/ark:/12148/{ark}</identifier>"
+        f"<datestamp>{datestamp}</datestamp></header><metadata>"
+        '<oai_dc:dc xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/">'
+        f"<dc:identifier>https://gallica.bnf.fr/ark:/12148/{ark}</dc:identifier>"
+        f"<dc:title>Titre {ark}</dc:title></oai_dc:dc></metadata></record></notice></results>"
+    )
+
+
+def image_bytes(view: int, width: int) -> bytes:
+    """A JPEG whose header is unique to the view and the width."""
+    return jpeg(width, 1000 + view)
+
+
 class Crash(Exception):
     """Stands for an interruption that is not a service error."""
 
@@ -40,11 +58,11 @@ class FakePage:
         return self.document.serve(f"text:{self.number}", f"Texte de la vue {self.number}")
 
     def alto(self) -> bytes:
-        return self.document.serve(f"alto:{self.number}", f"<alto v='{self.number}'/>".encode())
+        return self.document.serve(f"alto:{self.number}", fake_alto(self.number))
 
     def image(self, *, width: int = 1000, fmt: str = "jpg") -> bytes:
         return self.document.serve(
-            f"image:{self.number}:{width}", f"JPEG {self.number} {width} {fmt}".encode()
+            f"image:{self.number}:{width}", image_bytes(self.number, width)
         )
 
 
@@ -69,7 +87,7 @@ class FakeDocument:
                 record=DublinCoreRecord(fields={"title": (f"Titre {self.ark}",)}),
                 indexing_mode="OCR",
                 ocr_quality=95.0,
-                raw_xml="<results/>",
+                raw_xml=oai_record(self.ark, self.gallica.datestamp),
             ),
         )
 
@@ -88,6 +106,7 @@ class FakeGallica:
     def __init__(self) -> None:
         self.calls: list[str] = []
         self.failures: dict[str, BaseException] = {}
+        self.datestamp = "2018-04-26"
 
     def document(self, ark: str) -> FakeDocument:
         return FakeDocument(self, ark)
@@ -123,15 +142,19 @@ def test_fetch_writes_files_journal_and_manifest(tmp_path: Path) -> None:
         "title": ["Titre bpt6k1"]
     }
     assert (document / "pages" / "2" / "text.txt").read_text(encoding="utf-8") == "Texte de la vue 2"
-    assert (document / "pages" / "2" / "alto.xml").read_bytes() == b"<alto v='2'/>"
+    assert (document / "pages" / "2" / "alto.xml").read_bytes() == fake_alto(2)
     assert item.text_paths == (str(document / "pages" / "2" / "text.txt"),)
     assert [event["event"] for event in _journal(tmp_path)] == ["stored"] * 4
     summary = json.loads((tmp_path / MANIFEST_NAME).read_text(encoding="utf-8"))
     assert summary["text_paths"] == ["documents/bpt6k1/pages/2/text.txt"]
     assert summary["metadata_path"] == "documents/bpt6k1/metadata.json"
-    assert summary["_manifest_version"] == 3
+    assert summary["_manifest_version"] == 4
     assert summary["status"] == "success"
     assert report.journal_path == str(tmp_path / JOURNAL_NAME)
+    # Every line of the run carries its identifiers.
+    assert report.run_id and report.plan_id
+    assert (summary["run_id"], summary["plan_id"]) == (report.run_id, report.plan_id)
+    assert {event["artifact"]["run_id"] for event in _journal(tmp_path)} == {report.run_id}
 
 
 def test_records_describe_provenance(tmp_path: Path) -> None:
@@ -148,7 +171,7 @@ def test_records_describe_provenance(tmp_path: Path) -> None:
     assert image.media_type == "image/jpeg"
     assert image.retrieved_at.endswith("Z")
     assert image.ark == "bpt6k1"
-    assert image.size == len(b"JPEG 3 600 jpg")
+    assert image.size == len(image_bytes(3, 600))
 
 
 def test_recorded_source_urls_are_the_urls_actually_requested(tmp_path: Path) -> None:
@@ -298,8 +321,8 @@ def test_image_widths_are_kept_side_by_side(tmp_path: Path) -> None:
     again = corpus.fetch(tmp_path, metadata=False, images=True, views=[1], image_width=500)
 
     page = tmp_path / "documents" / "bpt6k1" / "pages" / "1"
-    assert (page / "image-500.jpg").read_bytes() == b"JPEG 1 500 jpg"
-    assert (page / "image-1200.jpg").read_bytes() == b"JPEG 1 1200 jpg"
+    assert (page / "image-500.jpg").read_bytes() == image_bytes(1, 500)
+    assert (page / "image-1200.jpg").read_bytes() == image_bytes(1, 1200)
     assert gallica.calls == []
     assert again.items[0].status == "skipped"
 

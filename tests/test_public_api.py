@@ -14,8 +14,11 @@ from gallica import (
     Corpus,
     CorpusArtifactFailure,
     CorpusArtifactRecord,
+    CorpusArtifactState,
+    CorpusDocumentStatus,
     CorpusItemResult,
     CorpusReport,
+    CorpusStatusReport,
     Document,
     DocumentMetadata,
     DublinCoreRecord,
@@ -44,9 +47,13 @@ EXPECTED_ROOT_EXPORTS = (
     "Corpus",
     "CorpusArtifactFailure",
     "CorpusArtifactRecord",
+    "CorpusArtifactState",
+    "CorpusDocumentStatus",
     "CorpusItemResult",
     "CorpusLockedError",
     "CorpusReport",
+    "CorpusRun",
+    "CorpusStatusReport",
     "Document",
     "DocumentMetadata",
     "DublinCoreRecord",
@@ -182,6 +189,8 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "source_url",
             "media_type",
             "retrieved_at",
+            "run_id",
+            "version",
         ),
     ),
     (
@@ -196,6 +205,7 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "retryable",
             "status_code",
             "sdk_version",
+            "run_id",
         ),
     ),
     (
@@ -210,9 +220,16 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "artifacts",
             "failure_details",
             "error",
+            "temporal",
         ),
     ),
-    (CorpusReport, ("items", "manifest_path", "journal_path")),
+    (CorpusReport, ("items", "manifest_path", "journal_path", "run_id", "plan_id")),
+    (
+        CorpusArtifactState,
+        ("kind", "path", "state", "error_type", "retryable", "run_id", "version"),
+    ),
+    (CorpusDocumentStatus, ("ark", "artifacts", "temporal")),
+    (CorpusStatusReport, ("plan_id", "plan", "runs", "documents")),
 )
 
 
@@ -335,4 +352,6 @@ def test_periodical_and_corpus_shapes_are_stable() -> None:
         ("views", "KEYWORD_ONLY", None),
         ("image_width", "KEYWORD_ONLY", 1000),
         ("resume", "KEYWORD_ONLY", True),
+        ("max_age", "KEYWORD_ONLY", None),
+        ("revalidate", "KEYWORD_ONLY", "never"),
     )

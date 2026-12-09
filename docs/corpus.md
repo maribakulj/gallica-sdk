@@ -57,7 +57,30 @@ documents/<ark>/pages/1/image-1000.jpg
 
 ## Reprise
 
-Avec `resume=True` (par défaut), un fichier déjà présent est réutilisé sans requête seulement si son enregistrement dans le journal porte le même type, le même ARK et les mêmes paramètres et si sa taille et son SHA-256 n'ont pas changé. Un fichier absent, modifié ou tronqué est téléchargé à nouveau. `resume=False` télécharge tout.
+Avec `resume=True` (par défaut), un fichier déjà présent est réutilisé sans requête seulement si :
+
+- son enregistrement dans le journal porte le même type, le même ARK et les mêmes paramètres ;
+- sa taille et son SHA-256 n'ont pas changé ;
+- les validateurs de la version courante du SDK l'acceptent encore : notice OAI de cet ARK, pagination qui ne nomme pas un autre document, texte en UTF-8, ALTO de ce document et de cette vue, JPEG complet. Un fichier qu'ils refusent (par exemple après la correction d'un validateur) est téléchargé à nouveau, et le journal le dit (`"event": "rejected"`, avec la raison).
+
+Un fichier absent, modifié ou tronqué est téléchargé à nouveau. `resume=False` télécharge tout.
+
+### Fraîcheur
+
+Une copie peut être intègre et dépassée : Gallica peut ré-océriser un document ou corriger sa notice. Deux réglages, inscrits dans le plan :
+
+- `max_age=timedelta(days=30)` refuse les fichiers récupérés il y a plus longtemps ;
+- `revalidate="if-changed"` relit la notice de chaque document (une requête par document) et compare son `datestamp` OAI à celui de la notice stockée : s'il a changé, tout le document est téléchargé à nouveau ; sinon, les autres fichiers sont réutilisés.
+
+### Cohérence temporelle
+
+Chaque artefact stocké garde le `datestamp` de la notice lue par son exécution (`version`, `None` si l'exécution n'a pas lu la notice). Chaque document reçoit un statut `temporal` dans le rapport, le manifest et `Corpus.status` :
+
+- `consistent` : tous ses artefacts viennent d'une seule exécution, ou d'exécutions qui ont lu le même `datestamp` (toujours le cas avec `revalidate="if-changed"`) ;
+- `mixed` : ils viennent d'exécutions qui ont lu des `datestamp` différents : le document a changé entre-temps, et le corpus mêle deux états ;
+- `unknown` : ils viennent de plusieurs exécutions dont l'une n'a pas lu la notice.
+
+Le `datestamp` dit quand la notice a changé ; la BnF ne publie pas d'indice plus fin (la pagination ne porte ni `ETag` ni `Last-Modified`, voir quotas.md). Une ré-océrisation sans changement de notice n'est donc pas détectée.
 
 Chaque fichier est écrit dans un fichier temporaire du même dossier, synchronisé sur le disque (`fsync`), puis renommé : un fichier final n'est jamais partiel. Il est inscrit au journal avant que la requête suivante parte. Une interruption (coupure, `Ctrl-C`, erreur locale) ne fait donc perdre que l'artefact en cours ; l'exécution suivante reprend là où la précédente s'est arrêtée.
 
@@ -75,13 +98,13 @@ for item in gallica.corpus(arks).fetch_iter("corpus", text=True, views="all"):
 
 Pour la reprise, le journal est indexé dans `.artifacts-index.sqlite`. Cet index est un cache : le journal reste la seule référence. L'index retient la part du journal qu'il a lue, rattrape les lignes nouvelles, et repart de zéro si le journal a été remplacé ou si l'index est endommagé. On peut le supprimer sans autre coût qu'une relecture du journal ; il n'est pas exporté.
 
-Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) : un million d'artefacts (20 000 documents, métadonnées, pagination et 48 vues de texte), reprise sans réseau, chaque fichier relu et vérifié par SHA-256. Seuils vérifiés : moins de 10 minutes et moins de 500 Mo de mémoire. Sur 100 000 artefacts, la mémoire maximale reste sous 50 Mo.
+Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) : un million d'artefacts (20 000 documents, métadonnées, pagination et 48 vues de texte), reprise sans réseau, chaque fichier relu, vérifié par SHA-256 et revalidé. Seuils vérifiés : moins de 10 minutes et moins de 500 Mo de mémoire. Sur 100 000 artefacts, la mémoire maximale reste sous 50 Mo.
 
 ### Interruptions
 
 La reprise est éprouvée par un test de propriétés (`tests/test_corpus_interruptions.py`, 500 tirages à chaque exécution de la CI) : une ou deux pannes sont simulées à n'importe quel appel d'écriture du corpus, avant, pendant ou après son effet. Une panne « pendant » laisse ce que laisserait un processus tué : un fichier temporaire abandonné, ou une ligne de journal coupée à n'importe quel octet. Après reprise, le répertoire contient exactement les fichiers d'une exécution sans panne, chaque enregistrement du journal correspond au fichier sur disque, une exécution suivante ne refait aucune requête, et l'export (qui revérifie tout) réussit. Les fichiers temporaires abandonnés (`.<nom>.….tmp`) ne sont jamais pris pour des artefacts ; on peut les supprimer.
 
-## Journal et manifest
+## Journal
 
 `artifacts.jsonl` est le journal sur lequel repose la reprise. Chaque ligne décrit un artefact stocké (`"event": "stored"`) ou un échec (`"event": "failed"`) :
 
@@ -100,12 +123,43 @@ La reprise est éprouvée par un test de propriétés (`tests/test_corpus_interr
     "media_type": "image/jpeg",
     "retrieved_at": "2026-12-05T10:00:00Z",
     "ark": "bpt6k5738219s",
-    "sdk_version": "1.0.0"
+    "sdk_version": "1.0.0",
+    "run_id": "0193a6f0-5c1e-7d2a-9b41-6c3e8f0a2d17"
   }
 }
 ```
 
 Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse exacte interrogée.
+
+## Exécutions et plan
+
+Chaque appel de `fetch` (ou de `fetch_iter`) est une **exécution** : elle reçoit un `run_id` (UUID version 7, donc classé par date) que portent toutes les lignes qu'elle écrit, dans le journal comme dans le manifest. Elle exécute un **plan** : la passerelle, les documents, les artefacts, les vues et la largeur des images demandés. `plan_id` est le SHA-256 du plan en JSON canonique : deux exécutions de même `plan_id` ont demandé la même chose, par exemple une reprise.
+
+`runs.jsonl` reçoit une ligne au début de chaque exécution (`"event": "started"`, avec le plan entier et la version du SDK) et une ligne à sa fin (`"event": "finished"`, avec le nombre de documents traités). Une exécution sans ligne de fin a été interrompue.
+
+```python
+run = corpus.fetch_iter("corpus", text=True, views="all")
+run.run_id, run.plan_id, run.plan   # connus avant le premier document
+for item in run:
+    ...
+```
+
+## État du corpus, sans réseau
+
+`Corpus.status(répertoire)` compare ce que demande le plan de la dernière exécution à ce que contient le répertoire, document par document, sans aucune requête :
+
+```python
+status = Corpus.status("corpus", verify=True)
+status.complete                  # tout ce qui est attendu est stocké
+status.count("failed")           # derniers essais en échec
+for document in status.documents:
+    for artifact in document.artifacts:
+        artifact.path, artifact.state, artifact.error_type, artifact.retryable
+```
+
+Chaque artefact attendu est dans l'un de quatre états : `stored` (fichier présent, de la taille enregistrée ; avec `verify=True`, de la même empreinte SHA-256), `failed` (le dernier essai a échoué ; `error_type` et `retryable` disent pourquoi), `damaged` (enregistré, mais le fichier manque ou a changé) ou `missing` (jamais tenté, par exemple après une interruption). Les artefacts de page sont attendus pour les vues que contient la pagination stockée ; une vue demandée qui n'existe pas apparaît en `failed` (`ViewNotFound`). En ligne de commande : `gallica corpus-status corpus --verify`.
+
+## Manifest
 
 `manifest.jsonl` reçoit une ligne de synthèse par document traité (statut, chemins relatifs au répertoire du corpus, artefacts, échecs). Dans le rapport Python, les chemins (`metadata_path`, `text_paths`...) sont ceux du répertoire passé à `fetch`.
 
@@ -125,6 +179,8 @@ report.failures    # au moins un échec
 report.retryable   # échecs qui peuvent réussir en relançant
 report.journal_path
 report.manifest_path
+report.run_id      # l'exécution, et le plan qu'elle a suivi
+report.plan_id
 ```
 
 `CorpusItemResult` : `ark`, `status`, `metadata_path`, `text_paths`, `alto_paths`, `image_paths`, `artifacts` (des `CorpusArtifactRecord`), `failure_details` (des `CorpusArtifactFailure`), `error`.

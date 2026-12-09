@@ -19,6 +19,7 @@ EXPECTED_DOCS = (
     "docs/errors.md",
     "docs/cli.md",
     "docs/journalisation.md",
+    "docs/garanties.md",
     "docs/architecture.md",
     "docs/capabilities.md",
     "docs/public-api.md",

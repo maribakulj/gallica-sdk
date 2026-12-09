@@ -46,6 +46,10 @@ validation = [
   "bagit>=1.8,<2",
   "roc-validator>=0.14,<1",
 ]
+# Client for RedisLimiterBackend (limiter shared by several machines).
+redis = [
+  "redis>=5,<9",
+]
 docs = [
   "ipykernel>=6,<8",
   "nbclient>=0.10,<1",
@@ -85,7 +89,8 @@ packages = ["gallica"]
 source_paths = ["src/gallica/"]
 do_not_mutate = ["src/gallica/[!fgip]*.py", "src/gallica/periodical.py"]
 also_copy = [
-  "scripts/", "docs/", "agent/", "examples/", "notebooks/", "repository-policy/", ".github/",
+  "scripts/", "docs/", "bench/", "agent/", "examples/", "notebooks/", "repository-policy/",
+  ".github/",
   "README.md", "CHANGELOG.md", "LICENSE", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md",
   ".gitignore", "pyproject.toml",
 ]

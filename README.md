@@ -123,8 +123,9 @@ Periodical.years() -> tuple[int, ...]
 Periodical.issues(year) -> tuple[tuple[date, Document], ...]
 Periodical.issues_on(when) -> tuple[Document, ...]
 Periodical.issue(when) -> Document | None
-Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport
-Corpus.fetch_iter(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> Iterator[CorpusItemResult]
+Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never') -> CorpusReport
+Corpus.fetch_iter(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never') -> CorpusRun
+Corpus.status(output, *, verify=False) -> CorpusStatusReport
 ```
 <!-- END GENERATED: canonical-capabilities -->
 
@@ -150,6 +151,7 @@ Trois notebooks sont exécutés chaque semaine contre la passerelle (workflow `l
 - [`docs/identite.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/identite.md) : identité des réponses, mode strict ;
 - [`docs/cli.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/cli.md) : ligne de commande ;
 - [`docs/journalisation.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/journalisation.md) : User-Agent et journal ;
+- [`docs/garanties.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/garanties.md) : chaque garantie et le test qui la prouve ;
 - [`docs/agents.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/agents.md) et [`docs/capabilities.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/capabilities.md) : description des opérations ;
 - [`docs/public-api.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/public-api.md) : API publique et compatibilité ;
 - [`docs/migration.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/migration.md) : passer à 1.0 ;

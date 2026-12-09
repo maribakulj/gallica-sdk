@@ -1,12 +1,18 @@
 """The same properties for every limiter backend (roadmap B5), with a controlled clock,
-plus a real multi-process run on the SQLite backend."""
+plus real multi-process runs on the shared backends.
+
+The Redis backend runs on a real server when ``GALLICA_TEST_REDIS_URL`` is set (the
+``redis-backend`` CI job), otherwise on fakeredis with its Lua engine when installed.
+"""
 
 from __future__ import annotations
 
 import itertools
 import multiprocessing
+import os
 import tempfile
 import time
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 
@@ -18,6 +24,7 @@ from gallica.limiting import (
     BYTE_WINDOW_SECONDS,
     LimiterBackend,
     MemoryLimiterBackend,
+    RedisLimiterBackend,
     Reservation,
     SQLiteLimiterBackend,
 )
@@ -32,10 +39,33 @@ class Clock:
         return self.now
 
 
+REDIS_URL = os.environ.get("GALLICA_TEST_REDIS_URL")
+
+
+def _redis_client() -> object:
+    if REDIS_URL:
+        import redis
+
+        return redis.Redis.from_url(REDIS_URL)
+    fakeredis = pytest.importorskip("fakeredis")
+    pytest.importorskip("lupa")
+    return fakeredis.FakeRedis(server=fakeredis.FakeServer())
+
+
+def _redis_prefix() -> str:
+    # A fresh prefix per backend keeps runs apart on a shared server.
+    return "{gallica-test-" + uuid.uuid4().hex + "}"
+
+
 BACKENDS: dict[str, Callable[[Clock, Path], LimiterBackend]] = {
     "memory": lambda clock, _: MemoryLimiterBackend(clock=clock),
     "sqlite": lambda clock, directory: SQLiteLimiterBackend(
         directory / "limiter.sqlite", clock=clock
+    ),
+    "redis": lambda clock, _: RedisLimiterBackend(
+        _redis_client(),  # type: ignore[arg-type]
+        prefix=_redis_prefix(),
+        clock=clock,
     ),
 }
 INTERVALS = {"global": 0.5, "sru": 6.0, "iiif_image": 0.6}
@@ -188,14 +218,23 @@ class _Recording:
         self.inner.record_transfer(size)
 
 
-def _worker(path: str, rounds: int, queue: multiprocessing.Queue) -> None:  # type: ignore[type-arg]
+def _worker(kind: str, where: str, rounds: int, queue: multiprocessing.Queue) -> None:  # type: ignore[type-arg]
     moments: list[float] = []
 
     def clock() -> float:
         moments.append(time.time())
         return moments[-1]
 
-    backend = SQLiteLimiterBackend(path, clock=clock)
+    backend: LimiterBackend
+    if kind == "sqlite":
+        backend = SQLiteLimiterBackend(where, clock=clock)
+    else:
+        import redis
+
+        # The wall clock of this machine stands for the server clock, so that the
+        # slot can be recorded; every process runs on the same machine.
+        client = redis.Redis.from_url(str(REDIS_URL))
+        backend = RedisLimiterBackend(client, prefix=where, clock=clock)
     slots: list[float] = []
     limiter = RateLimiter(
         {"global": 0.05}, image_bytes_per_minute=None, backend=_Recording(backend, moments, slots)
@@ -204,14 +243,25 @@ def _worker(path: str, rounds: int, queue: multiprocessing.Queue) -> None:  # ty
         limiter.acquire("document")
     for slot in slots:
         queue.put(slot)
-    backend.close()
+    if isinstance(backend, SQLiteLimiterBackend):
+        backend.close()
 
 
-def test_processes_share_the_sqlite_limit(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "sqlite",
+        pytest.param(
+            "redis",
+            marks=pytest.mark.skipif(not REDIS_URL, reason="GALLICA_TEST_REDIS_URL is not set"),
+        ),
+    ],
+)
+def test_processes_share_the_limit(kind: str, tmp_path: Path) -> None:
     context = multiprocessing.get_context("spawn")
     queue = context.Queue()
-    path = str(tmp_path / "limiter.sqlite")
-    workers = [context.Process(target=_worker, args=(path, 8, queue)) for _ in range(4)]
+    where = str(tmp_path / "limiter.sqlite") if kind == "sqlite" else _redis_prefix()
+    workers = [context.Process(target=_worker, args=(kind, where, 8, queue)) for _ in range(4)]
     for worker in workers:
         worker.start()
     slots = sorted(queue.get(timeout=60) for _ in range(32))

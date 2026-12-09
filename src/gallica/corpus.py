@@ -2,6 +2,7 @@
 
 Layout of a corpus directory::
 
+    runs.jsonl                 one line when a run starts (its plan) and one when it ends
     artifacts.jsonl            journal: one line per stored or failed artifact
     manifest.jsonl             one summary line per document and run
     documents/<ark>/metadata.json
@@ -14,6 +15,13 @@ Every file is written atomically (temporary file, ``fsync``, rename) and recorde
 in the journal before the next request starts, so an interrupted run loses at most
 the artifact in flight. Resume reuses a file only when its journal record matches
 the request and the file's size and SHA-256.
+
+Each run has a ``run_id`` (UUIDv7: ordered by time) carried by every line it
+writes, and executes a *plan* (documents, artifacts, views, image width, gateway)
+identified by ``plan_id``, the SHA-256 of the plan in canonical JSON: two runs with
+the same ``plan_id`` asked for the same thing. :meth:`Corpus.status` reads the
+directory without network and says, document by document, what the last plan
+expected and what is stored.
 """
 
 from __future__ import annotations
@@ -24,12 +32,14 @@ import os
 import secrets
 import sqlite3
 import sys
+import time
+import uuid
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from dataclasses import asdict, dataclass, replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import httpx
 
@@ -37,17 +47,24 @@ from ._checks import check_int
 from ._version import __version__
 from .ark import normalize_ark
 from .exceptions import GallicaError, GallicaHTTPError
-from .parsing import parse_pagination
+from .formats.alto import AltoFormatError, read_alto
+from .formats.image import ImageFormatError, read_image_header
+from .identity import IdentityStatus, alto_identity, pagination_identity
+from .parsing import parse_oai_record, parse_pagination
 
 if TYPE_CHECKING:
     from .client import Gallica
     from .document import Document
 
 CorpusStatus = Literal["success", "error", "skipped"]
+#: Whether the artifacts of a document show one state of it (roadmap F5).
+TemporalStatus = Literal["consistent", "mixed", "unknown"]
+Revalidation = Literal["never", "if-changed"]
 ArtifactKind = Literal["metadata", "pagination", "text", "alto", "image"]
 
 JOURNAL_NAME = "artifacts.jsonl"
 MANIFEST_NAME = "manifest.jsonl"
+RUNS_NAME = "runs.jsonl"
 LOCK_NAME = ".corpus.lock"
 #: SQLite index of the journal: a cache rebuilt from ``artifacts.jsonl`` when missing,
 #: damaged or out of step; never exported, safe to delete.
@@ -57,7 +74,9 @@ _INDEX_HEAD = 4096
 _INDEX_BATCH = 10_000
 # 3: the fingerprint includes the gateway base URL; pagination.xml is stored as received.
 _ARTIFACT_CONTRACT_VERSION = 3
-_MANIFEST_VERSION = 3
+# 4: manifest lines carry run_id and plan_id.
+_MANIFEST_VERSION = 4
+_PLAN_VERSION = 1
 _O_BINARY = getattr(os, "O_BINARY", 0)
 _MEDIA_TYPES: dict[str, str] = {
     "metadata": "application/json",
@@ -87,6 +106,11 @@ class CorpusArtifactRecord:
     source_url: str
     media_type: str
     retrieved_at: str
+    #: Run that stored the artifact (``None`` in journals written before 0.9).
+    run_id: str | None = None
+    #: OAI ``datestamp`` of the document as read in that run (``None`` when the run
+    #: did not read the notice): what the artifact is a copy of.
+    version: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +126,7 @@ class CorpusArtifactFailure:
     retryable: bool
     status_code: int | None
     sdk_version: str
+    run_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +142,10 @@ class CorpusItemResult:
     artifacts: tuple[CorpusArtifactRecord, ...] = ()
     failure_details: tuple[CorpusArtifactFailure, ...] = ()
     error: str | None = None
+    #: ``consistent`` when the artifacts come from one run, or from runs that read the
+    #: same ``datestamp`` of the notice; ``mixed`` when they read different ones (the
+    #: document changed between runs); ``unknown`` otherwise.
+    temporal: TemporalStatus | None = None
 
     @property
     def retryable(self) -> bool:
@@ -131,6 +160,8 @@ class CorpusReport:
     items: tuple[CorpusItemResult, ...]
     manifest_path: str
     journal_path: str
+    run_id: str | None = None
+    plan_id: str | None = None
 
     def __iter__(self) -> Iterator[CorpusItemResult]:
         return iter(self.items)
@@ -162,6 +193,99 @@ class _ArtifactRequest:
     relative_path: str
     fingerprint: str
     parameters: dict[str, object]
+
+
+def uuid7() -> str:
+    """A UUID version 7 (RFC 9562): 48 bits of Unix milliseconds, then random bits."""
+    milliseconds = time.time_ns() // 1_000_000
+    value = (milliseconds & (2**48 - 1)) << 80 | secrets.randbits(80)
+    value = value & ~(0xF << 76) | 0x7 << 76  # version
+    value = value & ~(0x3 << 62) | 0x2 << 62  # variant
+    return str(uuid.UUID(int=value))
+
+
+def plan_id(plan: dict[str, Any]) -> str:
+    """SHA-256 of a plan in canonical JSON (sorted keys, no spaces)."""
+    encoded = json.dumps(plan, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _relative_path(ark: str, kind: str, view: int | None = None, width: int | None = None) -> str:
+    """Path of an artifact in the corpus directory (POSIX, relative)."""
+    if kind == "metadata":
+        return f"documents/{ark}/metadata.json"
+    if kind == "pagination":
+        return f"documents/{ark}/pagination.xml"
+    if kind == "text":
+        return f"documents/{ark}/pages/{view}/text.txt"
+    if kind == "alto":
+        return f"documents/{ark}/pages/{view}/alto.xml"
+    return f"documents/{ark}/pages/{view}/image-{width}.jpg"
+
+
+def _metadata_datestamp(content: bytes, ark: str) -> str | None:
+    """The OAI ``datestamp`` of a stored ``metadata.json``; raises when it is invalid."""
+    payload = json.loads(content)
+    return parse_oai_record(str(payload["raw_xml"]), ark=ark).datestamp
+
+
+def revalidate_content(kind: str, content: bytes, ark: str, view: int | None = None) -> str | None:
+    """Check stored bytes again with the current validators; ``None`` when they pass,
+    else the reason (roadmap F4). No request is made."""
+    try:
+        if kind == "metadata":
+            _metadata_datestamp(content, ark)
+        elif kind == "pagination":
+            pagination = parse_pagination(content)
+            evidence = pagination_identity(pagination.digital_id, ark)
+            if evidence.status is IdentityStatus.CONTRADICTED:
+                return "the pagination names another document"
+        elif kind == "text":
+            content.decode("utf-8")
+        elif kind == "alto":
+            page = read_alto(content)
+            evidence = alto_identity(page.alto_id, page.file_name, page.page_id, ark, view or 0)
+            if evidence.status is IdentityStatus.CONTRADICTED:
+                return "the ALTO names another document or view"
+        else:
+            header = read_image_header(content)
+            if header.format != "jpeg" or not header.complete:
+                return f"not a complete JPEG ({header.format})"
+    except (GallicaError, AltoFormatError, ImageFormatError, KeyError, TypeError) as exc:
+        return f"{type(exc).__name__}: {exc}"
+    except ValueError as exc:  # JSON, UTF-8
+        return f"{type(exc).__name__}: {exc}"
+    return None
+
+
+def _parse_time(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value)  # Python 3.11+ reads "Z"
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _stored_datestamp(root: Path, record: CorpusArtifactRecord | None, ark: str) -> str | None:
+    """The datestamp of the notice stored by an earlier run, if it is still intact."""
+    if record is None:
+        return None
+    try:
+        content = (root / record.path).read_bytes()
+        if hashlib.sha256(content).hexdigest() != record.sha256:
+            return None
+        return _metadata_datestamp(content, ark)
+    except (OSError, ValueError, KeyError, TypeError, GallicaError):
+        return None
+
+
+def temporal_status(records: Iterable[tuple[str | None, str | None]]) -> TemporalStatus:
+    """``consistent``, ``mixed`` or ``unknown`` for the ``(run_id, version)`` of the
+    artifacts of one document."""
+    records = list(records)
+    if len({run_id for run_id, _ in records}) <= 1:
+        return "consistent"
+    versions = {version for _, version in records}
+    if None in versions:
+        return "unknown"
+    return "consistent" if len(versions) == 1 else "mixed"
 
 
 def _now() -> str:
@@ -283,6 +407,8 @@ def _stored_record(raw_line: bytes | str) -> CorpusArtifactRecord | None:
             source_url=str(raw["source_url"]),
             media_type=str(raw["media_type"]),
             retrieved_at=str(raw["retrieved_at"]),
+            run_id=str(raw["run_id"]) if raw.get("run_id") is not None else None,
+            version=str(raw["version"]) if raw.get("version") is not None else None,
         )
     except (KeyError, TypeError, ValueError, OverflowError):
         return None
@@ -403,6 +529,202 @@ class _JournalIndex:
         self._db.close()
 
 
+ArtifactState = Literal["stored", "failed", "damaged", "missing"]
+
+
+@dataclass(frozen=True, slots=True)
+class CorpusArtifactState:
+    """What the directory holds for one artifact the last plan expects."""
+
+    kind: ArtifactKind
+    path: str
+    #: ``stored`` (file present, size as recorded), ``failed`` (last attempt failed),
+    #: ``damaged`` (recorded, but the file is absent or altered) or ``missing``
+    #: (never attempted, or attempted by an interrupted run).
+    state: ArtifactState
+    #: Error type of the last failure (``state == "failed"``).
+    error_type: str | None = None
+    retryable: bool | None = None
+    #: Run that wrote the last line about this artifact.
+    run_id: str | None = None
+    #: OAI ``datestamp`` read by that run, for a stored artifact.
+    version: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CorpusDocumentStatus:
+    ark: str
+    artifacts: tuple[CorpusArtifactState, ...]
+    #: Whether the stored artifacts show one state of the document (see
+    #: :attr:`CorpusItemResult.temporal`).
+    temporal: TemporalStatus = "consistent"
+
+    def count(self, state: ArtifactState) -> int:
+        return sum(artifact.state == state for artifact in self.artifacts)
+
+    @property
+    def complete(self) -> bool:
+        """Every expected artifact is stored, and the pagination tells which views exist."""
+        return all(artifact.state == "stored" for artifact in self.artifacts)
+
+
+@dataclass(frozen=True, slots=True)
+class CorpusStatusReport:
+    """Expected against stored, read from the directory without network (roadmap F6)."""
+
+    #: Plan of the last run, and its identifier; ``None`` before the first run.
+    plan_id: str | None
+    plan: dict[str, Any] | None
+    #: Runs started in this directory, oldest first, and whether each one finished.
+    runs: tuple[tuple[str, bool], ...]
+    documents: tuple[CorpusDocumentStatus, ...]
+
+    @property
+    def complete(self) -> bool:
+        return all(document.complete for document in self.documents)
+
+    def count(self, state: ArtifactState) -> int:
+        return sum(document.count(state) for document in self.documents)
+
+
+def _read_lines(path: Path) -> Iterator[dict[str, Any]]:
+    if not path.is_file():
+        return
+    with path.open("rb") as stream:
+        for raw_line in stream:
+            try:
+                payload = json.loads(raw_line)
+            except (ValueError, UnicodeDecodeError):
+                continue
+            if isinstance(payload, dict):
+                yield payload
+
+
+def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusReport:
+    """Compare what the last plan of a corpus directory expects with what it holds.
+
+    No request is made. A stored file is checked for presence and size, and with
+    ``verify`` for its SHA-256 too. Page-level artifacts are expected for the views
+    the stored pagination contains; a requested view it does not contain is counted
+    as ``failed`` (``ViewNotFound``), as :meth:`Corpus.fetch` records it.
+    """
+    root = Path(output)
+    runs: list[tuple[str, bool]] = []
+    finished: set[str] = set()
+    plan: dict[str, Any] | None = None
+    for line in _read_lines(root / RUNS_NAME):
+        if line.get("event") == "started" and isinstance(line.get("plan"), dict):
+            runs.append((str(line.get("run_id")), False))
+            plan = line["plan"]
+        elif line.get("event") == "finished":
+            finished.add(str(line.get("run_id")))
+    runs = [(run, run in finished) for run, _ in runs]
+    if plan is None:
+        return CorpusStatusReport(None, None, tuple(runs), ())
+
+    last: dict[str, tuple[str, dict[str, Any]]] = {}
+    for line in _read_lines(root / JOURNAL_NAME):
+        if line.get("event") == "stored" and isinstance(line.get("artifact"), dict):
+            last[str(line["artifact"].get("path"))] = ("stored", line["artifact"])
+        elif line.get("event") == "failed" and isinstance(line.get("failure"), dict):
+            last[str(line["failure"].get("path"))] = ("failed", line["failure"])
+
+    def state(kind: ArtifactKind, path: str) -> CorpusArtifactState:
+        event, payload = last.get(path, ("missing", {}))
+        run_id = payload.get("run_id")
+        if event == "failed":
+            return CorpusArtifactState(
+                kind,
+                path,
+                "failed",
+                error_type=str(payload.get("error_type")),
+                retryable=bool(payload.get("retryable")),
+                run_id=run_id,
+            )
+        if event == "missing":
+            return CorpusArtifactState(kind, path, "missing")
+        try:
+            content_size = (root / path).stat().st_size
+        except OSError:
+            return CorpusArtifactState(kind, path, "damaged", run_id=run_id)
+        intact = content_size == payload.get("size")
+        if intact and verify:
+            digest = hashlib.sha256((root / path).read_bytes()).hexdigest()
+            intact = digest == payload.get("sha256")
+        return CorpusArtifactState(
+            kind,
+            path,
+            "stored" if intact else "damaged",
+            run_id=run_id,
+            version=payload.get("version"),
+        )
+
+    kinds: list[ArtifactKind] = list(plan.get("kinds", []))
+    width = plan.get("image_width")
+    documents: list[CorpusDocumentStatus] = []
+    for ark in plan.get("arks", []):
+        artifacts: list[CorpusArtifactState] = []
+        if plan.get("metadata"):
+            artifacts.append(state("metadata", _relative_path(ark, "metadata")))
+        if kinds:
+            pagination = state("pagination", _relative_path(ark, "pagination"))
+            artifacts.append(pagination)
+            views: list[int] = []
+            if pagination.state == "stored":
+                try:
+                    count = parse_pagination((root / pagination.path).read_bytes()).image_views
+                except GallicaError:
+                    count = 0
+                requested = plan.get("views")
+                views = (
+                    list(range(1, count + 1))
+                    if requested == "all"
+                    else [int(view) for view in requested or []]
+                )
+            for kind in kinds:
+                for view in views:
+                    artifacts.append(state(kind, _relative_path(ark, kind, view, width)))
+        temporal = temporal_status(
+            (artifact.run_id, artifact.version)
+            for artifact in artifacts
+            if artifact.state == "stored"
+        )
+        documents.append(CorpusDocumentStatus(ark, tuple(artifacts), temporal))
+    return CorpusStatusReport(plan_id(plan), plan, tuple(runs), tuple(documents))
+
+
+class CorpusRun(Iterator[CorpusItemResult]):
+    """One run of :meth:`Corpus.fetch_iter`: an iterator of document results that
+    knows its identifiers before the first document."""
+
+    def __init__(
+        self,
+        run_id: str,
+        plan_id: str,
+        plan: dict[str, Any],
+        results: Iterator[CorpusItemResult],
+    ) -> None:
+        #: UUIDv7 carried by every line this run writes.
+        self.run_id = run_id
+        #: SHA-256 of :attr:`plan` in canonical JSON.
+        self.plan_id = plan_id
+        #: What the run asks for: documents, artifacts, views, image width, gateway.
+        self.plan = plan
+        self._results = results
+
+    def __iter__(self) -> CorpusRun:
+        return self
+
+    def __next__(self) -> CorpusItemResult:
+        return next(self._results)
+
+    def close(self) -> None:
+        """Stop the run and release the directory lock."""
+        close = getattr(self._results, "close", None)
+        if close is not None:
+            close()
+
+
 class Corpus:
     """A resumable collection of Gallica documents.
 
@@ -426,6 +748,14 @@ class Corpus:
 
     def __len__(self) -> int:
         return len(self.arks)
+
+    @staticmethod
+    def status(output: str | Path, *, verify: bool = False) -> CorpusStatusReport:
+        """What the last plan of ``output`` expects against what it holds, without network.
+
+        See :func:`gallica.corpus.corpus_status`.
+        """
+        return corpus_status(output, verify=verify)
 
     def __iter__(self) -> Iterator[str]:
         return iter(self.arks)
@@ -488,12 +818,11 @@ class Corpus:
         parameters: dict[str, object] | None = None,
     ) -> _ArtifactRequest:
         normalized = dict(parameters or {})
-        path = root / "documents" / ark / relative
         return _ArtifactRequest(
             ark=ark,
             kind=kind,
-            path=path,
-            relative_path=path.relative_to(root).as_posix(),
+            path=root / relative,
+            relative_path=relative,
             fingerprint=self._fingerprint(
                 gateway=self._gallica.routes.base_url, ark=ark, kind=kind, parameters=normalized
             ),
@@ -505,15 +834,23 @@ class Corpus:
     ) -> _ArtifactRequest:
         if kind == "text":
             return self._request(
-                root, f"pages/{view}/text.txt", ark=ark, kind="text", parameters={"view": view}
+                root,
+                _relative_path(ark, "text", view),
+                ark=ark,
+                kind="text",
+                parameters={"view": view},
             )
         if kind == "alto":
             return self._request(
-                root, f"pages/{view}/alto.xml", ark=ark, kind="alto", parameters={"view": view}
+                root,
+                _relative_path(ark, "alto", view),
+                ark=ark,
+                kind="alto",
+                parameters={"view": view},
             )
         return self._request(
             root,
-            f"pages/{view}/image-{image_width}.jpg",
+            _relative_path(ark, "image", view, image_width),
             ark=ark,
             kind="image",
             parameters={"view": view, "width": image_width, "format": "jpg"},
@@ -598,6 +935,8 @@ class Corpus:
         views: Iterable[int] | Literal["all"] | None = None,
         image_width: int = 1000,
         resume: bool = True,
+        max_age: timedelta | None = None,
+        revalidate: Revalidation = "never",
     ) -> CorpusReport:
         """Download the requested artifacts of every document into ``output``.
 
@@ -610,27 +949,33 @@ class Corpus:
         (``image-<width>.jpg``), so changing ``image_width`` keeps earlier files.
 
         With ``resume`` (default), files recorded in ``artifacts.jsonl`` whose request,
-        size and SHA-256 still match are reused without a request. Only one process
+        size and SHA-256 still match, and which the current validators still accept,
+        are reused without a request. ``max_age`` refuses files retrieved longer ago;
+        ``revalidate="if-changed"`` reads each notice again (one request per document)
+        and fetches the whole document again when its OAI ``datestamp`` changed. Only one process
         may write to a directory at a time (:class:`CorpusLockedError`). Service
         errors are recorded per artifact in the report; local I/O errors propagate.
         """
-        items = tuple(
-            self.fetch_iter(
-                output,
-                metadata=metadata,
-                text=text,
-                alto=alto,
-                images=images,
-                views=views,
-                image_width=image_width,
-                resume=resume,
-            )
+        run = self.fetch_iter(
+            output,
+            metadata=metadata,
+            text=text,
+            alto=alto,
+            images=images,
+            views=views,
+            image_width=image_width,
+            resume=resume,
+            max_age=max_age,
+            revalidate=revalidate,
         )
+        items = tuple(run)
         root = Path(output)
         return CorpusReport(
             items=items,
             manifest_path=str(root / MANIFEST_NAME),
             journal_path=str(root / JOURNAL_NAME),
+            run_id=run.run_id,
+            plan_id=run.plan_id,
         )
 
     def fetch_iter(
@@ -644,12 +989,15 @@ class Corpus:
         views: Iterable[int] | Literal["all"] | None = None,
         image_width: int = 1000,
         resume: bool = True,
-    ) -> Iterator[CorpusItemResult]:
+        max_age: timedelta | None = None,
+        revalidate: Revalidation = "never",
+    ) -> CorpusRun:
         """Like :meth:`fetch`, one :class:`CorpusItemResult` per document as it is
         done, without keeping them: memory does not grow with the corpus.
 
-        The directory stays locked until the iteration ends; close the iterator
-        (or let it be collected) to release it early.
+        The returned :class:`CorpusRun` knows its ``run_id`` and ``plan_id`` before
+        the first document. The directory stays locked until the iteration ends;
+        close the iterator (or let it be collected) to release it early.
         """
         normalized_views = self._normalize_views(views)
         page_level = text or alto or images
@@ -660,6 +1008,12 @@ class Corpus:
                 "views must be given (view numbers or 'all') when requesting text, ALTO or images"
             )
         image_width = check_int("image_width", image_width)
+        if max_age is not None and (not isinstance(max_age, timedelta) or max_age < timedelta(0)):
+            raise ValueError("max_age must be a non-negative timedelta")
+        if revalidate not in ("never", "if-changed"):
+            raise ValueError("revalidate must be 'never' or 'if-changed'")
+        if revalidate == "if-changed" and not metadata:
+            raise ValueError("revalidate='if-changed' reads the notice: metadata must be True")
 
         if isinstance(output, str) and not output.strip():
             raise ValueError("output must name a directory")
@@ -669,15 +1023,36 @@ class Corpus:
         kinds = tuple(
             kind for kind, wanted in (("text", text), ("alto", alto), ("image", images)) if wanted
         )
-        return self._fetch_all(
-            root,
-            journal,
-            manifest,
-            metadata=metadata,
-            kinds=kinds,
-            views=normalized_views,
-            image_width=image_width,
-            resume=resume,
+        plan: dict[str, Any] = {
+            "plan_version": _PLAN_VERSION,
+            "gateway": self._gallica.routes.base_url,
+            "arks": list(self.arks),
+            "metadata": metadata,
+            "kinds": list(kinds),
+            "views": normalized_views if normalized_views == "all" else list(normalized_views),
+            "image_width": image_width if images else None,
+            "max_age_seconds": None if max_age is None else max_age.total_seconds(),
+            "revalidate": revalidate,
+        }
+        run_id = uuid7()
+        return CorpusRun(
+            run_id,
+            plan_id(plan),
+            plan,
+            self._fetch_all(
+                root,
+                journal,
+                manifest,
+                run_id=run_id,
+                plan=plan,
+                metadata=metadata,
+                kinds=kinds,
+                views=normalized_views,
+                image_width=image_width,
+                resume=resume,
+                max_age=max_age,
+                revalidate=revalidate,
+            ),
         )
 
     def _fetch_all(
@@ -686,14 +1061,31 @@ class Corpus:
         journal: Path,
         manifest: Path,
         *,
+        run_id: str,
+        plan: dict[str, Any],
         metadata: bool,
         kinds: tuple[str, ...],
         views: tuple[int, ...] | Literal["all"],
         image_width: int,
         resume: bool,
+        max_age: timedelta | None,
+        revalidate: Revalidation,
     ) -> Iterator[CorpusItemResult]:
         with _directory_lock(root):
+            runs = root / RUNS_NAME
+            _append_line(
+                runs,
+                {
+                    "event": "started",
+                    "run_id": run_id,
+                    "plan_id": plan_id(plan),
+                    "plan": plan,
+                    "sdk_version": __version__,
+                    "at": _now(),
+                },
+            )
             index = _JournalIndex(root)
+            documents = failed = 0
             try:
                 for ark in self.arks:
                     item = self._fetch_document(
@@ -701,11 +1093,14 @@ class Corpus:
                         journal,
                         index,
                         ark,
+                        run_id=run_id,
                         metadata=metadata,
                         kinds=kinds,
                         views=views,
                         image_width=image_width,
                         resume=resume,
+                        max_age=max_age,
+                        revalidate=revalidate,
                     )
                     payload = asdict(item)
                     for key in ("metadata_path", "text_paths", "alto_paths", "image_paths"):
@@ -713,8 +1108,22 @@ class Corpus:
                     payload["_manifest_version"] = _MANIFEST_VERSION
                     payload["_sdk_version"] = __version__
                     payload["_written_at"] = _now()
+                    payload["run_id"] = run_id
+                    payload["plan_id"] = plan_id(plan)
                     _append_line(manifest, payload)
+                    documents += 1
+                    failed += item.status == "error"
                     yield item
+                _append_line(
+                    runs,
+                    {
+                        "event": "finished",
+                        "run_id": run_id,
+                        "documents": documents,
+                        "failed_documents": failed,
+                        "at": _now(),
+                    },
+                )
             finally:
                 index.close()
 
@@ -725,32 +1134,68 @@ class Corpus:
         index: _JournalIndex,
         ark: str,
         *,
+        run_id: str,
         metadata: bool,
         kinds: tuple[str, ...],
         views: tuple[int, ...] | Literal["all"],
         image_width: int,
         resume: bool,
+        max_age: timedelta | None,
+        revalidate: Revalidation,
     ) -> CorpusItemResult:
         document = self._gallica.document(ark)
         requested: list[_ArtifactRequest] = []
         stored: dict[str, CorpusArtifactRecord] = {}
         failures: list[CorpusArtifactFailure] = []
         downloaded = False
+        # datestamp of the notice read in this run; whether reuse is still allowed.
+        version: str | None = None
+        reuse = resume
+        oldest = None if max_age is None else datetime.now(UTC) - max_age
 
-        def obtain(request: _ArtifactRequest) -> CorpusArtifactRecord | None:
-            nonlocal downloaded
+        def reusable(request: _ArtifactRequest) -> CorpusArtifactRecord | None:
+            record = self._reusable(root, request, index) if reuse else None
+            if record is None:
+                return None
+            if oldest is not None and _parse_time(record.retrieved_at) < oldest:
+                return None
+            view = request.parameters.get("view")
+            content = (root / record.path).read_bytes()
+            reason = revalidate_content(
+                request.kind, content, ark, int(str(view)) if view is not None else None
+            )
+            if reason is not None:
+                _append_line(
+                    journal,
+                    {
+                        "event": "rejected",
+                        "ark": ark,
+                        "path": record.path,
+                        "reason": reason,
+                        "run_id": run_id,
+                    },
+                )
+                return None
+            return record
+
+        def obtain(
+            request: _ArtifactRequest, *, fresh: bool = False
+        ) -> CorpusArtifactRecord | None:
+            nonlocal downloaded, version
             requested.append(request)
-            reused = self._reusable(root, request, index) if resume else None
+            reused = None if fresh else reusable(request)
             if reused is not None:
                 stored[request.relative_path] = reused
                 return reused
             try:
                 content = self._download(request, document)
             except GallicaError as exc:
-                failure = self._failure_for(request, exc)
+                failure = replace(self._failure_for(request, exc), run_id=run_id)
                 _append_line(journal, {"event": "failed", "ark": ark, "failure": asdict(failure)})
                 failures.append(failure)
                 return None
+            if request.kind == "metadata":
+                version = _metadata_datestamp(content, ark)
             _write_atomic(request.path, content)
             record = CorpusArtifactRecord(
                 kind=request.kind,
@@ -764,6 +1209,8 @@ class Corpus:
                 source_url=self._source_url(request),
                 media_type=_MEDIA_TYPES[request.kind],
                 retrieved_at=_now(),
+                run_id=run_id,
+                version=version,
             )
             _append_line(journal, {"event": "stored", "ark": ark, "artifact": asdict(record)})
             index.catch_up()
@@ -772,13 +1219,24 @@ class Corpus:
             return record
 
         if metadata:
-            obtain(self._request(root, "metadata.json", ark=ark, kind="metadata"))
+            request = self._request(root, _relative_path(ark, "metadata"), ark=ark, kind="metadata")
+            if revalidate == "if-changed":
+                before = index.get(request.relative_path) if resume else None
+                previous = _stored_datestamp(root, before, ark)
+                record = obtain(request, fresh=True)
+                # Unchanged notice: the earlier artifacts are copies of this same state.
+                unchanged = record is not None and version is not None and previous == version
+                reuse = resume and unchanged
+            else:
+                obtain(request)
 
         document_views: tuple[int, ...] = ()
         if kinds:
             # The service answers a view that does not exist like a view without text
             # (an empty 200), so the pagination decides which views exist.
-            pagination_request = self._request(root, "pagination.xml", ark=ark, kind="pagination")
+            pagination_request = self._request(
+                root, _relative_path(ark, "pagination"), ark=ark, kind="pagination"
+            )
             record = obtain(pagination_request)
             if record is not None:
                 pages = parse_pagination((root / record.path).read_bytes())
@@ -804,6 +1262,7 @@ class Corpus:
                                 retryable=False,
                                 status_code=None,
                                 sdk_version=__version__,
+                                run_id=run_id,
                             )
                             _append_line(
                                 journal, {"event": "failed", "ark": ark, "failure": asdict(failure)}
@@ -823,6 +1282,15 @@ class Corpus:
 
         metadata_paths = paths("metadata")
         status: CorpusStatus = "error" if failures else ("success" if downloaded else "skipped")
+        records = [
+            stored[request.relative_path]
+            for request in requested
+            if request.relative_path in stored
+        ]
+        if revalidate == "if-changed" and version is not None and (reuse or not resume):
+            temporal: TemporalStatus = "consistent"
+        else:
+            temporal = temporal_status((record.run_id, record.version) for record in records)
         return CorpusItemResult(
             ark=ark,
             status=status,
@@ -840,4 +1308,5 @@ class Corpus:
                 f"{failure.kind}: {failure.error_type}: {failure.message}" for failure in failures
             )
             or None,
+            temporal=temporal,
         )

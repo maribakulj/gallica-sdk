@@ -8,7 +8,8 @@ resumed without network in less than 10 minutes and 500 MB of memory).
 ``generate`` writes a synthetic corpus exactly as ``Corpus.fetch`` would have left it
 (files, journal with the fingerprints the SDK computes) without any request: each
 document has metadata, a pagination of ``views`` views and the text of every view,
-so ``documents * (views + 2)`` artifacts. ``resume`` runs in its own process, so its
+so ``documents * (views + 2)`` artifacts, each valid for the SDK's validators (resume
+checks them again). ``resume`` runs in its own process, so its
 peak memory is its own: it calls ``Corpus.fetch_iter`` over the whole corpus with a
 transport that fails on any request, checks that every artifact was reused, and
 prints a JSON line with the duration and the peak resident memory.
@@ -28,8 +29,9 @@ from pathlib import Path
 import httpx
 
 from gallica import Gallica, Transport
-from gallica.corpus import JOURNAL_NAME, Corpus, CorpusArtifactRecord
+from gallica.corpus import JOURNAL_NAME, Corpus, CorpusArtifactRecord, _relative_path
 from gallica.ids import noid_check_character
+from gallica.parsing import parse_oai_record
 
 
 def _arks(count: int) -> list[str]:
@@ -50,6 +52,20 @@ def _pagination(views: int) -> bytes:
     ).encode()
 
 
+def _metadata(ark: str) -> bytes:
+    """``metadata.json`` as the SDK writes it, from a valid OAIRecord response."""
+    xml = (
+        "<results><notice><record><header>"
+        f"<identifier>oai:bnf.fr:gallica/ark:/12148/{ark}</identifier>"
+        "<datestamp>2018-04-26</datestamp></header><metadata>"
+        '<oai_dc:dc xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/">'
+        f"<dc:identifier>https://gallica.bnf.fr/ark:/12148/{ark}</dc:identifier>"
+        "</oai_dc:dc></metadata></record></notice></results>"
+    )
+    return Corpus._metadata_json(parse_oai_record(xml, ark=ark))
+
+
 def _offline_gallica() -> Gallica:
     def refuse(request: httpx.Request) -> httpx.Response:
         raise AssertionError(f"unexpected request {request.url}")
@@ -65,8 +81,16 @@ def generate(root: Path, documents: int, views: int) -> None:
         root.mkdir(parents=True, exist_ok=True)
         for ark in corpus.arks:
             requests = [
-                (corpus._request(root, "metadata.json", ark=ark, kind="metadata"), b"{}"),
-                (corpus._request(root, "pagination.xml", ark=ark, kind="pagination"), pagination),
+                (
+                    corpus._request(root, _relative_path(ark, "metadata"), ark=ark, kind="metadata"),
+                    _metadata(ark),
+                ),
+                (
+                    corpus._request(
+                        root, _relative_path(ark, "pagination"), ark=ark, kind="pagination"
+                    ),
+                    pagination,
+                ),
             ]
             requests += [
                 (corpus._page_request(root, ark, "text", view, 1000), f"vue {view}".encode())

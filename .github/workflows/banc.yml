@@ -1,0 +1,50 @@
+name: banc
+
+# Documentary bench (roadmap A3), from a public network. "select" draws the
+# documents of bench/strata.json from the SRU; "observe" requests the artifacts of
+# bench/documents.csv through the SDK, at its default pacing (90 % of the published
+# quotas), and compares them with bench/oracle.json when it exists. Not a required check.
+on:
+  schedule:
+    - cron: "17 5 7 * *"
+  workflow_dispatch:
+    inputs:
+      step:
+        description: select or observe
+        type: choice
+        options: [observe, select]
+        default: observe
+
+permissions:
+  contents: read
+
+concurrency:
+  group: banc
+  cancel-in-progress: false
+
+jobs:
+  banc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      STEP: ${{ inputs.step || 'observe' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e .
+      - name: Draw the documents
+        if: env.STEP == 'select'
+        run: python scripts/document_bench.py select --output banc/documents.csv
+      - name: Observe the documents
+        if: env.STEP == 'observe'
+        run: python scripts/document_bench.py observe --output banc/observation.json
+      - name: Compare with the oracle
+        if: env.STEP == 'observe' && hashFiles('bench/oracle.json') != ''
+        run: python scripts/document_bench.py check --observation banc/observation.json --output banc/check.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: banc-${{ env.STEP }}
+          path: banc/
