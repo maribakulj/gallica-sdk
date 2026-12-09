@@ -25,6 +25,7 @@ USER_AGENT = "gallica-sdk-fixtures (+https://github.com/maribakulj/gallica-sdk)"
 DOC = "bpt6k5738219s"
 IMAGES_DOC = "btv1b8427279v"
 PERIODICAL = "cb344551004"
+SOUND_DOC = "bpt6k127780h"
 
 CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
     (
@@ -76,6 +77,9 @@ CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
     ),
     ("categories.json", f"{BASE}/recherche/sru/gallica/1.0.0/categories", {"SRU": '(dc.title all "Etretat")'}),
     ("oairecord.xml", f"{BASE}/document/oaidc/gallica/1.0.0/OAIRecord", {"ark": f"ark:/12148/{DOC}"}),
+    # A record (two sides) with its sleeve: sound views 1-2, images 3-4; TEI id padded.
+    ("sound_pagination.xml", f"{BASE}/document/pagination/gallica/1.0.0/Pagination", {"ark": f"ark:/12148/{SOUND_DOC}"}),
+    ("sound_toc.xml", f"{BASE}/document/tdm/gallica/1.0.0/Toc", {"ark": f"ark:/12148/{SOUND_DOC}"}),
     ("pagination.xml", f"{BASE}/document/pagination/gallica/1.0.0/Pagination", {"ark": f"ark:/12148/{DOC}"}),
     ("toc.xml", f"{BASE}/document/tdm/gallica/1.0.0/Toc", {"ark": f"ark:/12148/{DOC}"}),
     ("issues_years.xml", f"{BASE}/date/periodique/gallica/1.0.0/Issues", {"ark": f"ark:/12148/{PERIODICAL}/date"}),

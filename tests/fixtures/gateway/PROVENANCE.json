@@ -178,5 +178,23 @@
     "size": 37250,
     "sha256": "f781e4a0b733ae400feb343f96353f4b1989be9900971e142931850366fbf5d2",
     "captured_at": "2026-12-09T22:39:56Z"
+  },
+  {
+    "file": "sound_pagination.xml",
+    "url": "https://openapi.bnf.fr/document/pagination/gallica/1.0.0/Pagination?ark=ark%3A%2F12148%2Fbpt6k127780h",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 801,
+    "sha256": "94dc5db494ad15474e6a796daf48897c47e6c9b51dc6ff008b6924c29a71ec79",
+    "captured_at": "2026-12-09T23:27:36Z"
+  },
+  {
+    "file": "sound_toc.xml",
+    "url": "https://openapi.bnf.fr/document/tdm/gallica/1.0.0/Toc?ark=ark%3A%2F12148%2Fbpt6k127780h",
+    "status": 200,
+    "content_type": "application/xml",
+    "size": 1420,
+    "sha256": "8a7c09a772b4e3fb16affa2ba1d3e96733fa17574896093786e25670d5c59331",
+    "captured_at": "2026-12-09T23:27:39Z"
   }
 ]

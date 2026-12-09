@@ -25,7 +25,7 @@ import argparse
 import csv
 import json
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
@@ -128,11 +128,15 @@ class _Recorder:
         self.artifacts[name].update(values)
 
 
-def sample_views(image_views: int) -> tuple[int, ...]:
-    """The first view and the middle one (a single view when there is one)."""
-    if image_views <= 0:
+def sample_views(numbers: Sequence[int]) -> tuple[int, ...]:
+    """The first image view and the middle one (a single view when there is one).
+
+    ``numbers`` are the image views' numbers (``Pagination.image_view_numbers``): in a
+    document with sound they do not start at 1.
+    """
+    if not numbers:
         return ()
-    return tuple(sorted({1, (image_views + 1) // 2}))
+    return tuple(sorted({numbers[0], numbers[(len(numbers) - 1) // 2]}))
 
 
 def observe_document(
@@ -170,7 +174,7 @@ def observe_document(
             record.note("manifest", canvases_match_views=canvases == pagination.image_views)
 
     if views is None:
-        views = sample_views(pagination.image_views) if pagination is not None else ()
+        views = sample_views(pagination.image_view_numbers) if pagination is not None else ()
     for view in views:
         page = document.page(view)
         text = record.run(f"text:{view}", page.text)

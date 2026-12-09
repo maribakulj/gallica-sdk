@@ -159,8 +159,10 @@ def toc_identity(
         return _evidence([])
     found: list[tuple[str, bool]] = []
     if document_number is not None:
-        found.append((f"text/@id=tdm.{document_number}", document_number == number))
-    others = sorted(set(target_numbers) - {number})
+        # Sometimes padded with zeros: tdm.0127780 for bpt6k127780h (observed).
+        same = document_number.lstrip("0") == number.lstrip("0")
+        found.append((f"text/@id=tdm.{document_number}", same))
+    others = sorted({target.lstrip("0") for target in target_numbers} - {number.lstrip("0")})
     if target_numbers:
         found.append((f"xref={','.join(others) or number}", not others))
     return _evidence(found)

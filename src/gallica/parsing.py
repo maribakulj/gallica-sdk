@@ -559,7 +559,15 @@ def parse_pagination(xml: str | bytes) -> Pagination:
     orders = sorted(page.order for page in pages)
     if len(set(orders)) != len(orders):
         raise GallicaResponseError("Pagination lists the same view order twice")
-    if orders and orders != list(range(1, len(orders) + 1)):
+    if audio_views:
+        # Sound views come first and are not listed: the images follow them.
+        last = image_views + audio_views
+        if orders and (len(orders) != image_views or orders[0] < 1 or orders[-1] > last):
+            raise GallicaResponseError(
+                f"Pagination image views {orders} do not fit {image_views} images "
+                f"after {audio_views} sound views"
+            )
+    elif orders and orders != list(range(1, len(orders) + 1)):
         raise GallicaResponseError("Pagination view orders are not the sequence 1, 2, 3…")
 
     return Pagination(

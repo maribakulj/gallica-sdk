@@ -291,6 +291,19 @@ class Pagination:
     #: The response body exactly as received (``raw_xml`` is its decoded text).
     raw_content: bytes = b""
 
+    @property
+    def image_view_numbers(self) -> tuple[int, ...]:
+        """The view numbers of the image views: those the pagination lists, otherwise
+        1 to :attr:`image_views`.
+
+        In a document with sound, the sound views come first and the images follow:
+        a record's two sides as views 1 and 2, the images of its sleeve as views 3 and
+        4 (observed on the gateway, December 2026).
+        """
+        if self.pages:
+            return tuple(sorted(page.order for page in self.pages))
+        return tuple(range(1, self.image_views + 1))
+
 
 @dataclass(frozen=True, slots=True)
 class TocDocument:

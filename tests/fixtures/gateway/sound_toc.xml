@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="no"?><TEI.2 xmlns:xlink="http://www.w3.org/TR/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://bibnum.bnf.fr/ns/tdmNum.xsd">
+ <text id="tdm.0127780">
+  <body>
+   <div0>
+    <head>Bidil</head>
+    <!-- infos: FRBNF37956852, AP-553 -->
+    <div1 type="INDEX">
+     <head>Disque 1 : Bidil</head>
+     <div2>
+     <head>Face A : Bidil</head>
+      <label>
+        <seg n="int.000001">  </seg>
+<!-- AP_000553_V1_1_A.tif -->
+        <xref from="FOREIGN (000001.tif )" n="lie.000001" type="image"> Voir </xref>
+      </label>
+      <list>
+      <item>
+        <seg n="int.000002"> Plage 1 : duree= 00:01:55</seg>
+<!-- AP_000553_(REST1)_V1_1_A_01.mp3 -->
+        <xref from="FOREIGN (000001.mp3 )" n="lie.000002" type="audio"> Ecouter </xref>
+      </item>
+      </list>
+     </div2>
+     <div2>
+     <head>Face B : Safti tchala</head>
+      <label>
+        <seg n="int.000003">  </seg>
+<!-- AP_000553_V1_1_B.tif -->
+        <xref from="FOREIGN (000002.tif )" n="lie.000003" type="image"> Voir </xref>
+      </label>
+      <list>
+      <item>
+        <seg n="int.000004"> Plage 1 : duree= 00:02:31</seg>
+<!-- AP_000553_(REST1)_V1_1_B_01.mp3 -->
+        <xref from="FOREIGN (000002.mp3 )" n="lie.000004" type="audio"> Ecouter </xref>
+      </item>
+      </list>
+     </div2>
+    </div1>
+   </div0>
+  </body>
+ </text>
+</TEI.2>

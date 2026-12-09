@@ -73,11 +73,12 @@ def test_pick_rules() -> None:
 
 
 def test_sample_views() -> None:
-    assert bench.sample_views(0) == ()
-    assert bench.sample_views(1) == (1,)
-    assert bench.sample_views(2) == (1,)
-    assert bench.sample_views(3) == (1, 2)
-    assert bench.sample_views(300) == (1, 150)
+    assert bench.sample_views(()) == ()
+    assert bench.sample_views((1,)) == (1,)
+    assert bench.sample_views((1, 2)) == (1,)
+    assert bench.sample_views((1, 2, 3)) == (1, 2)
+    assert bench.sample_views(tuple(range(1, 301))) == (1, 150)
+    assert bench.sample_views((3, 4)) == (3,)  # images after two sound views
 
 
 def test_select_draws_from_the_sru_and_keeps_hand_picked_arks() -> None:

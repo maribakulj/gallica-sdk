@@ -77,7 +77,9 @@ for page in pagination.pages:
 
 `page.width` et `page.height` sont les dimensions en pixels de l'image de la vue (`image_width`, `image_height`) : ce sont les dimensions de référence, celles de la page ALTO et du canvas IIIF.
 
-La réponse est contrôlée : ordres de vue 1, 2, 3… sans répétition, dimensions positives, et autant de vues listées que `nbVueImages` en annonce (pour un document sans vue sonore). Un document uniquement sonore (`nbVueImages` 0, `nbVueAudio` > 0) est accepté. Les octets reçus sont conservés dans `pagination.raw_content`, le texte dans `pagination.raw_xml`.
+La réponse est contrôlée : ordres de vue 1, 2, 3… sans répétition, dimensions positives, et autant de vues listées que `nbVueImages` en annonce (pour un document sans vue sonore). Un document uniquement sonore (`nbVueImages` 0, `nbVueAudio` > 0) est accepté.
+
+**Documents sonores avec images.** Les vues sonores viennent d'abord et ne sont pas listées ; les images suivent. Un disque et sa pochette, par exemple, donnent les deux faces en vues 1 et 2 et les images de la pochette en vues 3 et 4 (`bpt6k127780h`, observé en décembre 2026). `pagination.image_view_numbers` donne les numéros des vues images (`(3, 4)` ici, `1…n` pour un document sans son) : c'est la liste qu'emploient le corpus (`views="all"`) et le banc documentaire. Pour ces documents, les ordres listés doivent tenir après les vues sonores, sans répétition. Les octets reçus sont conservés dans `pagination.raw_content`, le texte dans `pagination.raw_xml`.
 
 `Pagination` expose notamment les informations de navigation du document, le nombre de vues image/audio et, lorsqu'elles sont présentes, les étiquettes de pagination logique de chaque vue. `Document.page_count()` est volontairement une simple projection de `Pagination.image_views` : il n'existe pas un second contrat Pagination caché uniquement pour compter les pages.
 
@@ -250,7 +252,7 @@ alto_xml = page.alto()        # service OCR (RequestDigitalElement)
 iiif_alto = page.iiif_alto()  # ALTO publié avec le manifeste IIIF
 ```
 
-Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue sans ALTO, ou qui n'existe pas, lève `GallicaServerError` (HTTP 500, non `retryable`) ; vérifiez le numéro avec `page_count()`.
+Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue sans ALTO, ou qui n'existe pas, lève `GallicaServerError` (HTTP 500, non `retryable`) ; vérifiez le numéro avec `page_count()`. La passerelle ne distingue pas ce cas d'une panne : le corps est le message générique avec une `reference`. C'est le cas de toutes les vues des documents sans OCR (images, cartes, manuscrits, partitions, microfilms) observés par le banc documentaire en décembre 2026.
 
 ### IIIF info.json
 
