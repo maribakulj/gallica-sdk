@@ -48,11 +48,17 @@ PUBLISHED_REQUESTS_PER_MINUTE: Mapping[str, int] = MappingProxyType(
 #: address. The reference page uses decimal units: 15 MB = 15,000,000 bytes.
 PUBLISHED_IIIF_IMAGE_BYTES_PER_MINUTE = 15_000_000
 
+#: Published IIIF Image v3 rendering limits: at most 1500 px per side (larger
+#: requests are scaled down proportionally), and percentages capped at 50 % (``max``
+#: is treated as ``pct:50``).
+IIIF_MAX_SIDE = 1500
+IIIF_MAX_PERCENT = 50
+
 #: Buckets that are paced only by ``global`` (no individual published quota).
 GLOBAL_ONLY_BUCKETS = frozenset({"document"})
 
 #: Default fraction of each published limit used by the SDK.
-DEFAULT_SHARE = 0.8
+DEFAULT_SHARE = 0.9
 
 
 def _check_share(share: float) -> None:
@@ -66,7 +72,7 @@ def intervals_for(share: float = DEFAULT_SHARE) -> dict[str, float]:
     """Return the minimal spacing, in seconds, between two requests of each bucket.
 
     Each interval is ``60 / (published limit × share)``: with the default share of
-    0.8, the SDK uses at most 80 % of every published quota.
+    0.9, the SDK uses at most 90 % of every published quota.
     """
     _check_share(share)
     return {

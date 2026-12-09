@@ -78,7 +78,7 @@ Relancer la même commande reprend là où elle s'était arrêtée, sans retél�
 
 ## Patience
 
-Le SDK espace ses requêtes (voir [`quotas.md`](quotas.md)) : deux requêtes par seconde au plus, une recherche toutes les 7,5 s, un ALTO toutes les 12,5 s, soit 80 % des quotas publiés par la BnF. Un script qui semble « attendre » respecte simplement la passerelle.
+Le SDK espace ses requêtes (voir [`quotas.md`](quotas.md)) : un peu plus de deux requêtes par seconde au plus, une recherche toutes les 6,7 s, un ALTO toutes les 11,1 s, soit 90 % des quotas publiés par la BnF. Un script qui semble « attendre » respecte simplement la passerelle.
 
 ## Suite
 

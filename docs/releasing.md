@@ -5,10 +5,10 @@ Releases are published by `.github/workflows/release.yml` from a Git tag, with P
 | Tag | What happens |
 |---|---|
 | `vX.Y.ZrcN` (or `aN`, `bN`) | tests, build, validation, upload to **TestPyPI** |
-| `vX.Y.Z` | tests, build, validation, upload to **PyPI** after a maintainer approves the `pypi` environment, then a GitHub release with the changelog section and the files |
+| `vX.Y.Z` | tests, build, validation, upload to **PyPI** after a maintainer approves the `pypi` environment, then a GitHub release with the changelog section, the files and the SBOM |
 | manual run | tests, build and validation only |
 
-The build job checks that the tag equals `project.version`, that `CHANGELOG.md` has a `## X.Y.Z - ...` section (dated `YYYY-MM-DD` for a final release), that the license metadata is right, then installs the wheel and the sdist in clean environments and runs `gallica capabilities`. Publishing jobs upload exactly the files built by that job; they do no checkout and no build.
+The build job checks that the tag equals `project.version`, that `CHANGELOG.md` has a `## X.Y.Z - ...` section (dated `YYYY-MM-DD` for a final release), that the license metadata is right, then installs the wheel and the sdist in clean environments and runs `gallica capabilities`. It then audits the runtime dependencies of the wheel with `pip-audit` (a known vulnerability stops the release) and writes its CycloneDX SBOM, attached to the GitHub release as `gallica-sdk-X.Y.Z.cdx.json` (`scripts/audit_dependencies.sh`; the same audit runs in CI on every pull request). Publishing jobs upload exactly the files built by that job; they do no checkout and no build.
 
 ## One-time setup
 

@@ -64,6 +64,20 @@ for record in results:
 
 `record.ark` fournit l'ARK normalisé lorsqu'un identifiant exploitable est présent.
 
+## Ce que le SRU dit de chaque notice
+
+`results.items` donne, dans le même ordre que `results.records`, des `SearchRecord` :
+
+- `position` : rang absolu dans l'ensemble des résultats, à partir de 1. La passerelle numérote `recordPosition` à partir de 0 **dans chaque page** (et non sur tout l'ensemble, comme le prévoit SRU 1.2) : le SDK vérifie cette suite et calcule la position absolue à partir de `startRecord`. `nextRecordPosition`, lui, est absolu ; le SDK vérifie qu'il suit la page reçue ;
+- `ark` : `extraRecordData/uri`, l'identifiant du document selon le service. S'il contredit les ARK de `dc:identifier`, la page est refusée (`GallicaIdentityError`) ;
+- `extra` : `extraRecordData` tel quel ; raccourcis `document_type` (`typedoc`), `ocr_quality` (`nqamoyen`, contrôlé entre 0 et 100) et `first_indexation_date` (date de mise en ligne).
+
+`recordIdentifier` vaut littéralement `ark` dans les réponses : il n'est pas utilisé.
+
+## Regroupement des résultats (`collapsing`)
+
+Par défaut, le service regroupe certains résultats (par exemple les volumes d'un même ensemble) sous une seule notice. `results.total` compte les résultats regroupés ; `results.total_uncollapsed` (`numberOfRecordsDecollapser`) le total sans regroupement. Pour tout lister, passez `collapsing=False` à `search()` ou `search_all()`. Exemple observé : `dc.title all "Etretat"` donne 311 résultats regroupés et 377 sans regroupement.
+
 ## Pagination paresseuse
 
 Pour parcourir plus d'une page :
@@ -78,9 +92,31 @@ with Gallica() as gallica:
         print(record.ark, record.title)
 ```
 
-`search_all()` ne charge pas toutes les notices à l'avance. Les pages SRU sont demandées au fur et à mesure de l'itération, une toutes les 7,5 s au plus.
+`search_all()` ne charge pas toutes les notices à l'avance. Les pages SRU sont demandées au fur et à mesure de l'itération, une toutes les 6,7 s au plus.
 
-Si le service s'arrête avant le total annoncé (page vide, page répétée, total qui change), `search_all()` lève `GallicaIncompleteResultsError` (attributs `expected` et `received`) au lieu de s'arrêter en silence.
+`search_all()` vérifie en cours de route que le service tient parole et lève `GallicaIncompleteResultsError` (attributs `expected` et `received`) au lieu de s'arrêter en silence si :
+
+- une page arrive vide avant le total annoncé ;
+- le total change d'une page à l'autre ;
+- une notice déjà reçue revient, sur n'importe quelle page précédente (comparaison par ARK) : des pages se chevauchent, donc d'autres notices manquent.
+
+Un parcours **exhaustif** (sans `limit`) redemande le total une fois la dernière page reçue, ce qui coûte une requête SRU de plus. Le rapport du parcours, disponible une fois celui-ci terminé (épuisé, arrêté à `limit` ou interrompu par une erreur), dit ce qui a été obtenu :
+
+```python
+with Gallica() as gallica:
+    walk = gallica.search_all('dc.title all "Etretat"', collapsing=False)
+    notices = list(walk.items())        # SearchRecord : position, ark, extra
+    report = walk.report
+    print(report.status, report.received, report.total_at_start, report.total_at_end)
+```
+
+| `report.status` | Sens |
+|---|---|
+| `complete` | toutes les notices annoncées reçues une fois, total inchangé à la fin (ou `limit` atteinte) |
+| `complete_with_drift` | toutes reçues, mais le total recompté à la fin a changé : l'index a bougé pendant le parcours, l'ensemble obtenu n'est peut-être plus l'ensemble actuel (`anomalies` le décrit). En mode strict (`Gallica(strict=True)`), c'est une erreur |
+| `incomplete` | parcours interrompu par `GallicaIncompleteResultsError` |
+
+Le rapport donne aussi la requête, `collapsing`, `limit`, les heures de début et de fin (UTC) et le nombre de notices reçues : de quoi décrire la constitution d'un corpus.
 
 ## Requêtes invalides
 

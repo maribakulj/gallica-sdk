@@ -63,6 +63,24 @@ Chaque fichier est écrit dans un fichier temporaire du même dossier, synchroni
 
 Un seul processus peut écrire dans un répertoire à la fois : un second `fetch` sur le même répertoire lève `CorpusLockedError`.
 
+### Grands corpus
+
+`Corpus.fetch_iter(...)` prend les mêmes arguments que `fetch` et rend le résultat de chaque document dès qu'il est traité, sans les garder : la mémoire ne croît pas avec le corpus. Le répertoire reste verrouillé jusqu'à la fin de l'itération ; fermez l'itérateur (`iterator.close()`) pour le libérer plus tôt.
+
+```python
+for item in gallica.corpus(arks).fetch_iter("corpus", text=True, views="all"):
+    if item.failure_details:
+        print(item.ark, item.error)
+```
+
+Pour la reprise, le journal est indexé dans `.artifacts-index.sqlite`. Cet index est un cache : le journal reste la seule référence. L'index retient la part du journal qu'il a lue, rattrape les lignes nouvelles, et repart de zéro si le journal a été remplacé ou si l'index est endommagé. On peut le supprimer sans autre coût qu'une relecture du journal ; il n'est pas exporté.
+
+Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) : un million d'artefacts (20 000 documents, métadonnées, pagination et 48 vues de texte), reprise sans réseau, chaque fichier relu et vérifié par SHA-256. Seuils vérifiés : moins de 10 minutes et moins de 500 Mo de mémoire. Sur 100 000 artefacts, la mémoire maximale reste sous 50 Mo.
+
+### Interruptions
+
+La reprise est éprouvée par un test de propriétés (`tests/test_corpus_interruptions.py`, 500 tirages à chaque exécution de la CI) : une ou deux pannes sont simulées à n'importe quel appel d'écriture du corpus, avant, pendant ou après son effet. Une panne « pendant » laisse ce que laisserait un processus tué : un fichier temporaire abandonné, ou une ligne de journal coupée à n'importe quel octet. Après reprise, le répertoire contient exactement les fichiers d'une exécution sans panne, chaque enregistrement du journal correspond au fichier sur disque, une exécution suivante ne refait aucune requête, et l'export (qui revérifie tout) réussit. Les fichiers temporaires abandonnés (`.<nom>.….tmp`) ne sont jamais pris pour des artefacts ; on peut les supprimer.
+
 ## Journal et manifest
 
 `artifacts.jsonl` est le journal sur lequel repose la reprise. Chaque ligne décrit un artefact stocké (`"event": "stored"`) ou un échec (`"event": "failed"`) :
@@ -110,6 +128,35 @@ report.manifest_path
 ```
 
 `CorpusItemResult` : `ark`, `status`, `metadata_path`, `text_paths`, `alto_paths`, `image_paths`, `artifacts` (des `CorpusArtifactRecord`), `failure_details` (des `CorpusArtifactFailure`), `error`.
+
+## Export : BagIt et RO-Crate
+
+```python
+from gallica.export import export_bag
+
+export_bag(
+    "corpus-etretat",
+    "corpus-etretat-bag",
+    title="Plage d'Étretat",
+    description="Texte et ALTO de la vue 10, pour une étude de cas.",
+    license_url="http://rightsstatements.org/vocab/NoC-NC/1.0/",
+    author="Nom de la personne",      # facultatif
+    publisher="Nom de l'organisation",  # facultatif
+)
+```
+
+ou `gallica export corpus-etretat corpus-etretat-bag --title … --description … --license …`.
+
+Le résultat est un sac [BagIt 1.0](https://www.rfc-editor.org/rfc/rfc8493) (manifestes SHA-256 et SHA-512, `bag-info.txt` avec `Payload-Oxum`) dont le dossier `data/` est un [RO-Crate 1.1](https://w3id.org/ro/crate/1.1) : les fichiers du corpus, `artifacts.jsonl` (le journal des artefacts exportés) et `ro-crate-metadata.json`. Le crate décrit chaque fichier (type de média, taille, date de récupération, `contentUrl` : l'adresse exacte interrogée), le document Gallica dont il provient (permalien et ARK), et une action de récupération qui relie le SDK, sa version, les documents et les fichiers.
+
+Garanties :
+
+- chaque fichier est relu et comparé au journal (taille et SHA-256) avant d'être copié ; un fichier absent ou modifié arrête l'export (`ExportError`) ;
+- le sac est construit à côté de la destination puis renommé : un export interrompu ne laisse rien à la destination, qui ne doit pas exister ;
+- le répertoire du corpus est verrouillé pendant l'export, comme pendant `fetch` ;
+- la licence est obligatoire (RO-Crate 1.1 l'exige) et n'est jamais devinée : les droits varient selon les documents Gallica (voir `rights` du manifeste IIIF). Indiquez celle qui s'applique au corpus.
+
+Les deux formats sont vérifiés en CI par des validateurs tiers, `bagit` (Bibliothèque du Congrès) et `rocrate-validator` (profil `ro-crate-1.1`, exigences obligatoires) : `pip install 'gallica-sdk[validation]'` installe les mêmes pour vérifier un export.
 
 ## Hors du périmètre
 

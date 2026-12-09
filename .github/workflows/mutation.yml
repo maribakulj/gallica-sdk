@@ -1,0 +1,57 @@
+name: mutation
+
+# Mutation testing of the pure layers (gallica.formats, gallica.identity, gallica.geometry, gallica.parsing,
+# gallica.ids), configured in pyproject.toml [tool.mutmut]. Roadmap target:
+# 80 %; the floor below is the score reached, so that it does not regress.
+# gallica is deliberately not installed: mutmut imports its mutated copy.
+on:
+  pull_request:
+    paths:
+      - "src/gallica/formats/**"
+      - "src/gallica/identity.py"
+      - "src/gallica/ids.py"
+      - "src/gallica/geometry.py"
+      - "src/gallica/parsing.py"
+      - "tests/**"
+      - ".github/workflows/mutation.yml"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "httpx>=0.27,<1" "pytest>=8,<9" "hypothesis>=6.100,<7" "mutmut>=3.10,<4"
+      - run: mutmut run --max-children 4
+      - run: mutmut export-cicd-stats
+        if: ${{ !cancelled() }}
+      - name: Score
+        if: ${{ !cancelled() }}
+        run: |
+          python - <<'PY'
+          import json, os
+          stats = json.load(open("mutants/mutmut-cicd-stats.json"))
+          detected = stats["killed"] + stats["timeout"]
+          tested = stats["total"] - stats["skipped"]
+          score = detected / tested if tested else 0.0
+          summary = (
+              f"Mutation score: {score:.1%} ({detected}/{tested} detected, "
+              f"{stats['survived']} survived, {stats['no_tests']} without tests)\n"
+          )
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as handle:
+              handle.write(summary)
+          raise SystemExit(0 if score >= 0.95 else 1)
+          PY
+      - name: Survivors
+        if: ${{ failure() }}
+        run: mutmut results

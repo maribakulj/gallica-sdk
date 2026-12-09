@@ -10,7 +10,10 @@ dist/
 .ruff_cache/
 .coverage
 coverage.xml
+coverage.json
 htmlcov/
 .ipynb_checkpoints/
 .DS_Store
 uv.lock
+.hypothesis/
+mutants/

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from fake_alto import alto as fake_alto
 
 from gallica import Gallica, Transport
 from gallica.exceptions import GallicaResponseError
@@ -32,7 +33,11 @@ def test_base_url_override_is_used_for_every_request() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request.url)
-        return httpx.Response(200, content=b"<alto/>", headers={"Content-Type": "text/xml"})
+        return httpx.Response(
+            200,
+            content=fake_alto(int(request.url.params.get("Deb", 1))),
+            headers={"Content-Type": "text/xml"},
+        )
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     gallica = Gallica(
@@ -53,7 +58,10 @@ def test_default_routes_use_the_gateway() -> None:
 
 def test_encoding_fix_handles_a_byte_order_mark() -> None:
     body = b'\xef\xbb\xbf<?xml version="1.0" encoding="ISO-8859-1"?><a>\xc3\xa9</a>'
-    assert fix_declared_encoding(body) == b'\xef\xbb\xbf<?xml version="1.0" encoding="UTF-8"?><a>\xc3\xa9</a>'
+    assert (
+        fix_declared_encoding(body)
+        == b'\xef\xbb\xbf<?xml version="1.0" encoding="UTF-8"?><a>\xc3\xa9</a>'
+    )
 
 
 def test_genuine_latin1_is_left_untouched() -> None:
@@ -77,3 +85,36 @@ def test_content_search_json_items_are_parsed() -> None:
     assert results.total == 1
     assert results.items[0].page_id == "PAG_12"
     assert results.items[0].content_html == "la <span>mer</span>"
+
+
+def test_gateway_layout_is_written_once() -> None:
+    """Service paths and public hosts live in gallica.routes only (roadmap H)."""
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "src" / "gallica"
+    needles = ("/1.0.0", "openapi.bnf.fr", "gallica.bnf.fr", "catalogue.bnf.fr")
+    offenders = [
+        f"{path.relative_to(source)}:{number}"
+        for path in sorted(source.rglob("*.py"))
+        if path.name != "routes.py"
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if any(needle in line for needle in needles)
+        and not line.lstrip().startswith(("#", "``", ">>>"))
+        and "``" not in line
+    ]
+    assert offenders == []
+
+
+def test_paths_and_permalinks() -> None:
+    from gallica.routes import PATHS, Routes, permalink
+
+    routes = Routes("https://example.test/")
+    assert routes.text_view("bpt6k1", 3) == "https://example.test" + PATHS["text_view"].format(
+        ark="bpt6k1", view=3
+    )
+    assert routes.precomputed_image("b", 2, "lowres").endswith("/ark:/12148/b/f2.lowres")
+    assert permalink("bpt6k5738219s") == "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s"
+    assert (
+        permalink("bpt6k5738219s", 10) == "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item"
+    )
+    assert all(path.startswith("/") and "1.0.0" in path for path in PATHS.values())

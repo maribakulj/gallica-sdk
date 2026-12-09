@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 
 import httpx
+import pytest
 
 from gallica import Gallica
 
@@ -56,7 +57,8 @@ def test_document_and_page_text_use_their_own_rate_buckets() -> None:
     gallica = Gallica(transport=transport)  # type: ignore[arg-type]
     doc = gallica.document("bpt6k5460422k")
 
-    assert doc.text() == "OCR text"
+    with pytest.deprecated_call():
+        assert doc.text() == "OCR text"
     assert transport.calls[-1][0].endswith("bpt6k5460422k.texteBrut")
     assert transport.calls[-1][2] == "text_document"
 

@@ -15,6 +15,7 @@ GallicaError                        base de toutes les erreurs du SDK
 │   ├── GallicaRateLimitError       429 persistant ou Retry-After trop long : retry_after   retryable
 │   └── GallicaServerError          5xx ; retryable seulement pour 502, 503, 504
 └── GallicaResponseError            réponse reçue mais contenu inattendu
+    ├── GallicaIdentityError        réponse sur une autre ressource que celle demandée (ou invérifiable en mode strict) : evidence
     ├── GallicaQueryError           requête de recherche refusée (diagnostic SRU)
     └── GallicaIncompleteResultsError  parcours interrompu avant le total annoncé : expected, received
 
@@ -55,8 +56,10 @@ with Gallica() as gallica:
 | vue sans texte | pas d'erreur : `Page.text()` renvoie `""` |
 | vue qui n'existe pas, avec `Page.text()` | `""` aussi : le service ne distingue pas ce cas ; vérifiez avec `page_count()` (`Corpus` le fait) |
 | document à accès restreint | `GallicaAccessError` |
-| notice d'un autre document que celui demandé | `GallicaResponseError` |
-| page HTML au lieu d'ALTO, d'image ou de texte | `GallicaResponseError` |
+| notice, pagination, ALTO, `info.json`, manifeste, résultat ContentSearch ou liste de fascicules qui désigne une autre ressource que celle demandée | `GallicaIdentityError` (voir [`identite.md`](identite.md)) |
+| page HTML, JSON ou XML d'erreur au lieu d'ALTO, d'image ou de texte | `GallicaResponseError` |
+| image tronquée, d'un autre format ou d'une autre largeur que demandé | `GallicaResponseError` |
+| ALTO sans espace de noms connu, sans page, ou dont les mots sortent de la page | `GallicaResponseError` |
 | `search_all` ou `search_text_all` interrompu avant le total annoncé, total qui change, pages qui se chevauchent ou se répètent | `GallicaIncompleteResultsError` |
 | plusieurs numéros d'un périodique le même jour avec `issue()` | `GallicaError` : utiliser `issues_on()` |
 

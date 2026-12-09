@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import secrets
+import sqlite3
 import sys
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
@@ -48,7 +49,14 @@ ArtifactKind = Literal["metadata", "pagination", "text", "alto", "image"]
 JOURNAL_NAME = "artifacts.jsonl"
 MANIFEST_NAME = "manifest.jsonl"
 LOCK_NAME = ".corpus.lock"
-_ARTIFACT_CONTRACT_VERSION = 2
+#: SQLite index of the journal: a cache rebuilt from ``artifacts.jsonl`` when missing,
+#: damaged or out of step; never exported, safe to delete.
+INDEX_NAME = ".artifacts-index.sqlite"
+_INDEX_SCHEMA = 1
+_INDEX_HEAD = 4096
+_INDEX_BATCH = 10_000
+# 3: the fingerprint includes the gateway base URL; pagination.xml is stored as received.
+_ARTIFACT_CONTRACT_VERSION = 3
 _MANIFEST_VERSION = 3
 _O_BINARY = getattr(os, "O_BINARY", 0)
 _MEDIA_TYPES: dict[str, str] = {
@@ -248,6 +256,38 @@ def _append_line(path: Path, payload: dict[str, object]) -> None:
         os.fsync(stream.fileno())
 
 
+def _stored_record(raw_line: bytes | str) -> CorpusArtifactRecord | None:
+    """The record of one ``stored`` journal line; ``None`` for anything else."""
+    try:
+        payload = json.loads(raw_line)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(payload, dict) or payload.get("event") != "stored":
+        return None
+    raw = payload.get("artifact")
+    if not isinstance(raw, dict):
+        return None
+    try:
+        parameters = raw["parameters"]
+        if not isinstance(parameters, dict):
+            return None
+        return CorpusArtifactRecord(
+            kind=raw["kind"],
+            path=str(raw["path"]),
+            fingerprint=str(raw["fingerprint"]),
+            sha256=str(raw["sha256"]),
+            size=int(raw["size"]),
+            parameters=dict(parameters),
+            sdk_version=str(raw["sdk_version"]),
+            ark=str(raw["ark"]),
+            source_url=str(raw["source_url"]),
+            media_type=str(raw["media_type"]),
+            retrieved_at=str(raw["retrieved_at"]),
+        )
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
 def _load_journal(path: Path) -> dict[str, CorpusArtifactRecord]:
     """Return the latest stored record per relative path; unreadable lines are ignored."""
     known: dict[str, CorpusArtifactRecord] = {}
@@ -255,36 +295,112 @@ def _load_journal(path: Path) -> dict[str, CorpusArtifactRecord]:
         return known
     with path.open("rb") as stream:
         for raw_line in stream:
-            try:
-                payload = json.loads(raw_line)
-            except (ValueError, UnicodeDecodeError):
-                continue
-            if not isinstance(payload, dict) or payload.get("event") != "stored":
-                continue
-            raw = payload.get("artifact")
-            if not isinstance(raw, dict):
-                continue
-            try:
-                parameters = raw["parameters"]
-                if not isinstance(parameters, dict):
-                    continue
-                record = CorpusArtifactRecord(
-                    kind=raw["kind"],
-                    path=str(raw["path"]),
-                    fingerprint=str(raw["fingerprint"]),
-                    sha256=str(raw["sha256"]),
-                    size=int(raw["size"]),
-                    parameters=dict(parameters),
-                    sdk_version=str(raw["sdk_version"]),
-                    ark=str(raw["ark"]),
-                    source_url=str(raw["source_url"]),
-                    media_type=str(raw["media_type"]),
-                    retrieved_at=str(raw["retrieved_at"]),
-                )
-            except (KeyError, TypeError, ValueError, OverflowError):
-                continue
-            known[record.path] = record
+            record = _stored_record(raw_line)
+            if record is not None:
+                known[record.path] = record
     return known
+
+
+class _JournalIndex:
+    """Latest stored record per path, kept in SQLite so memory does not grow with
+    the corpus. The journal stays the only source of truth: the index records how
+    many bytes of it it has read, and catches up, or starts again when the journal
+    is not the one it read (its first bytes differ, or it is shorter)."""
+
+    def __init__(self, root: Path) -> None:
+        self._journal = root / JOURNAL_NAME
+        self._path = root / INDEX_NAME
+        try:
+            self._db = self._connect()
+        except sqlite3.DatabaseError:
+            self._path.unlink(missing_ok=True)
+            self._db = self._connect()
+        self.catch_up()
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self._path, isolation_level=None)
+        try:
+            # A cache: losing its last writes costs a re-read of the journal, never data.
+            db.execute("PRAGMA synchronous=OFF")
+            db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value)")
+            db.execute("CREATE TABLE IF NOT EXISTS records (path TEXT PRIMARY KEY, record TEXT)")
+            row = db.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
+            if row is None or row[0] != _INDEX_SCHEMA:
+                self._reset(db)
+        except BaseException:
+            db.close()
+            raise
+        return db
+
+    @staticmethod
+    def _reset(db: sqlite3.Connection) -> None:
+        db.execute("BEGIN")
+        db.execute("DELETE FROM records")
+        db.execute("DELETE FROM meta")
+        db.executemany(
+            "INSERT INTO meta VALUES (?, ?)",
+            [("schema", _INDEX_SCHEMA), ("offset", 0), ("head", "")],
+        )
+        db.execute("COMMIT")
+
+    def _meta(self, key: str) -> object:
+        row = self._db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return None if row is None else row[0]
+
+    def catch_up(self) -> None:
+        """Index the journal lines written since the last call."""
+        try:
+            stream = self._journal.open("rb")
+        except FileNotFoundError:
+            if self._meta("offset") != 0:
+                self._reset(self._db)
+            return
+        with stream:
+            offset = self._meta("offset")
+            head = stream.read(_INDEX_HEAD)
+            known_head = self._meta("head")
+            if (
+                not isinstance(offset, int)
+                or not isinstance(known_head, str)
+                or offset > os.fstat(stream.fileno()).st_size
+                or hashlib.sha256(head[: min(offset, _INDEX_HEAD)]).hexdigest()
+                != (known_head or hashlib.sha256(b"").hexdigest())
+            ):
+                self._reset(self._db)
+                offset = 0
+            stream.seek(offset)
+            self._db.execute("BEGIN")
+            try:
+                rows: list[tuple[str, str]] = []
+                for raw_line in stream:
+                    if not raw_line.endswith(b"\n"):
+                        break  # a line still being written, or torn: read again next time
+                    offset += len(raw_line)
+                    record = _stored_record(raw_line)
+                    if record is not None:
+                        rows.append((record.path, json.dumps(asdict(record), sort_keys=True)))
+                    if len(rows) >= _INDEX_BATCH:
+                        self._db.executemany("INSERT OR REPLACE INTO records VALUES (?, ?)", rows)
+                        rows.clear()
+                self._db.executemany("INSERT OR REPLACE INTO records VALUES (?, ?)", rows)
+                digest = hashlib.sha256(head[: min(offset, _INDEX_HEAD)]).hexdigest()
+                self._db.executemany(
+                    "UPDATE meta SET value = ? WHERE key = ?",
+                    [(offset, "offset"), (digest, "head")],
+                )
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            self._db.execute("COMMIT")
+
+    def get(self, path: str) -> CorpusArtifactRecord | None:
+        row = self._db.execute("SELECT record FROM records WHERE path = ?", (path,)).fetchone()
+        if row is None:
+            return None
+        return _stored_record(json.dumps({"event": "stored", "artifact": json.loads(row[0])}))
+
+    def close(self) -> None:
+        self._db.close()
 
 
 class Corpus:
@@ -315,7 +431,9 @@ class Corpus:
         return iter(self.arks)
 
     @staticmethod
-    def _normalize_views(views: Iterable[int] | Literal["all"] | None) -> tuple[int, ...] | Literal["all"]:
+    def _normalize_views(
+        views: Iterable[int] | Literal["all"] | None,
+    ) -> tuple[int, ...] | Literal["all"]:
         if views is None:
             return ()
         if isinstance(views, str):
@@ -347,9 +465,12 @@ class Corpus:
         return (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
 
     @staticmethod
-    def _fingerprint(*, ark: str, kind: ArtifactKind, parameters: dict[str, object]) -> str:
+    def _fingerprint(
+        *, gateway: str, ark: str, kind: ArtifactKind, parameters: dict[str, object]
+    ) -> str:
         payload = {
             "contract_version": _ARTIFACT_CONTRACT_VERSION,
+            "gateway": gateway,
             "ark": ark,
             "kind": kind,
             "parameters": parameters,
@@ -357,9 +478,8 @@ class Corpus:
         encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
-    @classmethod
     def _request(
-        cls,
+        self,
         root: Path,
         relative: str,
         *,
@@ -374,23 +494,24 @@ class Corpus:
             kind=kind,
             path=path,
             relative_path=path.relative_to(root).as_posix(),
-            fingerprint=cls._fingerprint(ark=ark, kind=kind, parameters=normalized),
+            fingerprint=self._fingerprint(
+                gateway=self._gallica.routes.base_url, ark=ark, kind=kind, parameters=normalized
+            ),
             parameters=normalized,
         )
 
-    @classmethod
     def _page_request(
-        cls, root: Path, ark: str, kind: str, view: int, image_width: int
+        self, root: Path, ark: str, kind: str, view: int, image_width: int
     ) -> _ArtifactRequest:
         if kind == "text":
-            return cls._request(
+            return self._request(
                 root, f"pages/{view}/text.txt", ark=ark, kind="text", parameters={"view": view}
             )
         if kind == "alto":
-            return cls._request(
+            return self._request(
                 root, f"pages/{view}/alto.xml", ark=ark, kind="alto", parameters={"view": view}
             )
-        return cls._request(
+        return self._request(
             root,
             f"pages/{view}/image-{image_width}.jpg",
             ark=ark,
@@ -420,7 +541,7 @@ class Corpus:
         if request.kind == "metadata":
             return Corpus._metadata_json(document.metadata())
         if request.kind == "pagination":
-            return document.pagination().raw_xml.encode("utf-8")
+            return document.pagination().raw_content
         view = int(str(request.parameters["view"]))
         if request.kind == "text":
             return document.page(view).text().encode("utf-8")
@@ -433,9 +554,9 @@ class Corpus:
     def _reusable(
         root: Path,
         request: _ArtifactRequest,
-        known: dict[str, CorpusArtifactRecord],
+        index: _JournalIndex,
     ) -> CorpusArtifactRecord | None:
-        record = known.get(request.relative_path)
+        record = index.get(request.relative_path)
         if (
             record is None
             or record.fingerprint != request.fingerprint
@@ -493,6 +614,43 @@ class Corpus:
         may write to a directory at a time (:class:`CorpusLockedError`). Service
         errors are recorded per artifact in the report; local I/O errors propagate.
         """
+        items = tuple(
+            self.fetch_iter(
+                output,
+                metadata=metadata,
+                text=text,
+                alto=alto,
+                images=images,
+                views=views,
+                image_width=image_width,
+                resume=resume,
+            )
+        )
+        root = Path(output)
+        return CorpusReport(
+            items=items,
+            manifest_path=str(root / MANIFEST_NAME),
+            journal_path=str(root / JOURNAL_NAME),
+        )
+
+    def fetch_iter(
+        self,
+        output: str | Path,
+        *,
+        metadata: bool = True,
+        text: bool = False,
+        alto: bool = False,
+        images: bool = False,
+        views: Iterable[int] | Literal["all"] | None = None,
+        image_width: int = 1000,
+        resume: bool = True,
+    ) -> Iterator[CorpusItemResult]:
+        """Like :meth:`fetch`, one :class:`CorpusItemResult` per document as it is
+        done, without keeping them: memory does not grow with the corpus.
+
+        The directory stays locked until the iteration ends; close the iterator
+        (or let it be collected) to release it early.
+        """
         normalized_views = self._normalize_views(views)
         page_level = text or alto or images
         if not metadata and not page_level:
@@ -511,38 +669,60 @@ class Corpus:
         kinds = tuple(
             kind for kind, wanted in (("text", text), ("alto", alto), ("image", images)) if wanted
         )
-        items: list[CorpusItemResult] = []
-        with _directory_lock(root):
-            known = _load_journal(journal) if resume else {}
-            for ark in self.arks:
-                item = self._fetch_document(
-                    root,
-                    journal,
-                    known,
-                    ark,
-                    metadata=metadata,
-                    kinds=kinds,
-                    views=normalized_views,
-                    image_width=image_width,
-                    resume=resume,
-                )
-                payload = asdict(item)
-                for key in ("metadata_path", "text_paths", "alto_paths", "image_paths"):
-                    payload[key] = _relative_to(root, payload[key])
-                payload["_manifest_version"] = _MANIFEST_VERSION
-                payload["_sdk_version"] = __version__
-                payload["_written_at"] = _now()
-                _append_line(manifest, payload)
-                items.append(item)
-        return CorpusReport(
-            items=tuple(items), manifest_path=str(manifest), journal_path=str(journal)
+        return self._fetch_all(
+            root,
+            journal,
+            manifest,
+            metadata=metadata,
+            kinds=kinds,
+            views=normalized_views,
+            image_width=image_width,
+            resume=resume,
         )
+
+    def _fetch_all(
+        self,
+        root: Path,
+        journal: Path,
+        manifest: Path,
+        *,
+        metadata: bool,
+        kinds: tuple[str, ...],
+        views: tuple[int, ...] | Literal["all"],
+        image_width: int,
+        resume: bool,
+    ) -> Iterator[CorpusItemResult]:
+        with _directory_lock(root):
+            index = _JournalIndex(root)
+            try:
+                for ark in self.arks:
+                    item = self._fetch_document(
+                        root,
+                        journal,
+                        index,
+                        ark,
+                        metadata=metadata,
+                        kinds=kinds,
+                        views=views,
+                        image_width=image_width,
+                        resume=resume,
+                    )
+                    payload = asdict(item)
+                    for key in ("metadata_path", "text_paths", "alto_paths", "image_paths"):
+                        payload[key] = _relative_to(root, payload[key])
+                    payload["_manifest_version"] = _MANIFEST_VERSION
+                    payload["_sdk_version"] = __version__
+                    payload["_written_at"] = _now()
+                    _append_line(manifest, payload)
+                    yield item
+            finally:
+                index.close()
 
     def _fetch_document(
         self,
         root: Path,
         journal: Path,
-        known: dict[str, CorpusArtifactRecord],
+        index: _JournalIndex,
         ark: str,
         *,
         metadata: bool,
@@ -560,7 +740,7 @@ class Corpus:
         def obtain(request: _ArtifactRequest) -> CorpusArtifactRecord | None:
             nonlocal downloaded
             requested.append(request)
-            reused = self._reusable(root, request, known) if resume else None
+            reused = self._reusable(root, request, index) if resume else None
             if reused is not None:
                 stored[request.relative_path] = reused
                 return reused
@@ -586,7 +766,7 @@ class Corpus:
                 retrieved_at=_now(),
             )
             _append_line(journal, {"event": "stored", "ark": ark, "artifact": asdict(record)})
-            known[record.path] = record
+            index.catch_up()
             stored[record.path] = record
             downloaded = True
             return record
@@ -601,7 +781,7 @@ class Corpus:
             pagination_request = self._request(root, "pagination.xml", ark=ark, kind="pagination")
             record = obtain(pagination_request)
             if record is not None:
-                pages = parse_pagination((root / record.path).read_text(encoding="utf-8"))
+                pages = parse_pagination((root / record.path).read_bytes())
                 existing = range(1, pages.image_views + 1)
                 if views == "all":
                     document_views = tuple(existing)

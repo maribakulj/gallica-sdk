@@ -36,8 +36,15 @@ Issues = "https://github.com/maribakulj/gallica-sdk/issues"
 dev = [
   "pytest>=8,<9",
   "pytest-cov>=5,<7",
+  "hypothesis>=6.100,<7",
   "ruff>=0.6,<1",
   "mypy>=1.11,<2",
+  "import-linter>=2.1,<3",
+]
+# Third-party validators of corpus exports (BagIt, RO-Crate); used by the tests.
+validation = [
+  "bagit>=1.8,<2",
+  "roc-validator>=0.14,<1",
 ]
 docs = [
   "ipykernel>=6,<8",
@@ -58,7 +65,7 @@ branch = true
 source = ["gallica"]
 
 [tool.coverage.report]
-fail_under = 85
+fail_under = 93
 show_missing = true
 skip_covered = false
 
@@ -70,3 +77,132 @@ line-length = 100
 python_version = "3.11"
 strict = true
 packages = ["gallica"]
+
+# Mutation testing of the pure layers (roadmap A2): formats, identity, ids, geometry, parsing.
+# Run with an environment where gallica is NOT installed (mutmut imports its
+# own mutated copy): see .github/workflows/mutation.yml.
+[tool.mutmut]
+source_paths = ["src/gallica/"]
+do_not_mutate = ["src/gallica/[!fgip]*.py", "src/gallica/periodical.py"]
+also_copy = [
+  "scripts/", "docs/", "agent/", "examples/", "notebooks/", "repository-policy/", ".github/",
+  "README.md", "CHANGELOG.md", "LICENSE", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md",
+  ".gitignore", "pyproject.toml",
+]
+pytest_add_cli_args_test_selection = ["tests/"]
+pytest_add_cli_args = [
+  "-m", "not live", "-p", "no:cacheprovider", "-x", "-q",
+  "--ignore=tests/live", "--ignore=tests/test_properties.py",
+  "--ignore=tests/test_typed_distribution.py", "--ignore=tests/test_release_validation.py",
+  "--ignore=tests/test_documentation.py", "--ignore=tests/test_corpus_interruptions.py",
+]
+
+# Layers (roadmap H), checked in CI by `lint-imports`; see docs/architecture.md.
+[tool.importlinter]
+root_package = "gallica"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Pure layers neither send requests nor know the client"
+type = "forbidden"
+source_modules = [
+  "gallica.formats",
+  "gallica._checks",
+  "gallica.ark",
+  "gallica.exceptions",
+  "gallica.geometry",
+  "gallica.identity",
+  "gallica.ids",
+  "gallica.limiting",
+  "gallica.logs",
+  "gallica.models",
+  "gallica.parsing",
+  "gallica.quotas",
+  "gallica.routes",
+  "gallica.search",
+]
+forbidden_modules = [
+  "httpx",
+  "gallica.agent",
+  "gallica.cli",
+  "gallica.client",
+  "gallica.corpus",
+  "gallica.document",
+  "gallica.periodical",
+  "gallica.transport",
+]
+
+[[tool.importlinter.contracts]]
+name = "Format readers depend on nothing else in the package"
+type = "forbidden"
+source_modules = ["gallica.formats"]
+forbidden_modules = [
+  "gallica._checks",
+  "gallica._version",
+  "gallica.agent",
+  "gallica.ark",
+  "gallica.cli",
+  "gallica.client",
+  "gallica.corpus",
+  "gallica.document",
+  "gallica.exceptions",
+  "gallica.export",
+  "gallica.geometry",
+  "gallica.identity",
+  "gallica.ids",
+  "gallica.logs",
+  "gallica.models",
+  "gallica.parsing",
+  "gallica.periodical",
+  "gallica.quotas",
+  "gallica.routes",
+  "gallica.search",
+  "gallica.transport",
+]
+
+[[tool.importlinter.contracts]]
+name = "The transport knows nothing about documents"
+type = "forbidden"
+source_modules = ["gallica.transport"]
+forbidden_modules = [
+  "gallica.agent",
+  "gallica.cli",
+  "gallica.client",
+  "gallica.corpus",
+  "gallica.document",
+  "gallica.formats",
+  "gallica.geometry",
+  "gallica.identity",
+  "gallica.models",
+  "gallica.parsing",
+  "gallica.periodical",
+  "gallica.search",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the command line uses the command line"
+type = "forbidden"
+source_modules = [
+  "gallica._checks",
+  "gallica._version",
+  "gallica.agent",
+  "gallica.ark",
+  "gallica.client",
+  "gallica.corpus",
+  "gallica.document",
+  "gallica.exceptions",
+  "gallica.export",
+  "gallica.geometry",
+  "gallica.identity",
+  "gallica.ids",
+  "gallica.logs",
+  "gallica.models",
+  "gallica.parsing",
+  "gallica.periodical",
+  "gallica.quotas",
+  "gallica.routes",
+  "gallica.search",
+  "gallica.transport",
+  "gallica.formats",
+]
+forbidden_modules = ["gallica.cli"]

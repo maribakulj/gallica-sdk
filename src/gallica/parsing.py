@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
-from .exceptions import GallicaQueryError, GallicaResponseError
+from .ark import normalize_ark
+from .exceptions import GallicaIdentityError, GallicaQueryError, GallicaResponseError
+from .identity import IdentityEvidence, IdentityStatus
 from .models import (
     ContentSearchItem,
     ContentSearchMatch,
@@ -14,6 +17,7 @@ from .models import (
     DublinCoreRecord,
     Pagination,
     PaginationPage,
+    SearchRecord,
     SearchResults,
 )
 
@@ -27,7 +31,8 @@ _PAGE_BREAK_RE = re.compile(r"\s*</br>\s*", re.IGNORECASE)
 
 
 def _local_name(tag: str) -> str:
-    return tag.rsplit("}", 1)[-1]
+    # A Clark name ("{namespace}local") holds at most one "}".
+    return tag.rsplit("}", 1)[-1]  # pragma: no mutate
 
 
 def fix_declared_encoding(content: bytes) -> bytes:
@@ -42,7 +47,7 @@ def fix_declared_encoding(content: bytes) -> bytes:
     if match is None or content.isascii():
         return content
     try:
-        content.decode("utf-8")
+        content.decode("utf-8")  # pragma: no mutate (codec names ignore case)
     except UnicodeDecodeError:
         return content
     return match.group(1) + b"UTF-8" + match.group(3) + content[match.end() :]
@@ -69,7 +74,7 @@ def _parse_xml(xml: str | bytes, *, expected_root: str) -> ET.Element:
     payload = fix_declared_encoding(xml) if isinstance(xml, bytes) else xml
     try:
         root = ET.fromstring(payload)
-    except ET.ParseError as exc:
+    except (ET.ParseError, LookupError, ValueError) as exc:
         raise GallicaResponseError(f"invalid XML response for {expected_root}") from exc
     if _local_name(root.tag) != expected_root:
         raise GallicaResponseError(
@@ -83,9 +88,9 @@ def _xml_text(xml: str | bytes) -> str:
         return xml
     fixed = fix_declared_encoding(xml)
     try:
-        return fixed.decode("utf-8")
+        return fixed.decode("utf-8")  # pragma: no mutate (codec names ignore case)
     except UnicodeDecodeError:
-        return fixed.decode("latin-1")
+        return fixed.decode("latin-1")  # pragma: no mutate
 
 
 def _dc_record(element: ET.Element) -> DublinCoreRecord:
@@ -108,7 +113,61 @@ def _parse_nonnegative_count(raw: str, *, field: str) -> int:
     return count
 
 
-def parse_sru(xml: str | bytes, *, fallback_query: str) -> SearchResults:
+_DECOLLAPSER_RE = re.compile(
+    r"<numberOfRecordsDecollapser>\s*(\d+)\s*</numberOfRecordsDecollapser>"
+)
+
+
+def _sru_record(element: ET.Element, *, start_record: int, rank: int) -> SearchRecord:
+    """Read one ``record``: Dublin Core, rank in the page and ``extraRecordData``."""
+    dc = next(
+        (child for child in element.iter() if child.tag.endswith("}dc")),
+        None,
+    )
+    if dc is None:
+        raise GallicaResponseError(f"SRU record {rank} has no Dublin Core data")
+    record = _dc_record(dc)
+    extra: dict[str, str] = {}
+    served_rank: int | None = None
+    for child in element:
+        name = _local_name(child.tag)
+        if name == "recordPosition":
+            served_rank = _parse_nonnegative_count(child.text or "", field="SRU recordPosition")
+        elif name == "extraRecordData":
+            for item in child:
+                extra[_local_name(item.tag)] = (item.text or "").strip()
+    # The gateway numbers records from 0 within each page, unlike SRU 1.2 (absolute).
+    if served_rank is not None and served_rank != rank:
+        raise GallicaResponseError(
+            f"SRU recordPosition {served_rank} where {rank} was expected: records out of order"
+        )
+    ark: str | None = None
+    if extra.get("uri"):
+        try:
+            ark = normalize_ark(extra["uri"])
+        except ValueError as exc:
+            raise GallicaResponseError(f"SRU record uri is not an ARK: {extra['uri']!r}") from exc
+        if record.gallica_arks and ark not in record.gallica_arks:
+            evidence = IdentityEvidence(
+                IdentityStatus.CONTRADICTED,
+                (f"uri={ark}", f"dc:identifier={','.join(record.gallica_arks)}"),
+            )
+            raise GallicaIdentityError(
+                f"SRU record {start_record + rank}: uri {ark} and dc:identifier disagree",
+                evidence=evidence,
+            )
+    quality = extra.get("nqamoyen")
+    if quality:
+        try:
+            value = float(quality)
+        except ValueError as exc:
+            raise GallicaResponseError(f"SRU nqamoyen is not a number: {quality!r}") from exc
+        if not (math.isfinite(value) and 0 <= value <= 100):
+            raise GallicaResponseError(f"SRU nqamoyen is not a percentage: {quality!r}")
+    return SearchRecord(position=start_record + rank, ark=ark, dublin_core=record, extra=extra)
+
+
+def parse_sru(xml: str | bytes, *, fallback_query: str, start_record: int = 1) -> SearchResults:
     root = _parse_xml(xml, expected_root="searchRetrieveResponse")
     # SRU reports invalid queries as diagnostics, possibly with HTTP 200 and no
     # records: never turn them into an empty success.
@@ -126,53 +185,142 @@ def parse_sru(xml: str | bytes, *, fallback_query: str) -> SearchResults:
         raise GallicaResponseError("SRU response must contain exactly one numberOfRecords")
     total = _parse_nonnegative_count(counters[0].text or "", field="SRU numberOfRecords")
     query = fallback_query
-    records: list[DublinCoreRecord] = []
+    items: list[SearchRecord] = []
+    next_position: int | None = None
+    uncollapsed: int | None = None
 
     for element in root.iter():
         name = _local_name(element.tag)
         if name == "query" and element.text and query == fallback_query:
             query = element.text.strip()
-        elif name == "dc" and element.tag.endswith("}dc"):
-            records.append(_dc_record(element))
+        elif name == "record" and element.tag.endswith("}record"):
+            items.append(_sru_record(element, start_record=start_record, rank=len(items)))
+        elif name == "nextRecordPosition" and element.text and element.text.strip():
+            next_position = _parse_nonnegative_count(element.text, field="SRU nextRecordPosition")
+        elif name == "extraResponseData" and element.text:
+            # Served as escaped markup: <numberOfRecordsDecollapser>377</…>.
+            match = _DECOLLAPSER_RE.search(element.text)
+            if match:
+                uncollapsed = int(match[1])
 
-    if len(records) > total:
+    if len(items) > total:
         raise GallicaResponseError("SRU returned more records than numberOfRecords")
-    return SearchResults(query=query, total=total, records=tuple(records), raw_xml=_xml_text(xml))
+    if next_position is not None and next_position != start_record + len(items):
+        raise GallicaResponseError(
+            f"SRU nextRecordPosition is {next_position}, but startRecord {start_record} "
+            f"plus {len(items)} records gives {start_record + len(items)}"
+        )
+    return SearchResults(
+        query=query,
+        total=total,
+        records=tuple(item.dublin_core for item in items),
+        raw_xml=_xml_text(xml),
+        items=tuple(items),
+        start_record=start_record,
+        next_record_position=next_position,
+        total_uncollapsed=uncollapsed,
+    )
+
+
+def oai_header_identifier(xml: str | bytes) -> str | None:
+    """Return ``header/identifier`` of an OAIRecord response (``oai:bnf.fr:gallica/ark:/…``)."""
+    try:
+        root = ET.fromstring(fix_declared_encoding(xml) if isinstance(xml, bytes) else xml)
+    except (ET.ParseError, LookupError, ValueError):
+        return None
+    for element in root.iter():
+        if _local_name(element.tag) != "header":
+            continue
+        for child in element:
+            if _local_name(child.tag) == "identifier" and child.text and child.text.strip():
+                return child.text.strip()
+    return None
 
 
 def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
     root = _parse_xml(xml, expected_root="results")
     dc_element: ET.Element | None = None
-    indexing_mode: str | None = None
     ocr_quality: float | None = None
+    # Elements directly under <results> (typedoc, provenance…), first occurrence.
+    top: dict[str, str] = {}
+    for child in root:
+        name = _local_name(child.tag)
+        if name not in top:
+            top[name] = (child.text or "").strip()
+    datestamp: str | None = None
+    set_specs: list[str] = []
 
     for element in root.iter():
         name = _local_name(element.tag)
         if name == "dc" and element.tag.endswith("}dc") and dc_element is None:
             dc_element = element
-        elif name == "mode_indexation" and element.text:
-            indexing_mode = element.text.strip() or None
-        elif name == "nqamoyen" and element.text:
-            try:
-                ocr_quality = float(element.text.strip())
-            except ValueError:
-                ocr_quality = None
+        elif name == "header":
+            for child in element:
+                text = (child.text or "").strip()
+                if _local_name(child.tag) == "datestamp" and text and datestamp is None:
+                    datestamp = text
+                elif _local_name(child.tag) == "setSpec" and text:
+                    set_specs.append(text)
+
+    quality = top.get("nqamoyen")
+    if quality:
+        try:
+            ocr_quality = float(quality)
+        except ValueError as exc:
+            raise GallicaResponseError(f"OAIRecord nqamoyen is not a number: {quality!r}") from exc
+        if not (math.isfinite(ocr_quality) and 0 <= ocr_quality <= 100):
+            raise GallicaResponseError(f"OAIRecord nqamoyen is not a percentage: {quality!r}")
 
     if dc_element is None:
         raise GallicaResponseError("OAIRecord response does not contain a Dublin Core record")
     record = _dc_record(dc_element)
     if record.gallica_arks and ark not in record.gallica_arks:
         # The service may answer an unknown identifier with an unrelated record.
-        raise GallicaResponseError(
-            f"OAIRecord returned the record of {record.gallica_arks[0]!r}, not {ark!r}"
+        evidence = IdentityEvidence(
+            IdentityStatus.CONTRADICTED, (f"dc:identifier={','.join(record.gallica_arks)}",)
+        )
+        raise GallicaIdentityError(
+            f"OAIRecord returned the record of {record.gallica_arks[0]!r}, not {ark!r}",
+            evidence=evidence,
         )
     return DocumentMetadata(
         ark=ark,
         record=record,
-        indexing_mode=indexing_mode,
+        indexing_mode=top.get("mode_indexation") or None,
         ocr_quality=ocr_quality,
         raw_xml=_xml_text(xml),
+        datestamp=datestamp,
+        set_specs=tuple(set_specs),
+        document_type=top.get("typedoc") or None,
+        provenance=top.get("provenance") or None,
+        first_indexation_date=top.get("first_indexation_date") or None,
+        announced_views=_announced_views(record),
+        catalogue_ark=_catalogue_ark(record),
+        visibility_rights=top.get("visibility_rights") or None,
     )
+
+
+_VIEWS_RE = re.compile(r"Nombre total de vues\s*:\s*(\d+)", re.IGNORECASE)
+_CATALOGUE_RE = re.compile(
+    r"Notice du catalogue\s*:\s*https?://catalogue\.bnf\.fr/ark:/12148/(cb[0-9a-z]+)",
+    re.IGNORECASE,
+)
+
+
+def _announced_views(record: DublinCoreRecord) -> int | None:
+    """« Nombre total de vues : n » in ``dc:format`` (two different values are refused)."""
+    found = {int(m[1]) for value in record.values("format") if (m := _VIEWS_RE.search(value))}
+    if len(found) > 1:
+        raise GallicaResponseError(f"OAIRecord announces several view counts: {sorted(found)}")
+    return found.pop() if found else None
+
+
+def _catalogue_ark(record: DublinCoreRecord) -> str | None:
+    for value in record.values("relation"):
+        match = _CATALOGUE_RE.search(value)
+        if match:
+            return match[1]
+    return None
 
 
 def _optional_int_text(element: ET.Element | None, *, field: str) -> int | None:
@@ -191,9 +339,7 @@ def _required_int_attr(element: ET.Element, name: str) -> int:
     try:
         return int(raw)
     except ValueError as exc:
-        raise GallicaResponseError(
-            f"ContentSearch altoidstring {name} is not an integer"
-        ) from exc
+        raise GallicaResponseError(f"ContentSearch altoidstring {name} is not an integer") from exc
 
 
 def _content_search_matches(item: ET.Element) -> tuple[ContentSearchMatch, ...]:
@@ -223,7 +369,9 @@ def _legacy_alto_id(element: ET.Element | None) -> str | None:
     return value or None
 
 
-def _parse_content_search_json(content: str | bytes, *, fallback_query: str) -> ContentSearchResults:
+def _parse_content_search_json(
+    content: str | bytes, *, fallback_query: str
+) -> ContentSearchResults:
     try:
         payload: object = json.loads(content)
     except ValueError as exc:
@@ -247,13 +395,18 @@ def _parse_content_search_json(content: str | bytes, *, fallback_query: str) -> 
         items.append(
             ContentSearchItem(
                 page_id=page_id if isinstance(page_id, str) and page_id else None,
-                content_html=content_html if isinstance(content_html, str) and content_html else None,
+                content_html=content_html
+                if isinstance(content_html, str) and content_html
+                else None,
                 alto_id=None,
                 score=None,
             )
         )
     query = payload.get("query")
-    raw_text = content if isinstance(content, str) else content.decode("utf-8", errors="replace")
+    # json.loads accepted the bytes, so they decode without error in the encoding it detected.
+    raw_text = (
+        content if isinstance(content, str) else content.decode(json.detect_encoding(content))
+    )
     return ContentSearchResults(
         query=query.strip() if isinstance(query, str) and query.strip() else fallback_query,
         total=total,
@@ -327,6 +480,13 @@ def _pagination_optional_text(parent: ET.Element, name: str) -> str | None:
     return None
 
 
+def _positive_dimension(page: ET.Element, name: str, order: int) -> int | None:
+    value = _pagination_optional_int(page, name)
+    if value is not None and value < 1:
+        raise GallicaResponseError(f"Pagination view {order} has {name} {value}")
+    return value
+
+
 def _pagination_optional_int(parent: ET.Element, name: str) -> int | None:
     value = _pagination_optional_text(parent, name)
     if value is None:
@@ -359,8 +519,11 @@ def parse_pagination(xml: str | bytes) -> Pagination:
         raise GallicaResponseError("Pagination response does not contain structure")
 
     image_views = _pagination_optional_int(structure, "nbVueImages")
-    if image_views is None or image_views < 1:
+    audio_views = _pagination_optional_int(structure, "nbVueAudio")
+    if image_views is None or image_views < 0 or (audio_views is not None and audio_views < 0):
         raise GallicaResponseError("Pagination response does not contain a valid nbVueImages")
+    if image_views == 0 and not audio_views:
+        raise GallicaResponseError("Pagination response announces no image or sound view")
 
     pages: list[PaginationPage] = []
     for element in root.iter():
@@ -375,8 +538,20 @@ def parse_pagination(xml: str | bytes) -> Pagination:
                 order=order,
                 pagination_type=_pagination_optional_text(element, "pagination_type"),
                 legend=_pagination_optional_text(element, "legend"),
+                width=_positive_dimension(element, "image_width", order),
+                height=_positive_dimension(element, "image_height", order),
             )
         )
+
+    if pages and not audio_views and len(pages) != image_views:
+        raise GallicaResponseError(
+            f"Pagination lists {len(pages)} views but nbVueImages announces {image_views}"
+        )
+    orders = sorted(page.order for page in pages)
+    if len(set(orders)) != len(orders):
+        raise GallicaResponseError("Pagination lists the same view order twice")
+    if orders and orders != list(range(1, len(orders) + 1)):
+        raise GallicaResponseError("Pagination view orders are not the sequence 1, 2, 3…")
 
     return Pagination(
         first_displayed_page=_pagination_optional_int(structure, "firstDisplayedPage"),
@@ -385,7 +560,8 @@ def parse_pagination(xml: str | bytes) -> Pagination:
         has_content=_pagination_optional_bool(structure, "hasContent"),
         digital_id=_pagination_optional_text(structure, "idUPN"),
         image_views=image_views,
-        audio_views=_pagination_optional_int(structure, "nbVueAudio"),
+        audio_views=audio_views,
         pages=tuple(pages),
         raw_xml=_xml_text(xml),
+        raw_content=xml if isinstance(xml, bytes) else xml.encode("utf-8"),  # pragma: no mutate
     )

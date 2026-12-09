@@ -1,0 +1,35 @@
+name: scale
+
+# Exit criterion of the roadmap (§ 6, corpus): one million artifacts resumed without
+# network in less than 10 minutes and 500 MB of memory. 20,000 documents with
+# metadata, pagination and 48 views of text: 1,000,000 artifacts.
+on:
+  pull_request:
+    paths:
+      - "src/gallica/corpus.py"
+      - "scripts/bench_corpus_scale.py"
+      - ".github/workflows/scale.yml"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  million-artifacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -e .
+      - name: Generate the synthetic corpus
+        run: python scripts/bench_corpus_scale.py generate "$RUNNER_TEMP/corpus" --documents 20000 --views 48
+      - name: First resume (builds the journal index)
+        run: python scripts/bench_corpus_scale.py resume "$RUNNER_TEMP/corpus" --documents 20000 --views 48 --max-seconds 600 --max-rss-mb 500
+      - name: Second resume (index already built)
+        run: python scripts/bench_corpus_scale.py resume "$RUNNER_TEMP/corpus" --documents 20000 --views 48 --max-seconds 600 --max-rss-mb 500

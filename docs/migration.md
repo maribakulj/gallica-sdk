@@ -46,7 +46,7 @@ Nouveaux cas d'erreur, qui passaient auparavant pour des résultats :
 
 - un diagnostic SRU lève `GallicaQueryError` ;
 - `search_all` et `search_text_all` lèvent `GallicaIncompleteResultsError` si le service s'arrête avant le total annoncé, si le total change en cours de route ou si des pages se chevauchent ;
-- une notice OAIRecord qui concerne un autre document que celui demandé lève `GallicaResponseError` ;
+- une notice OAIRecord qui concerne un autre document que celui demandé lève `GallicaIdentityError` (sous-classe de `GallicaResponseError`) ;
 - un ARK qui n'en est pas un lève `ValueError` : un nom d'ARK Gallica commence par au moins deux lettres minuscules suivies d'un chiffre (`bpt6k5738219s`, `btv1b8427279v`, `cb344551004`). En 0.2, toute suite de lettres et de chiffres passait, y compris `"hello"`, `"services"` ou une forme en majuscules ;
 - `Periodical.issue()` lève `GallicaError` quand plusieurs numéros ont paru le même jour ;
 - un argument du mauvais type (nombre non entier, `True` à la place d'un nombre, requête qui n'est pas une chaîne) lève `TypeError`, et une requête vide `ValueError`, avant toute requête. En 0.2, ces valeurs partaient vers le service.

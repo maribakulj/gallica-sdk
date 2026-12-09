@@ -123,7 +123,7 @@ def test_search_all_rejects_a_service_that_ignores_start_record() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=_sru("10", ["bpt6k1", "bpt6k2"]))
 
-    with pytest.raises(GallicaIncompleteResultsError, match="previous page") as raised:
+    with pytest.raises(GallicaIncompleteResultsError, match="earlier page") as raised:
         list(_gallica(handler).search_all("x", page_size=2))
     assert (raised.value.expected, raised.value.received) == (10, 2)
 

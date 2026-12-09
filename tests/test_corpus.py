@@ -8,6 +8,8 @@ from typing import TypeVar
 
 import httpx
 import pytest
+from fake_alto import alto as fake_alto
+from fake_images import jpeg
 
 from gallica import Gallica, Transport
 from gallica.corpus import JOURNAL_NAME, MANIFEST_NAME, Corpus, CorpusLockedError, _directory_lock
@@ -162,14 +164,16 @@ def test_recorded_source_urls_are_the_urls_actually_requested(tmp_path: Path) ->
         ),
         "Pagination": (PAGINATION_XML.encode(), "text/xml"),
         "texteBrut": (b"ligne<br/>", "text/plain"),
-        "RequestDigitalElement": (b"<alto/>", "text/xml"),
-        "default.jpg": (b"\xff\xd8\xff\xe0JFIF", "image/jpeg"),
+        "RequestDigitalElement": (fake_alto(1), "text/xml"),
+        "default.jpg": (jpeg(300, 450), "image/jpeg"),
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
         requested.append(str(request.url))
         for marker, (content, media_type) in bodies.items():
             if marker in request.url.path:
+                if marker == "RequestDigitalElement":
+                    content = fake_alto(int(request.url.params["Deb"]))
                 return httpx.Response(200, content=content, headers={"Content-Type": media_type})
         return httpx.Response(404)
 

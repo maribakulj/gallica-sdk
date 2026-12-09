@@ -1,0 +1,131 @@
+"""Corpus export as a BagIt bag holding an RO-Crate, checked by third-party validators."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+from gateway_replay import Replay
+
+from gallica import Gallica, Transport
+from gallica.corpus import JOURNAL_NAME
+from gallica.export import ExportError, export_bag
+
+LICENSE = "http://rightsstatements.org/vocab/NoC-NC/1.0/"
+
+
+@pytest.fixture
+def corpus(tmp_path: Path) -> Path:
+    client = httpx.Client(transport=httpx.MockTransport(Replay()))
+    gallica = Gallica(transport=Transport(client=client, intervals={}, sleeper=lambda _: None))
+    root = tmp_path / "corpus"
+    report = gallica.corpus(["bpt6k5738219s"]).fetch(root, text=True, alto=True, views=[10])
+    assert [item.status for item in report] == ["success"]
+    return root
+
+
+def _export(corpus: Path, tmp_path: Path, name: str = "bag", **extra: str) -> Path:
+    bag = tmp_path / name
+    export_bag(
+        corpus, bag, title="Plage d'Étretat", description="Essai", license_url=LICENSE, **extra
+    )
+    return bag
+
+
+def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
+    bag = _export(corpus, tmp_path, author="Équipe", publisher="Laboratoire")
+    assert (
+        bag / "bagit.txt"
+    ).read_text() == "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n"
+    payload = sorted(
+        p.relative_to(bag).as_posix() for p in (bag / "data").rglob("*") if p.is_file()
+    )
+    assert payload == [
+        "data/artifacts.jsonl",
+        "data/documents/bpt6k5738219s/metadata.json",
+        "data/documents/bpt6k5738219s/pages/10/alto.xml",
+        "data/documents/bpt6k5738219s/pages/10/text.txt",
+        "data/documents/bpt6k5738219s/pagination.xml",
+        "data/ro-crate-metadata.json",
+    ]
+    for name in payload[1:-1]:
+        assert (bag / name).read_bytes() == (corpus / name.removeprefix("data/")).read_bytes()
+    info = (bag / "bag-info.txt").read_text()
+    size = sum((bag / name).stat().st_size for name in payload)
+    assert f"Payload-Oxum: {size}.6\n" in info
+    graph = {
+        entity["@id"]: entity
+        for entity in json.loads((bag / "data" / "ro-crate-metadata.json").read_text())["@graph"]
+    }
+    root = graph["./"]
+    assert root["license"] == {"@id": LICENSE} and graph[LICENSE]["@type"] == "CreativeWork"
+    assert root["about"] == {"@id": "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s"}
+    alto = graph["documents/bpt6k5738219s/pages/10/alto.xml"]
+    assert alto["contentUrl"].endswith("RequestDigitalElement?O=bpt6k5738219s&E=ALTO&Deb=10")
+    assert alto["encodingFormat"] == "application/xml"
+    assert graph["documents/bpt6k5738219s/pages/10/text.txt"]["encodingFormat"] == "text/plain"
+    assert graph["#author"]["@type"] == "Person" and graph["#publisher"]["@type"] == "Organization"
+    journal = [json.loads(line) for line in (bag / "data" / JOURNAL_NAME).read_text().splitlines()]
+    assert [line["path"] for line in journal] == [
+        name.removeprefix("data/") for name in payload[1:-1]
+    ]
+
+
+def test_bagit_validates(corpus: Path, tmp_path: Path) -> None:
+    bagit = pytest.importorskip("bagit")
+    bag = bagit.Bag(str(_export(corpus, tmp_path)))
+    bag.validate()
+    assert set(bag.algorithms) == {"sha256", "sha512"}
+
+
+def test_ro_crate_validates(corpus: Path, tmp_path: Path) -> None:
+    pytest.importorskip("rocrate_validator")
+    from rocrate_validator import models, services
+
+    settings = models.ValidationSettings(
+        rocrate_uri=str(_export(corpus, tmp_path) / "data"),
+        profile_identifier="ro-crate-1.1",
+        requirement_severity=models.Severity.REQUIRED,
+        skip_availability_check=True,
+    )
+    result = services.validate(settings)
+    assert [issue.message for issue in result.get_issues()] == []
+
+
+def test_damaged_file_is_refused(corpus: Path, tmp_path: Path) -> None:
+    text = corpus / "documents" / "bpt6k5738219s" / "pages" / "10" / "text.txt"
+    text.write_bytes(text.read_bytes() + b"!")
+    with pytest.raises(ExportError, match="differs from the journal"):
+        _export(corpus, tmp_path)
+    assert not (tmp_path / "bag").exists()
+    assert not any(tmp_path.glob(".bag.partial"))
+
+
+def test_missing_file_is_refused(corpus: Path, tmp_path: Path) -> None:
+    (corpus / "documents" / "bpt6k5738219s" / "pagination.xml").unlink()
+    with pytest.raises(ExportError, match="missing"):
+        _export(corpus, tmp_path)
+
+
+def test_unsafe_journal_path_is_refused(corpus: Path, tmp_path: Path) -> None:
+    journal = corpus / JOURNAL_NAME
+    lines = journal.read_text().splitlines()
+    first = json.loads(lines[0])
+    first["artifact"]["path"] = "../outside.txt"
+    journal.write_text("\n".join([json.dumps(first), *lines[1:]]) + "\n")
+    with pytest.raises(ExportError, match="plain relative path"):
+        _export(corpus, tmp_path)
+
+
+def test_refusals(corpus: Path, tmp_path: Path) -> None:
+    (tmp_path / "taken").mkdir()
+    with pytest.raises(ExportError, match="already exists"):
+        _export(corpus, tmp_path, "taken")
+    with pytest.raises(ExportError, match="no stored artifact"):
+        export_bag(
+            tmp_path / "empty", tmp_path / "out", title="t", description="d", license_url=LICENSE
+        )
+    with pytest.raises(ValueError, match="license_url"):
+        export_bag(corpus, tmp_path / "out", title="t", description="d", license_url=" ")

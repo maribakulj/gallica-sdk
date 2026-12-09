@@ -101,6 +101,16 @@ class GallicaResponseError(GallicaError):
     """The service answered successfully but the payload is not what was expected."""
 
 
+class GallicaIdentityError(GallicaResponseError):
+    """The response is about another resource than the one requested, or, in strict
+    mode, does not say which resource it is about."""
+
+    def __init__(self, message: str, *, evidence: object) -> None:
+        super().__init__(message)
+        #: The :class:`~gallica.identity.IdentityEvidence` behind the refusal.
+        self.evidence = evidence
+
+
 class GallicaQueryError(GallicaResponseError):
     """The service rejected a search query and returned a diagnostic."""
 

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ._checks import check_int, check_optional_int, check_text
 from .exceptions import GallicaIncompleteResultsError
+from .geometry import Evidence
 from .models import (
     ContentSearchItem,
     ContentSearchResults,
@@ -56,7 +58,17 @@ class Document:
         use :meth:`Page.text` for the text of a given view. The whole document comes
         in one response, paced strictly; for large corpora prefer :meth:`Page.text` or
         :meth:`Page.alto`.
+
+        The BnF marks this whole-document service as deprecated: it emits a
+        :class:`DeprecationWarning`. Its text cannot be attributed to views, so it
+        cannot be checked either.
         """
+        warnings.warn(
+            "the whole-document text service is deprecated by the BnF; "
+            "use Page.text() or Page.alto() per view",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return self._gallica._text(self.ark)
 
     def search_text(
@@ -174,6 +186,17 @@ class Page:
     def precomputed_image(self, size: PrecomputedSize = "thumbnail") -> bytes:
         """Return one of the ready-made renditions: thumbnail, lowres, medres or highres."""
         return self._gallica._precomputed_image(self.ark, self.number, size)
+
+    def evidence(self, query: str) -> tuple[Evidence, ...]:
+        """Every occurrence of ``query`` on this view, located and checkable.
+
+        Two requests: ContentSearch with positions, then ``info.json`` for the
+        image size. Each :class:`~gallica.Evidence` gives the region in image
+        pixels, the IIIF URL of that region, the canvas fragment, the permalink
+        and the identity status of the responses.
+        """
+        check_text("query", query)
+        return self._gallica._evidence(self.ark, self.number, query)
 
     def iiif_info(self) -> IIIFImageInfo:
         """Return typed IIIF Image API info.json metadata for this view."""

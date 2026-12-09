@@ -26,6 +26,7 @@ from gallica import (
     Pagination,
     PaginationPage,
     Periodical,
+    SearchRecord,
     SearchResults,
     TocDocument,
 )
@@ -39,6 +40,7 @@ EXPECTED_ROOT_EXPORTS = (
     "ContentSearchItem",
     "ContentSearchMatch",
     "ContentSearchResults",
+    "CoordinateSpace",
     "Corpus",
     "CorpusArtifactFailure",
     "CorpusArtifactRecord",
@@ -48,6 +50,7 @@ EXPECTED_ROOT_EXPORTS = (
     "Document",
     "DocumentMetadata",
     "DublinCoreRecord",
+    "Evidence",
     "Gallica",
     "GallicaAccessError",
     "GallicaBlockedError",
@@ -55,12 +58,15 @@ EXPECTED_ROOT_EXPORTS = (
     "GallicaError",
     "GallicaGoneError",
     "GallicaHTTPError",
+    "GallicaIdentityError",
     "GallicaIncompleteResultsError",
     "GallicaNotFoundError",
     "GallicaQueryError",
     "GallicaRateLimitError",
     "GallicaResponseError",
     "GallicaServerError",
+    "GeometryError",
+    "IIIFCanvas",
     "IIIFImageInfo",
     "IIIFPresentationManifest",
     "Page",
@@ -68,7 +74,14 @@ EXPECTED_ROOT_EXPORTS = (
     "PaginationPage",
     "Periodical",
     "RateLimiter",
+    "Region",
+    "ResourceRef",
+    "Rights",
+    "SearchRecord",
+    "SearchReport",
     "SearchResults",
+    "SearchStatus",
+    "SearchWalk",
     "TocDocument",
     "Transport",
     "__version__",
@@ -78,11 +91,42 @@ EXPECTED_ROOT_EXPORTS = (
 
 EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
     (DublinCoreRecord, ("fields",)),
-    (SearchResults, ("query", "total", "records", "raw_xml")),
+    (SearchRecord, ("position", "ark", "dublin_core", "extra")),
+    (
+        SearchResults,
+        (
+            "query",
+            "total",
+            "records",
+            "raw_xml",
+            "items",
+            "start_record",
+            "next_record_position",
+            "total_uncollapsed",
+        ),
+    ),
     (CategoryValue, ("category", "clean_value", "approximate_count", "label")),
     (Categories, ("query", "values", "raw_json")),
-    (DocumentMetadata, ("ark", "record", "indexing_mode", "ocr_quality", "raw_xml")),
-    (PaginationPage, ("number", "order", "pagination_type", "legend")),
+    (
+        DocumentMetadata,
+        (
+            "ark",
+            "record",
+            "indexing_mode",
+            "ocr_quality",
+            "raw_xml",
+            "identity",
+            "datestamp",
+            "set_specs",
+            "document_type",
+            "provenance",
+            "first_indexation_date",
+            "announced_views",
+            "catalogue_ark",
+            "visibility_rights",
+        ),
+    ),
+    (PaginationPage, ("number", "order", "pagination_type", "legend", "width", "height")),
     (
         Pagination,
         (
@@ -95,23 +139,35 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "audio_views",
             "pages",
             "raw_xml",
+            "identity",
+            "raw_content",
         ),
     ),
-    (TocDocument, ("format", "raw", "well_formed")),
+    (TocDocument, ("format", "raw", "well_formed", "entries", "identity")),
     (
         IIIFPresentationManifest,
-        ("version", "identifier", "context", "canvas_count", "raw_json"),
+        ("version", "identifier", "context", "canvas_count", "raw_json", "identity", "canvases", "rights"),
     ),
     (
         IIIFImageInfo,
-        ("version", "identifier", "context", "protocol", "profiles", "width", "height", "raw_json"),
+        (
+            "version",
+            "identifier",
+            "context",
+            "protocol",
+            "profiles",
+            "width",
+            "height",
+            "raw_json",
+            "identity",
+        ),
     ),
     (ContentSearchMatch, ("alto_id", "hpos", "vpos", "width", "height")),
     (
         ContentSearchItem,
         ("page_id", "content_html", "alto_id", "score", "page_width", "page_height", "matches"),
     ),
-    (ContentSearchResults, ("query", "total", "items", "raw_xml")),
+    (ContentSearchResults, ("query", "total", "items", "raw_xml", "identity")),
     (
         CorpusArtifactRecord,
         (
@@ -189,6 +245,8 @@ def test_core_constructor_and_factory_shapes_are_stable() -> None:
     assert _parameter_shape(Gallica) == (
         ("transport", "KEYWORD_ONLY", None),
         ("base_url", "KEYWORD_ONLY", "https://openapi.bnf.fr"),
+        ("strict", "KEYWORD_ONLY", False),
+        ("application", "KEYWORD_ONLY", None),
     )
     assert _parameter_shape(Gallica.close) == ()
     assert _parameter_shape(Gallica.capabilities) == ()
@@ -202,6 +260,7 @@ def test_search_shapes_are_stable() -> None:
         ("query", "POSITIONAL_OR_KEYWORD", "<required>"),
         ("start_record", "KEYWORD_ONLY", 1),
         ("maximum_records", "KEYWORD_ONLY", 50),
+        ("collapsing", "KEYWORD_ONLY", None),
     )
     assert _parameter_shape(Gallica.categories) == (
         ("query", "POSITIONAL_OR_KEYWORD", "<required>"),
@@ -210,6 +269,7 @@ def test_search_shapes_are_stable() -> None:
         ("query", "POSITIONAL_OR_KEYWORD", "<required>"),
         ("limit", "KEYWORD_ONLY", None),
         ("page_size", "KEYWORD_ONLY", 50),
+        ("collapsing", "KEYWORD_ONLY", None),
     )
 
 

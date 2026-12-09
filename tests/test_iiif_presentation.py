@@ -66,7 +66,9 @@ def test_document_iiif_manifest_detects_presentation_v3() -> None:
         "@context": ["http://iiif.io/api/presentation/3/context.json"],
         "id": "https://example.test/manifest",
         "type": "Manifest",
-        "items": [{"id": "https://example.test/canvas/1", "type": "Canvas"}],
+        "items": [
+            {"id": "https://example.test/canvas/1", "type": "Canvas", "width": 10, "height": 20}
+        ],
     }
     gallica = Gallica(transport=StaticTransport(_json_response(payload)))  # type: ignore[arg-type]
 

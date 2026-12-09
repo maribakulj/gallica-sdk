@@ -467,17 +467,52 @@ def test_successful_page_mentioning_challenge_scripts_is_not_blocked() -> None:
     assert _transport(handler).get("https://example.test/").content == page
 
 
-def test_rate_limit_error_still_cools_the_shared_limiter_down() -> None:
+def test_rate_limit_error_applies_the_whole_retry_after_to_the_shared_limiter() -> None:
     clock = FakeClock()
+    sent: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(str(request.url))
         return httpx.Response(429, headers={"Retry-After": "86400"})
 
     transport = _transport(handler, clock=clock, max_retry_wait=30.0)
-    with pytest.raises(GallicaRateLimitError):
+    with pytest.raises(GallicaRateLimitError) as first:
         transport.get("https://example.test/")
-    transport.limiter.acquire("other")
-    assert clock.sleeps == [30.0]
+    assert first.value.retry_after == 86400
+    assert transport.limiter.pause_remaining() == 86400
+    # The next call does not send a request during the pause, nor wait beyond
+    # max_retry_wait: it says how long remains.
+    with pytest.raises(GallicaRateLimitError) as second:
+        transport.get("https://example.test/again")
+    assert second.value.retry_after == 86400
+    assert len(sent) == 1
+    assert clock.sleeps == []
+
+
+def test_a_request_waiting_for_its_slot_does_not_leave_during_a_new_pause() -> None:
+    clock = FakeClock()
+    limiter = RateLimiter({"global": 1.0}, image_bytes_per_minute=None, clock=clock, sleeper=clock.sleep)
+    limiter.acquire("search")
+    start = clock.now
+
+    def sleep_and_pause(seconds: float) -> None:
+        limiter._sleep = clock.sleep  # only the first wait is interrupted
+        limiter.cooldown(30.0)
+        clock.sleep(seconds)
+
+    limiter._sleep = sleep_and_pause
+    limiter.acquire("search")
+    assert clock.now >= start + 30.0
+
+
+def test_a_shorter_pause_does_not_shorten_the_current_one() -> None:
+    clock = FakeClock()
+    limiter = RateLimiter({}, image_bytes_per_minute=None, clock=clock, sleeper=clock.sleep)
+    limiter.cooldown(60.0)
+    limiter.cooldown(5.0)
+    assert limiter.pause_remaining() == 60.0
+    limiter.acquire("search")
+    assert clock.sleeps == [60.0]
 
 
 @pytest.mark.parametrize(("status", "retryable"), [(500, False), (501, False), (502, True), (503, True), (504, True), (505, False)])
