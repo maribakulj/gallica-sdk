@@ -16,6 +16,7 @@ The project follows semantic versioning for public release candidates and releas
 
 - `gallica.quotas`: the published quota table with its source and date, and `intervals_for(share)` / `image_bytes_for(share)` to derive a limiter from a chosen fraction of it.
 - `docs/feuille-de-route-v1.md`: the roadmap to 1.0.
+- `tests/adversarial/`: the adversarial bench of the roadmap (chantier A1). Each known defect is a strict `xfail` pinned to its failure signature, next to a control case built on a real gateway response; a fix turns its case green and must remove the marker.
 
 ## 1.0.0 - Unreleased
 
