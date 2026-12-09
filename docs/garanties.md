@@ -61,6 +61,7 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 | Un fichier intègre que les validateurs actuels refusent est téléchargé à nouveau | `tests/test_corpus_freshness.py::test_a_stored_file_the_validators_now_refuse_is_fetched_again`, `tests/test_corpus_freshness.py::test_revalidate_content_per_kind` |
 | `max_age` et `revalidate="if-changed"` : un document dont la notice a changé est téléchargé à nouveau en entier ; le statut temporel distingue un corpus cohérent, mêlé ou indéterminé | `tests/test_corpus_freshness.py::test_max_age`, `tests/test_corpus_freshness.py::test_if_changed_reads_the_notice_and_fetches_a_changed_document_again`, `tests/test_corpus_freshness.py::test_temporal_status_across_runs` |
 | L'état du corpus, calculé sans réseau, distingue fichiers stockés, échecs, fichiers altérés et artefacts jamais obtenus | `tests/test_corpus_runs.py::test_status_compares_the_last_plan_with_the_directory` |
+| Chaque export reprend les droits et la source de chaque document tels que les donne sa notice ; la table CSV n'est écrite que si chaque fichier correspond au journal | `tests/test_export.py::test_rights_and_source_of_each_document`, `tests/test_export.py::test_export_csv_alone` |
 | Les exports BagIt et RO-Crate sont valides pour les outils tiers | `tests/test_export.py::test_bagit_validates`, `tests/test_export.py::test_ro_crate_validates` |
 
 ## Modèle, API et outils

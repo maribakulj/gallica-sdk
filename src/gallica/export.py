@@ -1,15 +1,22 @@
-"""Export a corpus as a BagIt bag whose payload is an RO-Crate (roadmap F6).
+"""Export a corpus as a BagIt bag whose payload is an RO-Crate, or as a CSV table
+(roadmap F8).
 
 The bag follows BagIt 1.0 (RFC 8493); its ``data/`` directory is an RO-Crate 1.1
-("Bagged RO-Crate"): the corpus files, the journal of the exported artifacts and
-``ro-crate-metadata.json``. Every file is checked against the journal (size and
-SHA-256) before it is copied: an export never carries a file the journal does not
-vouch for.
+("Bagged RO-Crate"): the corpus files, the journal of the exported artifacts, the
+same artifacts as a CSV table and ``ro-crate-metadata.json``. Every file is checked
+against the journal (size and SHA-256) before it is copied: an export never carries
+a file the journal does not vouch for.
+
+Both exports carry, for each document, its title, its rights (``dc:rights``) and its
+source (``dc:source``) as the stored notice gives them: the rights of Gallica
+documents vary, and the SDK passes them on rather than summarizing them.
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -23,6 +30,7 @@ from .corpus import JOURNAL_NAME, CorpusArtifactRecord, _directory_lock, _load_j
 from .routes import ARK_NAAN, permalink
 
 BAGIT_VERSION = "1.0"
+CSV_NAME = "artifacts.csv"
 RO_CRATE_VERSION = "1.1"
 _PROJECT_URL = "https://github.com/maribakulj/gallica-sdk"
 _CHUNK = 1 << 20
@@ -87,6 +95,89 @@ def _manifest(entries: Iterable[tuple[str, dict[str, str]]], algorithm: str) -> 
     return "".join(f"{sums[algorithm]}  {path}\n" for path, sums in entries).encode("utf-8")
 
 
+#: Columns of the CSV export, one row per stored artifact.
+CSV_COLUMNS = (
+    "ark",
+    "kind",
+    "view",
+    "width",
+    "path",
+    "media_type",
+    "size",
+    "sha256",
+    "source_url",
+    "retrieved_at",
+    "run_id",
+    "version",
+    "title",
+    "rights",
+    "source",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _DocumentInfo:
+    title: str | None = None
+    rights: tuple[str, ...] = ()
+    source: tuple[str, ...] = ()
+
+
+def _document_info(root: Path, records: list[CorpusArtifactRecord]) -> dict[str, _DocumentInfo]:
+    """Title, rights and source of each document, from its stored notice when it is
+    intact (same SHA-256 as recorded)."""
+    info: dict[str, _DocumentInfo] = {}
+    for record in records:
+        if record.kind != "metadata":
+            continue
+        try:
+            content = (root / _safe_relative(record.path)).read_bytes()
+            if hashlib.sha256(content).hexdigest() != record.sha256:
+                continue
+            fields = json.loads(content)["fields"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if not isinstance(fields, dict):
+            continue
+
+        def values(name: str, fields: dict[str, object] = fields) -> tuple[str, ...]:
+            raw = fields.get(name) or []
+            return tuple(str(value) for value in raw) if isinstance(raw, list) else ()
+
+        titles = values("title")
+        info[record.ark] = _DocumentInfo(
+            title=titles[0] if titles else None, rights=values("rights"), source=values("source")
+        )
+    return info
+
+
+def _csv(records: list[CorpusArtifactRecord], info: dict[str, _DocumentInfo]) -> bytes:
+    stream = io.StringIO()
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow(CSV_COLUMNS)
+    for record in records:
+        document = info.get(record.ark, _DocumentInfo())
+        writer.writerow(
+            (
+                record.ark,
+                record.kind,
+                record.parameters.get("view", ""),
+                record.parameters.get("width", ""),
+                record.path,
+                record.media_type,
+                record.size,
+                record.sha256,
+                record.source_url,
+                record.retrieved_at,
+                record.run_id or "",
+                record.version or "",
+                document.title or "",
+                " | ".join(document.rights),
+                " | ".join(document.source),
+            )
+        )
+    return stream.getvalue().encode("utf-8")
+
+
 def _one_or_many(ids: list[str]) -> object:
     """JSON-LD value: a single reference, or a list when there are several."""
     refs = [{"@id": identifier} for identifier in ids]
@@ -102,6 +193,7 @@ def _ro_crate(
     author: str | None,
     publisher: str | None,
     today: str,
+    info: dict[str, _DocumentInfo],
 ) -> bytes:
     documents = sorted({record.ark for record in records})
     times = sorted(record.retrieved_at for record in records)
@@ -111,7 +203,8 @@ def _ro_crate(
         "name": title,
         "description": description,
         "datePublished": today,
-        "hasPart": [{"@id": JOURNAL_NAME}] + [{"@id": record.path} for record in records],
+        "hasPart": [{"@id": JOURNAL_NAME}, {"@id": CSV_NAME}]
+        + [{"@id": record.path} for record in records],
         "about": _one_or_many([permalink(ark) for ark in documents]),
     }
     contextual: list[dict[str, object]] = []
@@ -139,6 +232,14 @@ def _ro_crate(
             "retrieval time, size and SHA-256 (see docs/corpus.md).",
             "encodingFormat": "application/x-ndjson",
         },
+        {
+            "@id": CSV_NAME,
+            "@type": "File",
+            "name": "Table of the exported artifacts",
+            "description": "One row per artifact, with the title, rights and source of its "
+            "document as its notice gives them.",
+            "encodingFormat": "text/csv",
+        },
     ]
     for record in records:
         graph.append(
@@ -155,14 +256,19 @@ def _ro_crate(
             }
         )
     for ark in documents:
-        graph.append(
-            {
-                "@id": permalink(ark),
-                "@type": "CreativeWork",
-                "name": ark,
-                "identifier": f"ark:/{ARK_NAAN}/{ark}",
-            }
-        )
+        document = info.get(ark, _DocumentInfo())
+        entity: dict[str, object] = {
+            "@id": permalink(ark),
+            "@type": "CreativeWork",
+            "name": document.title or ark,
+            "identifier": f"ark:/{ARK_NAAN}/{ark}",
+        }
+        if document.rights:
+            # dc:rights as served (often one statement per language): text, not a URL.
+            entity["copyrightNotice"] = " | ".join(document.rights)
+        if document.source:
+            entity["creditText"] = " | ".join(document.source)
+        graph.append(entity)
     graph.append(
         {
             "@id": "#retrieval",
@@ -184,7 +290,16 @@ def _ro_crate(
             "url": _PROJECT_URL,
         }
     )
-    payload = {"@context": f"https://w3id.org/ro/crate/{RO_CRATE_VERSION}/context", "@graph": graph}
+    # copyrightNotice and creditText are schema.org terms younger than the RO-Crate 1.1
+    # context: they are added by their IRI (RO-Crate 1.1, "Extending RO-Crate").
+    context: list[object] = [
+        f"https://w3id.org/ro/crate/{RO_CRATE_VERSION}/context",
+        {
+            "copyrightNotice": "http://schema.org/copyrightNotice",
+            "creditText": "http://schema.org/creditText",
+        },
+    ]
+    payload = {"@context": context, "@graph": graph}
     return json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
 
 
@@ -234,6 +349,9 @@ def export_bag(
                 for record in records
             ).encode("utf-8")
             entries.append((f"data/{JOURNAL_NAME}", _write_payload(data / JOURNAL_NAME, journal)))
+            info = _document_info(root, records)
+            table = _csv(records, info)
+            entries.append((f"data/{CSV_NAME}", _write_payload(data / CSV_NAME, table)))
             crate = _ro_crate(
                 records,
                 title=title,
@@ -242,6 +360,7 @@ def export_bag(
                 author=author,
                 publisher=publisher,
                 today=today,
+                info=info,
             )
             entries.append(
                 (
@@ -251,7 +370,7 @@ def export_bag(
             )
             entries.sort()
             payload_bytes = sum(record.size for record in records)
-            oxum_bytes = payload_bytes + len(journal) + len(crate)
+            oxum_bytes = payload_bytes + len(journal) + len(table) + len(crate)
             tags: list[tuple[str, dict[str, str]]] = []
             tag_files = {
                 "bagit.txt": (
@@ -278,3 +397,40 @@ def export_bag(
             shutil.rmtree(partial, ignore_errors=True)
             raise
     return ExportReport(path=str(target), artifacts=len(records), payload_bytes=payload_bytes)
+
+
+def export_csv(corpus: str | Path, destination: str | Path) -> ExportReport:
+    """Write the stored artifacts of ``corpus`` as one CSV table (columns
+    :data:`CSV_COLUMNS`), with the title, rights and source of each document.
+
+    No file is copied: the table describes the corpus in place. Each file is checked
+    against the journal (size and SHA-256) first; ``destination`` is written
+    atomically and must not exist.
+    """
+    root = Path(corpus)
+    target = Path(destination)
+    if target.exists():
+        raise ExportError(f"{target} already exists")
+    with _directory_lock(root):
+        records = sorted(_load_journal(root / JOURNAL_NAME).values(), key=lambda r: r.path)
+        if not records:
+            raise ExportError(f"{root} has no stored artifact to export")
+        for record in records:
+            path = root / _safe_relative(record.path)
+            try:
+                content = path.read_bytes()
+            except OSError as exc:
+                raise ExportError(f"{record.path} is missing") from exc
+            if len(content) != record.size or hashlib.sha256(content).hexdigest() != record.sha256:
+                raise ExportError(f"{record.path} does not match its journal record")
+        table = _csv(records, _document_info(root, records))
+        partial = target.with_name(f".{target.name}.partial")
+        try:
+            partial.write_bytes(table)
+            partial.rename(target)
+        except BaseException:
+            partial.unlink(missing_ok=True)
+            raise
+    return ExportReport(
+        path=str(target), artifacts=len(records), payload_bytes=sum(r.size for r in records)
+    )
