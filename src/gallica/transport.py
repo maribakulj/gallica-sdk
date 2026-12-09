@@ -12,6 +12,7 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from types import MappingProxyType
 from typing import Any
 
 import httpx
@@ -29,24 +30,19 @@ from .exceptions import (
     GallicaResponseError,
     GallicaServerError,
 )
+from .quotas import image_bytes_for, intervals_for
 
 USER_AGENT = f"gallica-sdk/{__version__} (+https://github.com/maribakulj/gallica-sdk)"
 
-#: Conservative default spacing, in seconds, between two requests of a bucket.
-#: ``global`` applies to every request; the other keys add a per-service spacing.
-#: These are client-side courtesy settings, configurable through :class:`RateLimiter`.
-#: Buckets without an entry (``document``, ``iiif_info``, ``iiif_presentation``) are
-#: only spaced by ``global``.
-DEFAULT_INTERVALS: Mapping[str, float] = {
-    "global": 1.0,
-    "search": 6.5,
-    "text_document": 10.5,
-    "text_view": 3.1,
-    "alto": 10.5,
-    "image_precomputed": 1.25,
-}
-#: Default volume budget for IIIF Image transfers, in bytes per rolling minute.
-DEFAULT_IMAGE_BYTES_PER_MINUTE = 15 * 1024 * 1024
+#: Default spacing, in seconds, between two requests of a bucket, derived from the
+#: quotas published by the BnF (:mod:`gallica.quotas`) with a safety share of 80 %.
+#: ``global`` applies to every request; the other keys add a per-operation spacing.
+#: The ``document`` bucket (OAIRecord, Pagination, Toc, Issues, ContentSearch) has
+#: no published individual quota and is only spaced by ``global``.
+DEFAULT_INTERVALS: Mapping[str, float] = MappingProxyType(intervals_for())
+#: Default volume budget for IIIF Image transfers, in bytes per rolling minute
+#: (80 % of the published 15 MB, decimal units).
+DEFAULT_IMAGE_BYTES_PER_MINUTE = image_bytes_for()
 #: Buckets whose transferred volume counts against the image byte budget. Precomputed
 #: images are a separate service, paced by request count (``image_precomputed``).
 IMAGE_BUCKETS = frozenset({"iiif_image"})

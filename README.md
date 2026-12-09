@@ -52,7 +52,7 @@ print(len(report.successes), "téléchargés,", len(report.skipped), "déjà pr�
 
 ## Une passerelle partagée : le SDK ralentit pour vous
 
-Le SDK espace lui-même ses requêtes, par service, avec des intervalles prudents : au plus une requête par seconde au total, moins pour la recherche, le texte et l'ALTO, et un budget d'octets par minute pour les images IIIF. Les pauses sont partagées par tous les clients d'un même processus, y compris entre fils d'exécution. Les erreurs passagères (connexion, 429, 502, 503, 504) sont réessayées un nombre limité de fois, en respectant `Retry-After`.
+Le SDK espace lui-même ses requêtes d'après les [quotas publiés par la BnF](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica), dont il n'utilise que 80 % : un plafond global, un intervalle par opération et un budget d'octets par minute pour les images IIIF. Les pauses sont partagées par tous les clients d'un même processus, y compris entre fils d'exécution. Les erreurs passagères (connexion, 429, 502, 503, 504) sont réessayées un nombre limité de fois, en respectant `Retry-After`.
 
 Conséquence : un corpus de quelques centaines de pages prend des minutes, pas des secondes. C'est voulu. Détails : [`docs/quotas.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/quotas.md).
 

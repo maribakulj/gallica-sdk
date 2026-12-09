@@ -449,7 +449,7 @@ class Gallica:
         response = self._transport.get(
             self._routes.categories,
             params={"SRU": f"({query})"},
-            bucket="search",
+            bucket="categories",
         )
         return _validate_categories(response, query=query)
 
@@ -546,7 +546,7 @@ class Gallica:
     def _iiif_manifest(self, ark: str) -> IIIFPresentationManifest:
         response = self._transport.get(
             f"{self._routes.iiif_presentation(normalize_ark(ark))}/manifest.json",
-            bucket="iiif_presentation",
+            bucket="iiif_manifest",
         )
         return _validate_iiif_manifest(response)
 
@@ -598,7 +598,7 @@ class Gallica:
             raise ValueError("view must be >= 1")
         response = self._transport.get(
             f"{self._routes.iiif_presentation(normalize_ark(ark))}/f{view}/alto.xml",
-            bucket="alto",
+            bucket="iiif_alto",
         )
         return _validate_alto(response)
 

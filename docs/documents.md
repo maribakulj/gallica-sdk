@@ -192,7 +192,7 @@ jpeg = page.image(width=1000)          # largeur en pixels, hauteur proportionne
 png = page.image(width=600, fmt="png")
 ```
 
-1000 px est la largeur par défaut. Les images IIIF partagent un budget de 15 Mio par minute : une série d'images en haute résolution ralentit d'elle-même (voir [`quotas.md`](quotas.md)).
+1000 px est la largeur par défaut. Les images IIIF partagent un budget de 12 Mo par minute (80 % des 15 Mo publiés) : une série d'images en haute résolution ralentit d'elle-même (voir [`quotas.md`](quotas.md)).
 
 ### Images précalculées
 

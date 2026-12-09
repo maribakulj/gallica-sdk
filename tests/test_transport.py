@@ -391,8 +391,8 @@ def test_transports_share_the_process_limiter_by_default() -> None:
         second.close()
 
 
-def test_default_intervals_are_conservative() -> None:
-    assert DEFAULT_INTERVALS["global"] >= 0.8
+def test_default_intervals_stay_under_published_quotas() -> None:
+    assert DEFAULT_INTERVALS["global"] >= 0.4
     assert DEFAULT_INTERVALS["search"] >= 6.0
     assert DEFAULT_INTERVALS["alto"] >= 10.0
     assert DEFAULT_INTERVALS["text_document"] >= 10.0
