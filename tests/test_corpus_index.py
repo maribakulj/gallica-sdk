@@ -117,17 +117,27 @@ def test_deleting_the_index_costs_nothing_but_time(tmp_path: Path) -> None:
 
 
 def test_scale_benchmark_runs_on_a_small_corpus(tmp_path: Path) -> None:
+    import os
     import subprocess
     import sys
 
+    import gallica
+
     script = Path(__file__).resolve().parents[1] / "scripts" / "bench_corpus_scale.py"
     root = tmp_path / "corpus"
+    # The package under test, wherever it is imported from (installed, or a mutants copy).
+    package_root = str(Path(gallica.__file__).resolve().parents[1])
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join([package_root, os.environ.get("PYTHONPATH", "")]),
+    }
     for step in ("generate", "resume"):
         done = subprocess.run(
             [sys.executable, str(script), step, str(root), "--documents", "5", "--views", "3"],
             capture_output=True,
             text=True,
             check=False,
+            env=env,
         )
         assert done.returncode == 0, done.stderr
     assert '"artifacts": 25' in done.stdout
