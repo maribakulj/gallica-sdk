@@ -89,7 +89,8 @@ packages = ["gallica"]
 source_paths = ["src/gallica/"]
 do_not_mutate = ["src/gallica/[!fgip]*.py", "src/gallica/periodical.py"]
 also_copy = [
-  "scripts/", "docs/", "agent/", "examples/", "notebooks/", "repository-policy/", ".github/",
+  "scripts/", "docs/", "bench/", "agent/", "examples/", "notebooks/", "repository-policy/",
+  ".github/",
   "README.md", "CHANGELOG.md", "LICENSE", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md",
   ".gitignore", "pyproject.toml",
 ]
