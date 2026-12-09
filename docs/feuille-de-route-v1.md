@@ -254,7 +254,7 @@ Pour chaque document, le banc consigne les **issues attendues** de chaque artefa
 
 - `policy/gallica-openapi-2026-12.toml` reprend, pour chaque opération, la valeur publiée, l'enveloppe, la **source** (URL api.bnf.fr) et la date de relevé.
 - Chaque opération a sa propre enveloppe, conformément au § 1.3 : SRU et Categories séparés ; sept enveloppes IIIF Presentation ; `info.json` et transformations IIIF séparés ; volume IIIF en **octets décimaux** (15 000 000).
-- Le SDK applique par défaut **80 %** de chaque valeur publiée, pour absorber le décalage de synchronisation des compteurs signalé par la documentation et laisser de la place aux autres utilisateurs de l'IP. La fraction du plafond global est réglable (`global_share`).
+- Le SDK applique par défaut **90 %** de chaque valeur publiée (`gallica.quotas.intervals_for(share)`), pour absorber le décalage de synchronisation des compteurs signalé par la documentation, la requête de plus qu'un espacement régulier peut placer dans une fenêtre d'une minute, et laisser de la place aux autres utilisateurs de l'IP. La fraction est réglable, jamais au-delà de 100 %.
 - Un test refuse une politique sans source ni date. Le CHANGELOG signale tout changement de politique.
 
 **B5. Partage entre processus.** Un protocole `LimiterBackend` (`reserve`, `commit`, `cooldown`, `epoch`) avec trois implémentations testées par le même jeu de propriétés : en mémoire (défaut), fichier SQLite verrouillé (plusieurs processus sur une machine, sans dépendance), Redis (extra, plusieurs machines derrière une même IP de sortie).
