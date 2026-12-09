@@ -4,9 +4,13 @@ All notable changes to `gallica-sdk` will be documented in this file.
 
 The project follows semantic versioning for public release candidates and releases.
 
-## Unreleased
+## 0.9.0 - Unreleased
+
+The 1.0 refonte described in [`docs/feuille-de-route-v1.md`](docs/feuille-de-route-v1.md) breaks the API of `1.0.0rc1`. That candidate, published on TestPyPI only, is withdrawn: its changes (listed in the 1.0.0 section below) ship in the `0.9.0` beta series, and 1.0 follows once the roadmap's exit criteria are met.
 
 ### Changed
+
+- Development status is `4 - Beta`; the next version is `0.9.0b1`.
 
 - Default pacing is derived from the quotas published by the BnF on [api.bnf.fr](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica) (read on 2026-12-09), using 80 % of each: global 0.5 s (150/min published), SRU 7.5 s, Categories 7.5 s, ALTO and whole-document text 12.5 s, per-view text 3.75 s, precomputed images 1.5 s, IIIF Image and `info.json` 0.75 s, each IIIF Presentation resource 15 s (5/min published).
 - Categories, the IIIF manifest and the IIIF `alto.xml` resource now have their own buckets (`categories`, `iiif_manifest`, `iiif_alto`), matching the published per-operation envelopes. The IIIF manifest was only bound by the global interval before, which could exceed its published quota.
@@ -20,7 +24,7 @@ The project follows semantic versioning for public release candidates and releas
 
 ## 1.0.0 - Unreleased
 
-First stable release. Upgrading from 0.2: see [`docs/migration.md`](docs/migration.md).
+Planned first stable release; these changes, first tagged as `1.0.0rc1`, ship in the 0.9.0 betas. Upgrading from 0.2: see [`docs/migration.md`](docs/migration.md).
 
 ### Changed
 
