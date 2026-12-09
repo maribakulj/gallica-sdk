@@ -2,23 +2,36 @@
 
 Toutes les requêtes passent par un transport partagé (`Transport`) qui espace les appels, réessaie les erreurs passagères et convertit toute erreur en `GallicaError`. Aucune méthode du SDK ne contourne ce transport, y compris `Corpus.fetch`.
 
-## Intervalles par défaut
+## Quotas publiés et intervalles par défaut
 
-Chaque requête réserve un créneau dans le compartiment `global` et dans le compartiment de son service, puis attend ce créneau.
+La BnF publie les quotas des API Gallica de la passerelle sur la page [Conditions d'utilisation et quotas des API Gallica](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica). Le SDK les reprend tels quels dans `gallica.quotas` (relevé du 9 décembre 2026) et en déduit son espacement : il n'en utilise que **80 %**, pour deux raisons publiées par la BnF elle-même :
 
-| Compartiment | Services | Intervalle minimal |
-|---|---|---:|
-| `global` | toutes les requêtes | 1 s |
-| `search` | SRU, catégories | 6,5 s |
-| `text_document` | texte brut d'un document entier | 10,5 s |
-| `text_view` | texte brut d'une vue | 3,1 s |
-| `alto` | ALTO (`RequestDigitalElement`) | 10,5 s |
-| `image_precomputed` | images précalculées | 1,25 s |
-| `iiif_image` | images IIIF | 15 Mio par minute glissante |
+- le plafond global est **commun à l'adresse IP publique** : tous les programmes d'un laboratoire ou d'une bibliothèque derrière la même adresse partagent la même enveloppe ;
+- les compteurs de la passerelle peuvent s'actualiser avec un léger décalage.
 
-Notice, pagination, table des matières, périodiques, ContentSearch, `info.json` et manifestes IIIF ne sont espacés que par `global`.
+Chaque requête réserve un créneau dans le compartiment `global` et dans le compartiment de son opération, puis attend ce créneau. L'intervalle vaut `60 / (quota publié × 0,8)` secondes.
 
-Ces valeurs sont dans `gallica.DEFAULT_INTERVALS`. Elles sont prudentes : un corpus de 300 vues avec texte et ALTO demande environ une heure. C'est voulu ; la passerelle est partagée.
+| Compartiment | Opérations | Quota publié (requêtes/min/IP) | Intervalle par défaut |
+|---|---|---:|---:|
+| `global` | toutes les requêtes | 150 | 0,5 s |
+| `search` | SRU | 10 | 7,5 s |
+| `categories` | Categories | 10 | 7,5 s |
+| `document` | notice (OAIRecord), pagination, table des matières, fascicules, ContentSearch | aucun quota propre | `global` seulement |
+| `text_document` | texte brut d'un document entier (service déprécié) | 6 | 12,5 s |
+| `text_view` | texte brut d'une vue | 20 | 3,75 s |
+| `alto` | ALTO (`RequestDigitalElement`) | 6 | 12,5 s |
+| `image_precomputed` | images précalculées (les quatre tailles partagent l'enveloppe) | 50 | 1,5 s |
+| `iiif_image` | IIIF Image, transformation | 100 | 0,75 s |
+| `iiif_info` | IIIF Image, `info.json` | 100 | 0,75 s |
+| `iiif_manifest` | IIIF Presentation, `manifest.json` | 5 | 15 s |
+| `iiif_alto` | IIIF Presentation, `f{vue}/alto.xml` | 5 | 15 s |
+| `iiif_toc`, `iiif_supplementing`, `iiif_olr`, `iiif_epub`, `iiif_daisy` | autres ressources IIIF Presentation (chacune son enveloppe) | 5 | 15 s |
+
+IIIF Image a en plus un plafond de volume : **15 Mo par minute**, en unités décimales (15 000 000 octets). Le SDK s'accorde 12 000 000 octets par minute glissante.
+
+Ces valeurs sont dans `gallica.DEFAULT_INTERVALS`. Pour une autre marge, `gallica.quotas.intervals_for(share)` et `gallica.quotas.image_bytes_for(share)` recalculent tout à partir des quotas publiés (voir plus bas). Un corpus de 300 vues avec texte et ALTO demande plus d'une heure : c'est voulu, la passerelle est partagée.
+
+La BnF rappelle que les collectes massives relèvent d'autres dispositifs (entrepôts OAI-PMH, jeux de données, accompagnement des projets) et qu'on peut lui écrire à `api@bnf.fr`.
 
 ## Un limiteur par processus
 
@@ -26,15 +39,21 @@ Par défaut, tous les clients `Gallica()` d'un même processus partagent le mêm
 
 ## Changer l'espacement
 
-Pour être plus discret que les valeurs par défaut :
+Pour être plus discret que les valeurs par défaut, par exemple quand plusieurs scripts tournent derrière la même adresse IP :
 
 ```python
 from gallica import DEFAULT_INTERVALS, Gallica, RateLimiter, Transport
+from gallica.quotas import image_bytes_for, intervals_for
 
+# la moitié de chaque quota publié
+limiter = RateLimiter(intervals_for(0.5), image_bytes_per_minute=image_bytes_for(0.5))
+# ou seulement un intervalle global plus long
 limiter = RateLimiter({**DEFAULT_INTERVALS, "global": 2.0})
 with Gallica(transport=Transport(limiter=limiter)) as gallica:
     ...
 ```
+
+`share` doit être compris entre 0 (exclu) et 1 : le SDK ne propose pas de dépasser les quotas publiés.
 
 `Transport(intervals=...)` remplace tous les intervalles et désactive le budget d'octets des images. Ce raccourci sert aux tests (`intervals={}` supprime toute attente) ; pour un usage réel, passez un `RateLimiter` complet comme ci-dessus.
 

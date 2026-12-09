@@ -4,6 +4,19 @@ All notable changes to `gallica-sdk` will be documented in this file.
 
 The project follows semantic versioning for public release candidates and releases.
 
+## Unreleased
+
+### Changed
+
+- Default pacing is derived from the quotas published by the BnF on [api.bnf.fr](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica) (read on 2026-12-09), using 80 % of each: global 0.5 s (150/min published), SRU 7.5 s, Categories 7.5 s, ALTO and whole-document text 12.5 s, per-view text 3.75 s, precomputed images 1.5 s, IIIF Image and `info.json` 0.75 s, each IIIF Presentation resource 15 s (5/min published).
+- Categories, the IIIF manifest and the IIIF `alto.xml` resource now have their own buckets (`categories`, `iiif_manifest`, `iiif_alto`), matching the published per-operation envelopes. The IIIF manifest was only bound by the global interval before, which could exceed its published quota.
+- The IIIF Image byte budget uses decimal units, as published: 12,000,000 bytes per rolling minute (80 % of 15 MB) instead of 15 MiB.
+
+### Added
+
+- `gallica.quotas`: the published quota table with its source and date, and `intervals_for(share)` / `image_bytes_for(share)` to derive a limiter from a chosen fraction of it.
+- `docs/feuille-de-route-v1.md`: the roadmap to 1.0.
+
 ## 1.0.0 - Unreleased
 
 First stable release. Upgrading from 0.2: see [`docs/migration.md`](docs/migration.md).

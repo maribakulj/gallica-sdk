@@ -59,7 +59,7 @@ def test_categories_exposes_typed_values_and_cql_mapping() -> None:
         (
             "https://openapi.bnf.fr/recherche/sru/gallica/1.0.0/categories",
             {"SRU": '(gallica all "toto")'},
-            "search",
+            "categories",
         )
     ]
 
