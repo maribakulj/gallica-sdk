@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<srw:searchRetrieveResponse xmlns:ns6="http://gallica.bnf.fr/namespaces/gallica/" xmlns:diag="http://www.loc.gov/zing/srw/diagnostic/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:srw="http://www.loc.gov/zing/srw/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <srw:version>1.2</srw:version>
+    <srw:echoedSearchRetrieveRequest>
+        <srw:query>dc.type all "fascicule" and gallicapublication_date&gt;="1880" and gallicapublication_date&lt;"1890"</srw:query>
+        <srw:version>1.2</srw:version>
+    </srw:echoedSearchRetrieveRequest>
+    <srw:numberOfRecords>3703</srw:numberOfRecords>
+    <srw:extraResponseData>
+        <numberOfRecordsDecollapser>889007</numberOfRecordsDecollapser>
+    </srw:extraResponseData>
+    <srw:records>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:creator>Académie nationale de médecine (France). Auteur du texte</dc:creator>
+                    <dc:date>1828-1914</dc:date>
+                    <dc:description>Variante(s) de titre : Mémoires de l'Académie royale de médecine</dc:description>
+                    <dc:description>Variante(s) de titre : Mémoires de l'Académie impériale de médecine</dc:description>
+                    <dc:description>Variante(s) de titre : Mémoires de l'Académie nationale de médecine</dc:description>
+                    <dc:description>Avec mode texte</dc:description>
+                    <dc:description>Périodiques</dc:description>
+                    <dc:format>Nombre total de vues : 31371</dc:format>
+                    <dc:identifier>https://gallica.bnf.fr/ark:/12148/cb34428663h/date</dc:identifier>
+                    <dc:identifier>NUMP-10896</dc:identifier>
+                    <dc:identifier>ISSN 11498838</dc:identifier>
+                    <dc:language>fre</dc:language>
+                    <dc:publisher>Baillère [puis] (Paris)</dc:publisher>
+                    <dc:publisher>Masson (Paris)</dc:publisher>
+                    <dc:relation>Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb34428663h</dc:relation>
+                    <dc:relation>A pour reproduction : Mémoires de l'Académie de médecine (Paris. Reproduction numérique) = ISSN 3039-2462 (https://gallica.bnf.fr/ark:/12148/cb34428663h/date)</dc:relation>
+                    <dc:source>Bibliothèque de l'Académie nationale de médecine, 2012-196299</dc:source>
+                    <dc:subject>Médecine -- Associations</dc:subject>
+                    <dc:title>Mémoires de l'Académie de médecine (Paris)</dc:title>
+                    <dc:title>Mémoires de l'Académie de médecine</dc:title>
+                    <dc:type>text</dc:type>
+                    <dc:type>texte</dc:type>
+                    <dc:type>publication en série imprimée</dc:type>
+                    <dc:type>printed serial</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>0</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2012/12/31</firstIndexationDate>
+                <highres>https://gallica.bnf.fr/ark:/12148/bpt6k6361334q.highres</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://gallica.bnf.fr/ark:/12148/cb34428663h/date</link>
+                <lowres>https://gallica.bnf.fr/ark:/12148/bpt6k6361334q.lowres</lowres>
+                <medres>https://gallica.bnf.fr/ark:/12148/bpt6k6361334q.medres</medres>
+                <nqamoyen>99.96</nqamoyen>
+                <provenance>Gallica</provenance>
+                <thumbnail>https://gallica.bnf.fr/ark:/12148/bpt6k6361334q.thumbnail</thumbnail>
+                <typedoc>periodiques</typedoc>
+                <uri>bpt6k6361334q</uri>
+            </srw:extraRecordData>
+        </srw:record>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:date>1885-1894</dc:date>
+                    <dc:description>Périodicité : Bimens</dc:description>
+                    <dc:description>Avec mode texte</dc:description>
+                    <dc:format>Nombre total de vues : 2673</dc:format>
+                    <dc:identifier>https://gallica.bnf.fr/ark:/12148/cb328573206/date</dc:identifier>
+                    <dc:identifier>ISSN 12456438</dc:identifier>
+                    <dc:language>fre</dc:language>
+                    <dc:language>français</dc:language>
+                    <dc:publisher>P. Dupont (Paris)</dc:publisher>
+                    <dc:publisher>Libr. classique A.-N. Lebègue (Bruxelles)</dc:publisher>
+                    <dc:relation>Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb328573206</dc:relation>
+                    <dc:source>Bibliothèque nationale de France, département Philosophie, histoire, sciences de l'homme, 8-R-6496</dc:source>
+                    <dc:title>Revue de l'enseignement secondaire et de l'enseignement supérieur</dc:title>
+                    <dc:type>text</dc:type>
+                    <dc:type>texte</dc:type>
+                    <dc:type>publication en série imprimée</dc:type>
+                    <dc:type>printed serial</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>1</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2010/12/01</firstIndexationDate>
+                <highres>https://gallica.bnf.fr/ark:/12148/bpt6k57499955.highres</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://gallica.bnf.fr/ark:/12148/cb328573206/date</link>
+                <lowres>https://gallica.bnf.fr/ark:/12148/bpt6k57499955.lowres</lowres>
+                <medres>https://gallica.bnf.fr/ark:/12148/bpt6k57499955.medres</medres>
+                <nqamoyen>92.93</nqamoyen>
+                <provenance>Gallica</provenance>
+                <thumbnail>https://gallica.bnf.fr/ark:/12148/bpt6k57499955.thumbnail</thumbnail>
+                <typedoc>periodiques</typedoc>
+                <uri>bpt6k57499955</uri>
+            </srw:extraRecordData>
+        </srw:record>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:creator>École française d'Athènes. Auteur du texte / Autrice du texte</dc:creator>
+                    <dc:date>1877</dc:date>
+                    <dc:description>Variante(s) de titre : BCH</dc:description>
+                    <dc:description>Variante(s) de titre : Deltion ellēnikēs allēlographias</dc:description>
+                    <dc:description>Appartient à l’ensemble documentaire : RfnEuro1</dc:description>
+                    <dc:description>Appartient à l’ensemble documentaire : RfnEns0</dc:description>
+                    <dc:description>Appartient à l’ensemble documentaire : RfnLan1</dc:description>
+                    <dc:description>Avec mode texte</dc:description>
+                    <dc:format>Nombre total de vues : 26147</dc:format>
+                    <dc:identifier>https://gallica.bnf.fr/ark:/12148/cb343482958/date</dc:identifier>
+                    <dc:identifier>NUMP-10418</dc:identifier>
+                    <dc:identifier>ISSN 00074217</dc:identifier>
+                    <dc:language>mul</dc:language>
+                    <dc:publisher>Thorin (Paris)</dc:publisher>
+                    <dc:publisher>Perris (Athēnai)</dc:publisher>
+                    <dc:relation>Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb343482958</dc:relation>
+                    <dc:relation>Autre support : Bulletin de correspondance hellénique (En ligne) = ISSN 2241-0104 (https://journals.openedition.org/bch/)</dc:relation>
+                    <dc:relation>Autre support : Bulletin de correspondance hellénique (En ligne) = ISSN 2241-0104 (https://www.persee.fr/collection/bch)</dc:relation>
+                    <dc:source>Bibliothèque nationale de France, département Philosophie, Histoire, Sciences de l'homme, 8-Z-842</dc:source>
+                    <dc:title>Bulletin de correspondance hellénique</dc:title>
+                    <dc:type>text</dc:type>
+                    <dc:type>texte</dc:type>
+                    <dc:type>publication en série imprimée</dc:type>
+                    <dc:type>printed serial</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>2</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2013/02/14</firstIndexationDate>
+                <highres>https://gallica.bnf.fr/ark:/12148/bpt6k6430075q.highres</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://gallica.bnf.fr/ark:/12148/cb343482958/date</link>
+                <lowres>https://gallica.bnf.fr/ark:/12148/bpt6k6430075q.lowres</lowres>
+                <medres>https://gallica.bnf.fr/ark:/12148/bpt6k6430075q.medres</medres>
+                <nqamoyen>89.97</nqamoyen>
+                <provenance>Gallica</provenance>
+                <thumbnail>https://gallica.bnf.fr/ark:/12148/bpt6k6430075q.thumbnail</thumbnail>
+                <typedoc>periodiques</typedoc>
+                <uri>bpt6k6430075q</uri>
+            </srw:extraRecordData>
+        </srw:record>
+    </srw:records>
+    <srw:nextRecordPosition>4</srw:nextRecordPosition>
+</srw:searchRetrieveResponse>

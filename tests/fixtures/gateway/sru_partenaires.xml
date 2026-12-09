@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<srw:searchRetrieveResponse xmlns:ns6="http://gallica.bnf.fr/namespaces/gallica/" xmlns:diag="http://www.loc.gov/zing/srw/diagnostic/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:srw="http://www.loc.gov/zing/srw/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <srw:version>1.2</srw:version>
+    <srw:echoedSearchRetrieveRequest>
+        <srw:query>dc.type all "monographie" not provenance adj "bnf.fr"</srw:query>
+        <srw:version>1.2</srw:version>
+    </srw:echoedSearchRetrieveRequest>
+    <srw:numberOfRecords>353144</srw:numberOfRecords>
+    <srw:extraResponseData>
+        <numberOfRecordsDecollapser>353144</numberOfRecordsDecollapser>
+    </srw:extraResponseData>
+    <srw:records>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:contributor>Keller, Heinrich</dc:contributor>
+                    <dc:contributor>Scheuermann, Samuel Johann Jakob</dc:contributor>
+                    <dc:creator>Keller, Heinrich</dc:creator>
+                    <dc:date>1817</dc:date>
+                    <dc:description>gezeichnet von H. Keller ; gestochen von J.J. Scheurman 1815</dc:description>
+                    <dc:description>Fussleiste: "Gezeichnet auf dem Rigi-Kulm, 1814 von H. Keller"</dc:description>
+                    <dc:description>Mit Klappen</dc:description>
+                    <dc:description>Rückendeckel, innen: "Le Mont Righi, dessiné près de Zoug, B. Bullinger del., F. Hegi sc."</dc:description>
+                    <dc:format>1 Panorama in 3 Teilen : handkoloriert ; 15 x 190 cm, gef. 12 x 20 cm</dc:format>
+                    <dc:identifier>doi:10.3931/e-rara-21817</dc:identifier>
+                    <dc:identifier>https://www.e-rara.ch/doi/10.3931/e-rara-21817</dc:identifier>
+                    <dc:identifier>doi:10.3931/e-rara-31546</dc:identifier>
+                    <dc:identifier>https://www.e-rara.ch/doi/10.3931/e-rara-31546</dc:identifier>
+                    <dc:identifier>system:990004507330205503</dc:identifier>
+                    <dc:language>ger</dc:language>
+                    <dc:publisher>bey Keller &amp; Füssli</dc:publisher>
+                    <dc:relation>vignette : https://www.e-rara.ch/titlepage/doi/10.3931/e-rara-21817/128</dc:relation>
+                    <dc:relation>vignette : https://www.e-rara.ch/titlepage/doi/10.3931/e-rara-31546/128</dc:relation>
+                    <dc:rights>PDM 1.0</dc:rights>
+                    <dc:subject>PANORAMENKARTEN</dc:subject>
+                    <dc:subject>RIGI (SCHWYZER ALPEN)</dc:subject>
+                    <dc:subject>ZENTRALSCHWEIZ</dc:subject>
+                    <dc:title>Panorama vom Rigi Berg</dc:title>
+                    <dc:type>Image</dc:type>
+                    <dc:type>Map</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>0</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2014/02/26</firstIndexationDate>
+                <highres>https://www.e-rara.ch/titlepage/doi/10.3931/e-rara-21817/128</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://www.e-rara.ch/doi/10.3931/e-rara-21817</link>
+                <lowres>https://www.e-rara.ch/titlepage/doi/10.3931/e-rara-21817/128</lowres>
+                <medres>https://www.e-rara.ch/titlepage/doi/10.3931/e-rara-21817/128</medres>
+                <nqamoyen>0.0</nqamoyen>
+                <provenance>e-rara.ch</provenance>
+                <thumbnail>https://www.e-rara.ch/titlepage/doi/10.3931/e-rara-21817/128</thumbnail>
+                <typedoc>monographies</typedoc>
+                <uri>oai:www.e-rara.ch:6726740</uri>
+            </srw:extraRecordData>
+        </srw:record>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:creator>Mayer, Gustave, Auteur</dc:creator>
+                    <dc:date>1856</dc:date>
+                    <dc:description>Fait partie d'un recueil (313334-313344)</dc:description>
+                    <dc:format>1 livre</dc:format>
+                    <dc:format>1 vol. (40 p.)</dc:format>
+                    <dc:format>application/xhtml+xml</dc:format>
+                    <dc:identifier>https://numelyo.bm-lyon.fr/f_view/BML:BML_00GOO0100137001102804262</dc:identifier>
+                    <dc:language>fre</dc:language>
+                    <dc:publisher>Imprimerie et lithographie de C. Bonnaviat (Lyon) </dc:publisher>
+                    <dc:relation>vignette : https://numelyo.bm-lyon.fr/BML:BML_00GOO0100137001102804262/thumbnail_TIF00000001.jpg</dc:relation>
+                    <dc:rights>Licence Ouverte-Open Licence</dc:rights>
+                    <dc:source>Bibliothèque municipale de Lyon, 313343</dc:source>
+                    <dc:title>Marquise ou comtesse ? : comédie en un acte</dc:title>
+                    <dc:type>texte imprimé</dc:type>
+                    <dc:type>text</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>1</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2018/04/17</firstIndexationDate>
+                <highres>https://numelyo.bm-lyon.fr/BML:BML_00GOO0100137001102804262/highres_TIF00000001.jpg</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://numelyo.bm-lyon.fr/f_view/BML:BML_00GOO0100137001102804262</link>
+                <lowres>https://numelyo.bm-lyon.fr/BML:BML_00GOO0100137001102804262/lowres_TIF00000001.jpg</lowres>
+                <medres>https://numelyo.bm-lyon.fr/BML:BML_00GOO0100137001102804262/medres_TIF00000001.jpg</medres>
+                <nqamoyen>0.0</nqamoyen>
+                <provenance>numelyo</provenance>
+                <thumbnail>https://numelyo.bm-lyon.fr/BML:BML_00GOO0100137001102804262/thumbnail_TIF00000001.jpg</thumbnail>
+                <typedoc>monographies</typedoc>
+                <uri>oai:numelyo.bm-lyon.fr:BML:BML_00GOO0100137001102804262</uri>
+            </srw:extraRecordData>
+        </srw:record>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:contributor>Mistral, Frédéric (1830-1914), préface</dc:contributor>
+                    <dc:contributor>Salières, Paul-Narcisse (18..?-18..?), illustrations</dc:contributor>
+                    <dc:creator>Mir, Achille (1822-1901)</dc:creator>
+                    <dc:date>1907</dc:date>
+                    <dc:description>&lt;p&gt;Recueil de pi&amp;egrave;ces choisies dans&amp;nbsp;&lt;em&gt;La Cansou de la lauseto&lt;/em&gt; et de divers textes d'Achille Mir&lt;/p&gt;</dc:description>
+                    <dc:format>application/pdf</dc:format>
+                    <dc:format>207 p : ill ; 25 cm</dc:format>
+                    <dc:identifier>http://www.occitanica.eu/omeka/items/show/559</dc:identifier>
+                    <dc:identifier>FRB340325101_CAC-3965</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/items/show/559</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/9ada12aced05983efb0133e834e2815e.JPG</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f1ce56e84c68ba62a6f3f477a11bb071.xml</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/0c3b76b60670d4a150334f3d13d3a25a.pdf</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/190554fa533976e97811e3b2a41fec68.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/8f93bf49d8448c303e8dc81818cfcbd4.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e0f8631cbd0319ae1de7609a0e59c5a6.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1efc792b1f6fcf319e6b6f585142a423.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/2fa51e591cffbf25219707397081029a.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/9ff88273ffdc49fd1d74fa463925f78d.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/37226757846f1211cb79df2a200eec75.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/80ef813819d911650bdc14963bfc501f.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/7faa50c7e01db8a524eb1e768f9552a6.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/59c2e8f5a634a85832536f3616e570fe.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/ac25729dcd1457d086ec4d61d543202a.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/8d94419958316d2e37e3b7bffe20138b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/3827eb94e39cb65d41cd3d2108d9e709.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/849ae660f8235e49597b2400e640b0aa.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b66570f6c10a8b102914f1cec0671bf7.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/7f6755b6b42705e9c3620a3da11376ce.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/363ef307ca7ce00268558df8925075bc.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/cb52bf97f27775088e686fb82174eeaa.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/a3bbfd09245c23ed4f632c2553838286.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/c665a012055a9bee99f9a3f4d2dfbebb.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/9360966f6f02b27d2b4ba41527978058.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1acc9dfe296872af74019ffdf32ece07.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/64dbbbf1e7482925a41c5fa1fec41261.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/879eaa434f030bac8e735c359487c5e3.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b80cdbbea803f729d7b5eea0e4f416c1.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e117a578174489abaabab35ad06a9a05.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/5f7ae7893298164be2fb7d8568358578.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/af47e95ce3c648dd591e5ed036c0e4f2.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/2bf82bd815ba36e008b20510c5ee9b41.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e8a26b9bc16a9a4137be78db6d231b15.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e3f45b202272af3fe0792d36189b351b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1e3b9b01134319800b989b2c806f1d8a.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/90a5846f8dbb616824942c0a86ab74b1.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/da4e16f26d582034d7cb6840ef19e4a0.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/dcbe62f765c71307cdd1febf65a8a755.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/784d26aa63342d75e0ecb104e2f986b9.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e489be52d3bcbc082d5b89a67356f509.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/72427690a79e394764f3df5da3413835.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1fc03c1b3bbc7b03c819fe35e09512ba.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b24f78d093fc40e8afe7ce72f8e927dd.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/34786f3760cbda1bdd79bf77d5f0c77c.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1080f48bd83394b11de9ad7310937cd5.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/7c4446e923a2222994e3e1f1843dd196.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/d1853fe2dc7b77ac59c5725964af2dda.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/51461bb4c2de95c8b8847abfdf63982b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/9b9c427ecbdd447f12954b5d756d6d32.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/0c735617b68ca66e5871d905d31a49ac.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/7b91e27480df0834eaccca884b69be5b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/fda7921a3a7b76d3f8d912720189080f.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/20673a0c2a12e3e2d67f34df1264108a.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/54f839c1f14972a11be4f7d48e56ded3.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f6371bb006f2ce63a339c862a4903c7e.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/0aff327828c791fa36bf66350a5ab657.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/d581d170d1ff82468302405360e938b1.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/0bf279f91868c9549275f0dc4ed57214.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/9a2807e2ddfedcb8c096eec87c2264c7.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e1c1ad63a3d328d93a7a5579d5713e9a.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/51b466cd4d5acae714c14adf5282a629.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/d6ef3133cf2b517bcdea7e6acc15a42e.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/ee4b37875c9c2bb710a86b489720c5f7.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1d6aea3d8fb88949ebdf9f4d8c701910.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/3df91a2495f77c46cdc7a05231c88293.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b52c978601d644bf0dad5dfecc8ca6b6.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1f7df0bd90319b08606e2c5ee830c58c.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/bbb0701595d080e654e432c082d86e1e.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/963141f53925f6c85c4e95ce092cdf5b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/27af2a54ed7118a2baec71f2c9423619.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/fe4a072b2570b77add910cd572fe61f8.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/14a6656574d9f2da85d0d350e0d700af.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/ca35a1ecb9fecf73e95f30d8b7c4259d.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/cbd6d4190879a8b1551acf11d4d38b94.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/591cafcfbb709d00084f077f00639fe3.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/686a486c78dccf28156aae9710b88b22.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/4850c5aa83829a207691a7618e54a433.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/0c03580304dda6c7af37684c9d17f8d4.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/fe4ec4899d00a1faeda79ad4d6eed8a5.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/6ecb5fcad30d7b65acb6eba5f691ae81.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/33bf886f269ceb2a2d2e867706d49666.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/512a42828215b5fc9ad601d28a05c388.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/67c3926b4af0b29ddd7df2bb051a5431.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/7a76ac8200be916dfcbf52a1b38980be.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b06581b78be41b8ed412cef25ec0c7b5.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/a1e1eaf0d553aa929abaa0bf83a46e42.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/10997855e1bf8c768d73fd529db9b391.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/df3deaa3ffbece2b4655bf591e87eb65.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/49f13ff814a322011c3730a76327eab9.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/aee937ae2d86118e54ae0b7e90e14a9b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/47af0f2a17099fe1bbd4c0062bcea58a.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/3dd8f03dfbc5b4a06c5314e5c9836716.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/7884122115904892c7ab3187b80489fd.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/5194ca5deb72cf88df72c5e7ae41251b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/d25ce94906d90f5a50bf46dc9aa4b981.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/2e9b78eb4c462e2002634eb10b018019.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/66dd1a375eb6f857ddafc518e563d484.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/75206e7b6cee8a21139db51423db7c15.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/ceb26a66b2b356d2ab76fc2459a351f9.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/de6461255cd2c9bd5f7fb4b262882738.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b6765ca47c21eac59228a80871b8f3b2.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/171f29f3f45b6de5e335691c2472d622.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/86eeb56351f1f325576f94d4f4ff1a8e.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/3eb9a2f23340d6714bfae2b2d566ddf1.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/4ce625c749be1c60bf77fe361ed9ff1d.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/de89b80775b67fab7f301d0e319e4993.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/87e123637a77f66e7c9d46d159e5e5ec.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/612c3124c04af6f09118d06d7215dbc1.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1795d92b323ee0b2dcea4e9f4ef4efeb.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f9eaf76cb63f520b3f38d4020662689e.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/8d5d6c8fac2e2aa279f3b4b0ec01c56f.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f3a02a432d801cfd747b757a30ddf7a4.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/4ea307a50f7da2a2295feb2acffc0712.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/bfe12d954eef8fc2e1cb3bb277dd99e4.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f687ff4151666e1e034893672ce55b7c.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f97361331ee467c878ed6a35c587ae04.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/5d947e5fb03d2c905cbaa013d7299d1c.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f1a4d95eeb4439d1f1c2533f91692b83.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/60710a91add3ab733a8452be8838f4f8.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/980c4930c075b8e77d7b33b1eca059d1.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/ad5ea3f1ca3af68441d2d726ff19f55e.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/5865035246524c1a0a37e62be295b19a.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f6b40714a5f7ae6e4ed985476c918eee.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/40c75e9406532c49b860e6db0e233c40.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/84d3d88ad92c5b6deaeb7c75bd810169.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/2b353e616906a00456c10c9cfc8b9f25.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/28964e3bb9b1aa209d3d2e55aab4df1e.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/9b41850f7dd93eaf497dc425e2de41b9.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/7cc15b6172998b5d2e535fc55deab093.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b33761e9fb14a5ae44ad26780abc9017.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/23a48e4caae50843137274471053e371.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/dce760b5207c907fe2d9cbaa8c50768d.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/be74c3ad3ba8a0a3d04f00f5412f2e1d.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1156c21c700005e0d288b65e537dbd6d.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/54c0591270afdd7a130d1194a7e76508.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/cdfc73a3d3b4df77a5b048f4e9fed9c6.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e393f345b0bd972111e39b30993cdee4.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/90a8349180df1ea368d642c8292f4592.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e8aaecb158b9ceb309e40f97a4ad7a68.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/68dbbba53b4f0bbaabf43cef05e8c61e.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/5b0cc1ab76f2e70f854234730e9fdf37.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1788cc00d3a3177026dd1e598c01b44b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1f98bd0f9cabd50bc96f1844c0158502.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/34e46a86703ad99405ad020bff660b57.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/d2750df4af7f980ff2d6666e4d3a8f47.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f25a63bef472884dac909f09d0226519.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/3d3108c81532fd6a534cd677b1c85010.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/16e22d799e4a3f5efd56832878a4dccd.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/ec16359fe1c5b22940171985eda276ef.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/56d5979b97874ee31ce29caa867345b3.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/c6f09581c80fed61639d45a1e97aa542.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/4bad7d68643780930ecd2984748e7b6a.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/80b1fb320d4cacc16cb3bcfa372f5a01.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/4cf088aeff0b5d356d2b163667c23528.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/d361b84fdb6dcc895947b00c5a8cc1c2.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/c64cddfa9dad8ef214f6502ea6956939.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/bbf36741d0e72eeb74591e01877bbaf5.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b80b78d92ea94fb985e77824e8cac6cf.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/87541846b723571e01efbf2f5e320a9d.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/007c8c71a62eef6901af3465b104f773.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/5fee832b5b9ddeaa84471cc186ba85ab.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/bfa34f5361aeb9148639f846e413d570.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/cb42a65ede09bc739314d65c567104ba.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/00158c83accb4b2db9977f53fc1abe44.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/19ea2c7592aabd566dd064afc7ffe9b0.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/fe0abdc3ffddd1d3ba4fd7e0405de7ba.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/03cf2fa4adb0b111437e25b653ed9d64.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/257cc81879e72ef34c310625e48dffc4.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/c5caef706a1c9254363d1aa1336fd135.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/c7b2c555e049ac08db1fb80e4e322a8b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/83fcead76fc311fef479389690fe7e00.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/8eb5c8f9ceaba3d3d020fac0f8a9d694.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/a198e60f3158b00e19045eb494c16f01.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/4032529578855345102e9156ddbcf094.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1028e8f4425d47c17bcd85c2afb95256.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/5c6b04f12b5106507b36e7b40da2ffca.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/3fdfe72b3bba2d0a366b731d2d1dc1a6.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/2f55b23761bf1830be3b58f6395aab07.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/8c6fbfe1a3cce4eb53d147be6e7dd68d.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/d595f58f903d6a1e4454f4c69343e8a8.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b647eb434ed1621d45650fb5d1e0a4c2.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/60288844d3dc10e668bb3e08e092d7aa.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/be7926a45410c886f66c5e90da4c1f0c.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/9040fe7c8bcac2e0e73c96b79607d0cc.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/20e803bf15f4de0ea2a351bf0ab4507b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f2d25312227d1ebc0c1cdbdd823e760c.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/995892ec67c1cb419f5a2e1aa8fc9545.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/1211b3c18eab643eca83db5b69d471c0.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f6f986552499c02fbbdae2d4cda4d3f8.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e4fcad50d794865a4714ece853bd501b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/fd6aa7d1f9c1c615e3385920480cd08f.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/2940f8929da9bb12f5ef65c96ce9f1b0.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/d87d51e0d11254d7010e41343710ba71.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/6a9b0ab1b8872a01af8a8a8a2fecf1f1.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/254b08c1658d93a2025877a64a3f28d6.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/444b7e8f9649e679b5398be870650193.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e43f6e03544221b5409b2187af9ff9b8.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/68eb4754a54914085dcf5e42856c2520.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/4c7e0e83b5c405b48504218839448517.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/a949701f4b6348a9c02f6393b0f59a99.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/641f47ff501e055bc3b3965aad5331cd.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/fae5f665439fba38a46cc2a558b2e9e5.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/a35671d894fef4af124443e0bf2e009e.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/2d1317224551a2d105b1f9a60aa095e6.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/a37d90a0e489e5f2470d49a15c91c8ce.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/0b1dc8a385b4b7922e8681cba7eedfd2.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/3edb0dbc490b3c053914428031248c0f.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/460c073a49b30e615e4af30ab8760a85.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f4e7a86f552c043c2846b6f22e8b89f3.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/e527715f20a0c1c137da03ce6b98eabf.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/f06c409a5da8a8cc7af0533062a1d954.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b66805db7b0c32837d3bd53b5f9d6476.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/5b0ab92a51bc42016a04a391e720617b.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/9a8582be1eb661a7a5a48614eaee761c.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/465eada06f3778021d9e865af743605d.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/b3287a943b52173a59ab07b665ec7f72.jpg</dc:identifier>
+                    <dc:identifier>https://occitanica.eu/files/original/3a3546ebf6acc56d6773a7db5b40f3e9.jpg</dc:identifier>
+                    <dc:language>oci</dc:language>
+                    <dc:language>fre</dc:language>
+                    <dc:publisher>G. Servière &amp; F. Patau (Carcassonne)</dc:publisher>
+                    <dc:relation>vignette : https://www.occitanica.eu/files/square_thumbnails/9ada12aced05983efb0133e834e2815e.jpg</dc:relation>
+                    <dc:relation>http://www.sudoc.fr/009009590</dc:relation>
+                    <dc:rights>Domaine public</dc:rights>
+                    <dc:source>Mediatèca occitana, CIRDOC-Béziers, CAC 3965</dc:source>
+                    <dc:subject>Fables</dc:subject>
+                    <dc:subject>Contes languedociens</dc:subject>
+                    <dc:subject>Poésie occitane</dc:subject>
+                    <dc:title>Pèços causidos dins la Cansou de la lauseto : séguidos de ; Lou sermou dal curat de Cucugna, La cofo de Santa Catarino, Un maridatge per escrit, etc. / Achilo Mir</dc:title>
+                    <dc:type>Text</dc:type>
+                    <dc:type>monographie imprimée</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>2</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2015/06/24</firstIndexationDate>
+                <highres>https://www.occitanica.eu/files/square_highress/9ada12aced05983efb0133e834e2815e.jpg</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>http://www.occitanica.eu/omeka/items/show/559</link>
+                <lowres>https://www.occitanica.eu/files/square_lowress/9ada12aced05983efb0133e834e2815e.jpg</lowres>
+                <medres>https://www.occitanica.eu/files/square_medress/9ada12aced05983efb0133e834e2815e.jpg</medres>
+                <nqamoyen>0.0</nqamoyen>
+                <provenance>Occitanica</provenance>
+                <thumbnail>https://www.occitanica.eu/files/square_thumbnails/9ada12aced05983efb0133e834e2815e.jpg</thumbnail>
+                <typedoc>monographies</typedoc>
+                <uri>oai:occitanica.eu:559</uri>
+            </srw:extraRecordData>
+        </srw:record>
+    </srw:records>
+    <srw:nextRecordPosition>4</srw:nextRecordPosition>
+</srw:searchRetrieveResponse>

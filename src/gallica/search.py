@@ -52,6 +52,8 @@ def _record_key(item: SearchRecord) -> str:
     """Identify a record: its ARK, or its whole Dublin Core when it has none."""
     if item.ark is not None:
         return f"ark:{item.ark}"
+    if item.extra.get("uri"):
+        return f"uri:{item.extra['uri']}"
     arks = item.dublin_core.gallica_arks
     return f"ark:{arks[0]}" if arks else repr(sorted(item.dublin_core.fields.items()))
 

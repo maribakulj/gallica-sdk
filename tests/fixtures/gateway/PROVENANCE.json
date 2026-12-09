@@ -160,5 +160,23 @@
     "size": 2912,
     "sha256": "2a78b7d0654cb3ac01f50e3cbfc789736ff9ed2b69fe17862da279b213ec8fe0",
     "captured_at": "2026-12-04T23:33:58Z"
+  },
+  {
+    "file": "sru_fascicules.xml",
+    "url": "https://openapi.bnf.fr/recherche/sru/gallica/1.0.0/sru?operation=searchRetrieve&version=1.2&query=dc.type+all+%22fascicule%22+and+gallicapublication_date%3E%3D%221880%22+and+gallicapublication_date%3C%221890%22&startRecord=1&maximumRecords=3",
+    "status": 200,
+    "content_type": "application/xml",
+    "size": 10182,
+    "sha256": "018dc578330c8c9d354e5bba23f8f32e8ed6bc311057baf9f9fe4cc8b7702074",
+    "captured_at": "2026-12-09T22:39:52Z"
+  },
+  {
+    "file": "sru_partenaires.xml",
+    "url": "https://openapi.bnf.fr/recherche/sru/gallica/1.0.0/sru?operation=searchRetrieve&version=1.2&query=dc.type+all+%22monographie%22+not+provenance+adj+%22bnf.fr%22&startRecord=1&maximumRecords=3",
+    "status": 200,
+    "content_type": "application/xml",
+    "size": 37250,
+    "sha256": "f781e4a0b733ae400feb343f96353f4b1989be9900971e142931850366fbf5d2",
+    "captured_at": "2026-12-09T22:39:56Z"
   }
 ]

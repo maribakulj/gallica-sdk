@@ -62,14 +62,14 @@ for record in results:
     print(record.values("date"))
 ```
 
-`record.ark` fournit l'ARK normalisé lorsqu'un identifiant exploitable est présent.
+`record.ark` fournit l'ARK normalisé du document lorsque `dc:identifier` en nomme un. Un identifiant qualifié par `/date` désigne la liste des numéros d'un périodique, pas la notice elle-même : il est rangé dans `record.periodical_arks`. Pour un fascicule de presse, le SRU ne donne que celui-là (`…/ark:/12148/cb34428663h/date`) ; `record.ark` vaut alors `None`, et l'ARK du numéro se lit dans `SearchRecord.ark` (ci-dessous).
 
 ## Ce que le SRU dit de chaque notice
 
 `results.items` donne, dans le même ordre que `results.records`, des `SearchRecord` :
 
 - `position` : rang absolu dans l'ensemble des résultats, à partir de 1. La passerelle numérote `recordPosition` à partir de 0 **dans chaque page** (et non sur tout l'ensemble, comme le prévoit SRU 1.2) : le SDK vérifie cette suite et calcule la position absolue à partir de `startRecord`. `nextRecordPosition`, lui, est absolu ; le SDK vérifie qu'il suit la page reçue ;
-- `ark` : `extraRecordData/uri`, l'identifiant du document selon le service. S'il contredit les ARK de `dc:identifier`, la page est refusée (`GallicaIdentityError`) ;
+- `ark` : `extraRecordData/uri`, l'identifiant du document selon le service. S'il contredit les ARK de documents de `dc:identifier` (hors `/date`), la page est refusée (`GallicaIdentityError`). Les notices des partenaires (provenance autre que Gallica) ont pour `uri` l'identifiant OAI de leur entrepôt (`oai:www.e-rara.ch:…`) : `ark` vaut `None`, et `extra["link"]` donne l'adresse du document chez le partenaire, `extra["provenance"]` le partenaire ;
 - `extra` : `extraRecordData` tel quel ; raccourcis `document_type` (`typedoc`), `ocr_quality` (`nqamoyen`, contrôlé entre 0 et 100) et `first_indexation_date` (date de mise en ligne).
 
 `recordIdentifier` vaut littéralement `ark` dans les réponses : il n'est pas utilisé.
@@ -91,6 +91,8 @@ with Gallica() as gallica:
     ):
         print(record.ark, record.title)
 ```
+
+Pour la presse et les partenaires, itérez plutôt sur `walk.items()` : `record.ark` n'y suffit pas (voir plus haut).
 
 `search_all()` ne charge pas toutes les notices à l'avance. Les pages SRU sont demandées au fur et à mesure de l'itération, une toutes les 6,7 s au plus.
 
