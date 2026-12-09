@@ -17,10 +17,18 @@ gallica evidence bpt6k5738219s 10 Etretat
 gallica years cb344551004
 gallica issues cb344551004 1840
 gallica export corpus-etretat corpus-etretat-bag --title … --description … --license …
+gallica export-csv corpus-etretat corpus-etretat.csv
+gallica corpus-status corpus-etretat --verify
 gallica --pretty --raw metadata bpt6k5738219s
 ```
 
-`gallica --version` affiche la version installée. Les commandes réseau passent par le même client que l'API Python, avec le même espacement des requêtes. Chaque commande correspond à une opération de `gallica capabilities` (`gallica.cli.COMMANDS` ; un test vérifie la correspondance).
+`gallica --version` affiche la version installée. Les commandes réseau passent par le même client que l'API Python, avec le même espacement des requêtes. Chaque commande correspond à une opération de `gallica capabilities` (`gallica.cli.COMMANDS`). Une opération sans commande a sa raison dans `gallica.cli.NOT_IN_CLI` (une poignée sans requête, des octets, un parcours sans borne) ; un test vérifie la parité dans les deux sens.
+
+## Schémas
+
+Tout ce que la CLI écrit sur la sortie standard est décrit par un JSON Schema 2020-12, [`docs/reference/cli-output.schema.json`](reference/cli-output.schema.json) : l'enveloppe de réussite et d'échec, et pour chaque commande la forme de `data`. Le schéma est généré depuis les dataclasses elles-mêmes (`gallica.schema`, sans pydantic) par `scripts/generate_docs.py`, et les tests valident avec `jsonschema` la sortie réelle de chaque commande, avec et sans `--raw`, ainsi que des erreurs : il ne peut pas dériver du code. Les objets sont fermés (`additionalProperties: false`) : un champ ajouté au SDK change le schéma dans la même PR.
+
+[`agent/mcp-tools.json`](../agent/mcp-tools.json) donne, pour un serveur MCP qui exécuterait ces commandes, un descripteur par commande (nom, description, schéma d'entrée lu dans l'analyseur d'arguments, avec les bornes, et l'opération correspondante). Le SDK ne fournit pas de serveur MCP.
 
 ## Réussite
 

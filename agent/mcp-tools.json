@@ -1,0 +1,342 @@
+[
+  {
+    "capability": null,
+    "description": "Describe every public operation (no request).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+    },
+    "name": "gallica_capabilities"
+  },
+  {
+    "capability": "search",
+    "description": "Run one SRU search page.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        },
+        "start_record": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_search"
+  },
+  {
+    "capability": "categories",
+    "description": "Fetch typed Categories refinements.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_categories"
+  },
+  {
+    "capability": "document_metadata",
+    "description": "Fetch typed metadata for one ARK.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ark"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_metadata"
+  },
+  {
+    "capability": "document_page_count",
+    "description": "Fetch the number of image views for one ARK.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ark"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_page_count"
+  },
+  {
+    "capability": "document_pagination",
+    "description": "Fetch the complete typed Pagination structure.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ark"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_pagination"
+  },
+  {
+    "capability": "document_toc",
+    "description": "Fetch the table of contents (HTML or TEI, TEI entries read).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ark"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_toc"
+  },
+  {
+    "capability": "document_iiif_manifest",
+    "description": "Fetch typed IIIF Presentation metadata.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ark"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_iiif_manifest"
+  },
+  {
+    "capability": "periodical_years",
+    "description": "List the years of a periodical.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ark"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_years"
+  },
+  {
+    "capability": "page_iiif_info",
+    "description": "Fetch typed IIIF Image info.json metadata of one view.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        },
+        "view": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ark",
+        "view"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_iiif_info"
+  },
+  {
+    "capability": "page_text",
+    "description": "Fetch the plain OCR text of one view.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        },
+        "view": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ark",
+        "view"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_text"
+  },
+  {
+    "capability": "page_evidence",
+    "description": "Locate a query on one view: regions, IIIF URLs, permalinks.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "view": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ark",
+        "view",
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_evidence"
+  },
+  {
+    "capability": "periodical_issues",
+    "description": "List the issues of a periodical for one year.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        },
+        "year": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ark",
+        "year"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_issues"
+  },
+  {
+    "capability": null,
+    "description": "Write a corpus as a BagIt bag holding an RO-Crate (no request).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "description": "Person who made the corpus.",
+          "type": "string"
+        },
+        "corpus": {
+          "description": "Corpus directory written by Corpus.fetch.",
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "destination": {
+          "description": "Directory to create for the bag.",
+          "type": "string"
+        },
+        "license_url": {
+          "description": "URL of the license of the corpus.",
+          "type": "string"
+        },
+        "publisher": {
+          "description": "Organization that publishes the corpus.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "corpus",
+        "destination",
+        "title",
+        "description",
+        "license_url"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_export"
+  },
+  {
+    "capability": null,
+    "description": "Write the artifacts of a corpus as one CSV table, with rights (no request).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "corpus": {
+          "description": "Corpus directory written by Corpus.fetch.",
+          "type": "string"
+        },
+        "destination": {
+          "description": "CSV file to create.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "corpus",
+        "destination"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_export_csv"
+  },
+  {
+    "capability": "corpus_status",
+    "description": "Expected against stored artifacts of a corpus directory (no request).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "corpus": {
+          "description": "Corpus directory written by Corpus.fetch.",
+          "type": "string"
+        },
+        "verify": {
+          "default": false,
+          "description": "Also check the SHA-256 of every stored file.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "corpus"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_corpus_status"
+  }
+]

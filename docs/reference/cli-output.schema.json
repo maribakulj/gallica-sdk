@@ -1,0 +1,1666 @@
+{
+  "$defs": {
+    "Categories": {
+      "additionalProperties": false,
+      "description": "Typed Categories response preserving the original JSON payload.",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "raw_json": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/CategoryValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "query",
+        "values"
+      ],
+      "type": "object"
+    },
+    "CategoryValue": {
+      "additionalProperties": false,
+      "description": "One value returned by Gallica's Categories search-refinement service.",
+      "properties": {
+        "approximate_count": {
+          "type": "integer"
+        },
+        "category": {
+          "type": "string"
+        },
+        "clean_value": {
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "category",
+        "clean_value",
+        "approximate_count",
+        "label"
+      ],
+      "type": "object"
+    },
+    "CoordinateSpace": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "CorpusArtifactState": {
+      "additionalProperties": false,
+      "description": "What the directory holds for one artifact the last plan expects.",
+      "properties": {
+        "error_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "enum": [
+            "metadata",
+            "pagination",
+            "text",
+            "alto",
+            "image"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "retryable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "stored",
+            "failed",
+            "damaged",
+            "missing"
+          ]
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "state",
+        "error_type",
+        "retryable",
+        "run_id",
+        "version"
+      ],
+      "type": "object"
+    },
+    "CorpusDocumentStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        },
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/CorpusArtifactState"
+          },
+          "type": "array"
+        },
+        "temporal": {
+          "enum": [
+            "consistent",
+            "mixed",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "ark",
+        "artifacts",
+        "temporal"
+      ],
+      "type": "object"
+    },
+    "CorpusStatusReport": {
+      "additionalProperties": false,
+      "description": "Expected against stored, read from the directory without network (roadmap F6).",
+      "properties": {
+        "documents": {
+          "items": {
+            "$ref": "#/$defs/CorpusDocumentStatus"
+          },
+          "type": "array"
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "additionalProperties": {},
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runs": {
+          "items": {
+            "items": false,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "plan_id",
+        "plan",
+        "runs",
+        "documents"
+      ],
+      "type": "object"
+    },
+    "DocumentMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "announced_views": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ark": {
+          "type": "string"
+        },
+        "catalogue_ark": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "datestamp": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "document_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_indexation_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IdentityEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "indexing_mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ocr_quality": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw_xml": {
+          "type": "string"
+        },
+        "record": {
+          "$ref": "#/$defs/DublinCoreRecord"
+        },
+        "set_specs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "visibility_rights": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ark",
+        "record",
+        "indexing_mode",
+        "ocr_quality",
+        "identity",
+        "datestamp",
+        "set_specs",
+        "document_type",
+        "provenance",
+        "first_indexation_date",
+        "announced_views",
+        "catalogue_ark",
+        "visibility_rights"
+      ],
+      "type": "object"
+    },
+    "DublinCoreRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fields": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "ark",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "A located, checkable occurrence in a Gallica document.",
+      "properties": {
+        "alto_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ark": {
+          "type": "string"
+        },
+        "canvas_target": {
+          "type": "string"
+        },
+        "identity": {
+          "enum": [
+            "verified",
+            "unverifiable",
+            "contradicted"
+          ]
+        },
+        "image_url": {
+          "type": "string"
+        },
+        "permalink": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "region": {
+          "$ref": "#/$defs/Region"
+        },
+        "retrieved_at": {
+          "type": "string"
+        },
+        "view": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ark",
+        "view",
+        "region",
+        "alto_id",
+        "query",
+        "permalink",
+        "image_url",
+        "canvas_target",
+        "identity",
+        "retrieved_at"
+      ],
+      "type": "object"
+    },
+    "ExportReport": {
+      "additionalProperties": false,
+      "properties": {
+        "artifacts": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "payload_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "artifacts",
+        "payload_bytes"
+      ],
+      "type": "object"
+    },
+    "IIIFCanvas": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "height": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "image_service": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "view": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "view",
+        "label",
+        "width",
+        "height",
+        "duration",
+        "image_service"
+      ],
+      "type": "object"
+    },
+    "IIIFImageInfo": {
+      "additionalProperties": false,
+      "description": "Minimal typed IIIF Image info.json with the upstream JSON preserved.",
+      "properties": {
+        "context": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IdentityEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "profiles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocol": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw_json": {
+          "type": "string"
+        },
+        "version": {
+          "enum": [
+            "2",
+            "3",
+            "unknown"
+          ]
+        },
+        "width": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "identifier",
+        "context",
+        "protocol",
+        "profiles",
+        "width",
+        "height",
+        "identity"
+      ],
+      "type": "object"
+    },
+    "IIIFPresentationManifest": {
+      "additionalProperties": false,
+      "description": "Minimal typed IIIF Presentation manifest with the upstream JSON preserved.",
+      "properties": {
+        "canvas_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "canvases": {
+          "items": {
+            "$ref": "#/$defs/IIIFCanvas"
+          },
+          "type": "array"
+        },
+        "context": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IdentityEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw_json": {
+          "type": "string"
+        },
+        "rights": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rights"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "enum": [
+            "2",
+            "3",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "identifier",
+        "context",
+        "canvas_count",
+        "identity",
+        "canvases",
+        "rights"
+      ],
+      "type": "object"
+    },
+    "IdentityEvidence": {
+      "additionalProperties": false,
+      "description": "Outcome of an identity check, with the signals it relied on.",
+      "properties": {
+        "signals": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "verified",
+            "unverifiable",
+            "contradicted"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "signals"
+      ],
+      "type": "object"
+    },
+    "Pagination": {
+      "additionalProperties": false,
+      "description": "Typed Gallica Pagination response with the original XML preserved.",
+      "properties": {
+        "audio_views": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digital_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_displayed_page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "has_content": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "has_toc": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IdentityEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "image_views": {
+          "type": "integer"
+        },
+        "pages": {
+          "items": {
+            "$ref": "#/$defs/PaginationPage"
+          },
+          "type": "array"
+        },
+        "raw_xml": {
+          "type": "string"
+        },
+        "toc_location": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "first_displayed_page",
+        "has_toc",
+        "toc_location",
+        "has_content",
+        "digital_id",
+        "image_views",
+        "audio_views",
+        "pages",
+        "identity"
+      ],
+      "type": "object"
+    },
+    "PaginationPage": {
+      "additionalProperties": false,
+      "description": "One physical Gallica view as described by the Pagination service.",
+      "properties": {
+        "height": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legend": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "order": {
+          "type": "integer"
+        },
+        "pagination_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "number",
+        "order",
+        "pagination_type",
+        "legend",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "type": "number"
+        },
+        "space": {
+          "$ref": "#/$defs/CoordinateSpace"
+        },
+        "width": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "space"
+      ],
+      "type": "object"
+    },
+    "Rights": {
+      "additionalProperties": false,
+      "description": "What the manifest says about reuse and attribution. Technical access is not permission to reuse: read the statement and Gallica's terms of use.",
+      "properties": {
+        "providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "statement": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "statement_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "uri",
+        "statement_label",
+        "statement",
+        "providers"
+      ],
+      "type": "object"
+    },
+    "SearchRecord": {
+      "additionalProperties": false,
+      "description": "One SRU result with what the service says about it besides Dublin Core.",
+      "properties": {
+        "ark": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dublin_core": {
+          "$ref": "#/$defs/DublinCoreRecord"
+        },
+        "extra": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "position": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "position",
+        "ark",
+        "dublin_core",
+        "extra"
+      ],
+      "type": "object"
+    },
+    "SearchResults": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SearchRecord"
+          },
+          "type": "array"
+        },
+        "next_record_position": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "raw_xml": {
+          "type": "string"
+        },
+        "start_record": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "total_uncollapsed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "query",
+        "total",
+        "items",
+        "start_record",
+        "next_record_position",
+        "total_uncollapsed"
+      ],
+      "type": "object"
+    },
+    "TocDocument": {
+      "additionalProperties": false,
+      "description": "Gallica TOC payload preserving the upstream HTML or TEI representation.",
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/TocEntry"
+          },
+          "type": "array"
+        },
+        "format": {
+          "enum": [
+            "html",
+            "tei"
+          ]
+        },
+        "identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IdentityEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw": {
+          "type": "string"
+        },
+        "well_formed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "format",
+        "well_formed",
+        "entries",
+        "identity"
+      ],
+      "type": "object"
+    },
+    "TocEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "entry_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "level": {
+          "type": "integer"
+        },
+        "page_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "view": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "page_label",
+        "view",
+        "level",
+        "entry_id"
+      ],
+      "type": "object"
+    },
+    "failure": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "additionalProperties": false,
+          "properties": {
+            "message": {
+              "type": "string"
+            },
+            "not_before": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              ]
+            },
+            "reference": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "message",
+            "retryable",
+            "status",
+            "reference",
+            "not_before"
+          ],
+          "type": "object"
+        },
+        "ok": {
+          "const": false
+        }
+      },
+      "required": [
+        "ok",
+        "error"
+      ],
+      "type": "object"
+    },
+    "success": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "capabilities"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "search"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/SearchResults"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "categories"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/Categories"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "metadata"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/DocumentMetadata"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "page-count"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "additionalProperties": false,
+                "properties": {
+                  "ark": {
+                    "type": "string"
+                  },
+                  "page_count": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "ark",
+                  "page_count"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "pagination"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/Pagination"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "toc"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/TocDocument"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "iiif-manifest"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/IIIFPresentationManifest"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "iiif-info"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/IIIFImageInfo"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "text"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "additionalProperties": false,
+                "properties": {
+                  "ark": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "view": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "ark",
+                  "view",
+                  "text"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "evidence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "additionalProperties": false,
+                "properties": {
+                  "ark": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "items": {
+                      "$ref": "#/$defs/Evidence"
+                    },
+                    "type": "array"
+                  },
+                  "query": {
+                    "type": "string"
+                  },
+                  "view": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "ark",
+                  "view",
+                  "query",
+                  "evidence"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "years"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "additionalProperties": false,
+                "properties": {
+                  "ark": {
+                    "type": "string"
+                  },
+                  "years": {
+                    "items": {
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "ark",
+                  "years"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "issues"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "additionalProperties": false,
+                "properties": {
+                  "ark": {
+                    "type": "string"
+                  },
+                  "issues": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ark": {
+                          "type": "string"
+                        },
+                        "date": {
+                          "format": "date",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "ark"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "year": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "ark",
+                  "year",
+                  "issues"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "export"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/ExportReport"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "export-csv"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/ExportReport"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "corpus-status"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/CorpusStatusReport"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "command": {
+          "enum": [
+            "capabilities",
+            "search",
+            "categories",
+            "metadata",
+            "page-count",
+            "pagination",
+            "toc",
+            "iiif-manifest",
+            "iiif-info",
+            "text",
+            "evidence",
+            "years",
+            "issues",
+            "export",
+            "export-csv",
+            "corpus-status"
+          ]
+        },
+        "data": {},
+        "identity": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IdentityEvidence"
+            }
+          ]
+        },
+        "ok": {
+          "const": true
+        },
+        "provenance": {
+          "additionalProperties": false,
+          "properties": {
+            "gateway": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retrieved_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "sdk_version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "sdk_version",
+            "gateway",
+            "retrieved_at"
+          ],
+          "type": "object"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ok",
+        "command",
+        "data",
+        "identity",
+        "provenance",
+        "warnings"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/success"
+    },
+    {
+      "$ref": "#/$defs/failure"
+    }
+  ],
+  "title": "Output of the gallica command line"
+}

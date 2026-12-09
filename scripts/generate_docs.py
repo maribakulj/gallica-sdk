@@ -1,4 +1,5 @@
-"""Regenerate the capability sections of README.md and docs/capabilities.md.
+"""Regenerate the capability sections of README.md and docs/capabilities.md, the JSON
+Schema of the command line output and the MCP tool descriptors.
 
 Run ``python scripts/generate_docs.py`` after changing a public signature;
 ``--check`` fails when a generated section is out of date.
@@ -7,9 +8,10 @@ Run ``python scripts/generate_docs.py`` after changing a public signature;
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
-from gallica import capabilities
+from gallica import capabilities, cli
 from gallica.agent import CapabilitySpec
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,12 +65,33 @@ def _replace(text: str, block: str, *, path: Path) -> str:
     return text[:start] + block + text[end:]
 
 
+def _json(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+
+
+def _json_files() -> dict[Path, str]:
+    """Machine-readable descriptions generated from the code (roadmap G)."""
+    return {
+        ROOT / "docs" / "reference" / "cli-output.schema.json": _json(cli.output_schema()),
+        ROOT / "agent" / "mcp-tools.json": _json(cli.mcp_tools()),
+    }
+
+
 def update_documents(*, check: bool) -> tuple[Path, ...]:
     targets = {
         ROOT / "README.md": _readme_block(),
         ROOT / "docs" / "capabilities.md": _table_block(),
     }
     stale: list[Path] = []
+    for path, content in _json_files().items():
+        current = path.read_text(encoding="utf-8") if path.exists() else ""
+        if current == content:
+            continue
+        if check:
+            stale.append(path.relative_to(ROOT))
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
     for path, block in targets.items():
         current = path.read_text(encoding="utf-8")
         expected = _replace(current, block, path=path)
