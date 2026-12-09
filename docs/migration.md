@@ -55,9 +55,9 @@ Le transport ne réessaie plus les réponses 500 (déterministes sur la passerel
 
 ## Espacement des requêtes
 
-En 0.2, seuls le texte brut et les images de plus de 1000 px étaient espacés (12,5 s, compartiments `text` et `iiif_hd`) ; les autres services ne l'étaient pas. En 1.0, chaque service a son intervalle, toutes les requêtes passent par un intervalle global d'une seconde, et un limiteur unique est partagé par tout le processus (voir [`quotas.md`](quotas.md)). Un script qui enchaînait des centaines de notices ou d'ALTO sans pause sera plus lent : c'est voulu.
+En 0.2, seuls le texte brut et les images de plus de 1000 px étaient espacés (12,5 s, compartiments `text` et `iiif_hd`) ; les autres services ne l'étaient pas. En 1.0, chaque service a son intervalle, toutes les requêtes passent par un intervalle global, et un limiteur unique est partagé par tout le processus (voir [`quotas.md`](quotas.md)). Un script qui enchaînait des centaines de notices ou d'ALTO sans pause sera plus lent : c'est voulu.
 
-`Transport(intervals=...)` prend les nouveaux noms de compartiments (`global`, `search`, `text_document`, `text_view`, `alto`, `image_precomputed`). Les anciennes clés `default`, `text` et `iiif_hd` sont acceptées mais n'ont plus d'effet. Comme en 0.2, `intervals` remplace tous les intervalles ; il désactive en plus le budget d'octets des images. Pour ralentir sans rien perdre, passez `limiter=RateLimiter({**DEFAULT_INTERVALS, ...})`.
+`Transport(intervals=...)` prend les nouveaux noms de compartiments (`global`, `search`, `categories`, `document`, `text_document`, `text_view`, `alto`, `image_precomputed`, `iiif_image`, `iiif_info`, `iiif_manifest`, `iiif_alto`, voir [`quotas.md`](quotas.md)). Les anciennes clés `default`, `text` et `iiif_hd` sont acceptées mais n'ont plus d'effet. Comme en 0.2, `intervals` remplace tous les intervalles ; il désactive en plus le budget d'octets des images. Pour ralentir sans rien perdre, passez `limiter=RateLimiter({**DEFAULT_INTERVALS, ...})`.
 
 En 0.2, le SDK attendait aussi longtemps que `Retry-After` le demandait. En 1.0, au-delà de `max_retry_wait` (60 s par défaut), il n'attend pas et lève l'erreur.
 
