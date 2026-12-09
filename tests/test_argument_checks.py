@@ -7,7 +7,7 @@ from typing import Any, Self
 
 import httpx
 import pytest
-from test_gateway_fixtures import Replay
+from gateway_replay import Replay
 
 from gallica import Gallica, GallicaRateLimitError, Transport
 from gallica.cli import main

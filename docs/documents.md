@@ -11,6 +11,20 @@ with Gallica() as gallica:
 
 `gallica.document()` normalise l'ARK (forme nue, `ark:/12148/...` ou URL) et ne fait aucune requête. Un ARK mal formé lève `ValueError`.
 
+## Garder tout un lien Gallica : ResourceRef
+
+`gallica.document()` ne garde que le nom de l'ARK. Pour conserver ce que dit un lien (vue `f10`, plage `f1n10`, format `.item` ou `.texteBrut`, dates d'un périodique `/date1840`, paramètres), utilisez `ResourceRef` : la lecture est sans perte et `permalink()` rend le lien d'origine.
+
+```python
+from gallica import ResourceRef
+
+ref = ResourceRef.parse("https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item")
+ref.ark, ref.view, ref.suffix   # ("bpt6k5738219s", 10, ".item")
+ref.permalink()                 # "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item"
+```
+
+Le dernier caractère d'un nom d'ARK Gallica est un caractère de contrôle NOID calculé sur le reste du nom. `ResourceRef.parse()` le vérifie et refuse un ARK mal recopié (`ValueError`), sauf avec `verify_check_character=False`.
+
 ## Métadonnées
 
 ```python
@@ -22,6 +36,22 @@ print(metadata.ocr_quality)
 ```
 
 `DocumentMetadata.raw_xml` conserve la réponse OAIRecord originale.
+
+Au-delà du Dublin Core, la notice dit :
+
+| Champ | Source | Exemple (`bpt6k5738219s`) |
+|---|---|---|
+| `document_type` | `typedoc` | `monographie` |
+| `provenance` | `provenance` | `bnf.fr` (ou la bibliothèque partenaire) |
+| `datestamp` | `header/datestamp` : dernière modification de la notice | `2018-04-26` |
+| `first_indexation_date` | `first_indexation_date` : mise en ligne, telle que servie | `03/05/2010` |
+| `set_specs` | `header/setSpec` | `gallica:typedoc:monographies` |
+| `announced_views` | `dc:format` « Nombre total de vues : n » | `374` |
+| `catalogue_ark`, `catalogue_url` | `dc:relation` « Notice du catalogue » | `cb33539190h` |
+| `visibility_rights` | `visibility_rights` | `all` |
+| `indexing_mode`, `ocr_quality` | `mode_indexation`, `nqamoyen` (contrôlé entre 0 et 100) | `text`, `92.57` |
+
+Ces dates ne se confondent pas : `record.first("date")` est la date de publication (`dc:date`, telle que cataloguée), `first_indexation_date` la mise en ligne, `datestamp` la dernière modification de la notice. Le format de `first_indexation_date` diffère selon le service (`DD/MM/YYYY` observé dans OAIRecord, `YYYY/MM/DD` dans le SRU) : le SDK le rend tel quel, sans l'interpréter.
 
 ## Structure et pagination
 
@@ -42,12 +72,15 @@ print(pagination.has_toc)
 print(pagination.toc_location)
 
 for page in pagination.pages:
-    print(page.order, page.number, page.pagination_type, page.legend)
+    print(page.order, page.number, page.pagination_type, page.legend, page.width, page.height)
 ```
+
+`page.width` et `page.height` sont les dimensions en pixels de l'image de la vue (`image_width`, `image_height`) : ce sont les dimensions de référence, celles de la page ALTO et du canvas IIIF.
+
+La réponse est contrôlée : ordres de vue 1, 2, 3… sans répétition, dimensions positives, et autant de vues listées que `nbVueImages` en annonce (pour un document sans vue sonore). Un document uniquement sonore (`nbVueImages` 0, `nbVueAudio` > 0) est accepté. Les octets reçus sont conservés dans `pagination.raw_content`, le texte dans `pagination.raw_xml`.
 
 `Pagination` expose notamment les informations de navigation du document, le nombre de vues image/audio et, lorsqu'elles sont présentes, les étiquettes de pagination logique de chaque vue. `Document.page_count()` est volontairement une simple projection de `Pagination.image_views` : il n'existe pas un second contrat Pagination caché uniquement pour compter les pages.
 
-Le XML d'origine reste disponible dans `pagination.raw_xml`.
 
 ## Table des matières
 
@@ -74,6 +107,17 @@ elif toc.format == "tei":
 
 Le SDK ne force pas HTML et TEI dans un modèle commun potentiellement destructeur. Il ne répare pas non plus silencieusement un TEI mal formé : `toc.raw` conserve exactement la représentation reçue et `toc.well_formed` indique si cette représentation TEI est directement parsable. Cette distinction est nécessaire parce que le service public peut actuellement livrer un document explicitement TEI dont le XML n'est pas strictement bien formé.
 
+Pour une TEI bien formée, `toc.entries` donne les entrées (`TocEntry`) :
+
+```python
+for entry in toc.entries:
+    print(entry.level, entry.title, entry.page_label, entry.view)
+# 1 LA PLAGE D'ETRETAT 1 14
+# 1 UNE HISTOIRE DE PIANO 245 258
+```
+
+`page_label` est le numéro de page imprimé (le texte du renvoi) ; `view` la vue visée, lue dans le nom de l'image du renvoi (`FOREIGN (5738219/000014.TIF)` : vue 14). Les deux ne se confondent pas. `level` est la profondeur (`div0` : 1). L'identité est contrôlée : `text/@id` (`tdm.5738219`) et les renvois portent le numéro de l'ARK ; une table d'un autre document lève `GallicaIdentityError`.
+
 `pagination.has_toc` et `pagination.toc_location` permettent de savoir si le service Pagination signale une table des matières et à quelle vue elle est associée, sans télécharger le TOC lui-même.
 
 ## IIIF Presentation
@@ -87,6 +131,21 @@ print(manifest.canvas_count)   # nombre de vues décrites
 
 Le manifeste vient du service IIIF Presentation 3 de la passerelle. `manifest.version` est lu dans le `@context` et la structure du document (`"2"`, `"3"` ou `"unknown"`) ; un manifeste qui mélange les marqueurs des deux versions est rejeté avec `GallicaResponseError`. Le SDK ne convertit pas d'une version à l'autre : le JSON d'origine est dans `manifest.raw_json`.
 
+Pour un manifeste v3, `manifest.canvases` décrit chaque vue : `view` (lu dans l'id `…/f<n>/canvas`), `label`, `width`, `height` (ou `duration` pour une vue sonore) et `image_service`, le service IIIF Image de l'image peinte. Les canvas doivent être les vues 1, 2, 3… dans l'ordre, avec un id et une taille positive.
+
+### Droits et mention de source
+
+```python
+rights = manifest.rights
+print(rights.uri)           # http://rightsstatements.org/vocab/NoC-NC/1.0/
+print(rights.attribution)   # « Bibliothèque nationale de France, département … »
+print(rights.providers)     # ("BNF Gallica",)
+```
+
+`rights.uri` est la déclaration de droits du manifeste (RightsStatements.org ou Creative Commons) ; `rights.statement` la mention à afficher avec la ressource (`requiredStatement`) ; `rights.providers` le fournisseur. La notice OAI porte de son côté `metadata.record.values("rights")` (« domaine public »). Reprenez la mention de source dans toute réutilisation.
+
+**L'accès technique ne vaut pas autorisation de réutilisation** : un document consultable par l'API peut être soumis à des conditions (usage non commercial, par exemple). Lisez la déclaration de droits et les [conditions d'utilisation des API Gallica](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica).
+
 Un document à accès restreint lève `GallicaAccessError`.
 
 ## Texte du document entier
@@ -95,7 +154,7 @@ Un document à accès restreint lève `GallicaAccessError`.
 text = document.text()
 ```
 
-Les pages sont séparées par un saut de page (`\f`), mais le service saute les vues sans texte : le n-ième morceau n'est donc pas la n-ième vue. Tout le document arrive en une réponse, et ce service est espacé de 10,5 s (compartiment `text_document`). Pour le texte d'une vue précise, utilisez `Page.text()`.
+**Service déprécié par la BnF** : `document.text()` émet un `DeprecationWarning`. Les pages sont séparées par un saut de page (`\f`), mais le service saute les vues sans texte : le n-ième morceau n'est donc pas la n-ième vue, et ce texte ne peut être ni rattaché à des vues ni vérifié. Tout le document arrive en une réponse, et ce service est espacé de 11,1 s (compartiment `text_document`). Préférez `Page.text()` ou, pour un travail scientifique, `Page.alto()` : texte localisé, identifiable et daté.
 
 ## Recherche dans l'OCR
 
@@ -150,6 +209,24 @@ with Gallica() as gallica:
                 print(view, match.hpos, match.vpos, match.width, match.height)
 ```
 
+## Occurrences localisées : Evidence
+
+`Page.evidence(query)` localise chaque occurrence d'une recherche sur une vue et rend des objets vérifiables :
+
+```python
+page = gallica.document("bpt6k5738219s").page(10)
+for evidence in page.evidence("Etretat"):
+    print(evidence.region.iiif_region)   # 447,882,471,70 : pixels de l'image entière
+    print(evidence.image_url)            # URL IIIF de la région, dans les limites publiées
+    print(evidence.canvas_target)        # …/f10/canvas#xywh=447,882,471,70
+    print(evidence.permalink)            # https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item
+    print(evidence.alto_id, evidence.identity, evidence.retrieved_at)
+```
+
+Deux requêtes : ContentSearch avec positions, puis `info.json` pour la taille de l'image (aucune s'il n'y a pas d'occurrence). Les boîtes ContentSearch sont exprimées dans l'espace de la page (`p_width` × `p_height`) ; le SDK les ramène dans l'espace de l'image et **refuse** la conversion si les deux espaces n'ont pas le même rapport d'aspect (à 1 % près) : ils ne décriraient pas la même surface. `evidence.identity` vaut `verified` seulement si la recherche et `info.json` nomment tous deux la vue demandée.
+
+`Region` et `CoordinateSpace` (module `gallica.geometry`) servent aussi directement : une région connaît son espace, ne peut pas en sortir, et ne change d'espace que par `scaled_to()`.
+
 ## Pages
 
 ```python
@@ -192,7 +269,7 @@ jpeg = page.image(width=1000)          # largeur en pixels, hauteur proportionne
 png = page.image(width=600, fmt="png")
 ```
 
-1000 px est la largeur par défaut. Les images IIIF partagent un budget de 12 Mo par minute (80 % des 15 Mo publiés) : une série d'images en haute résolution ralentit d'elle-même (voir [`quotas.md`](quotas.md)).
+1000 px est la largeur par défaut. Les images IIIF partagent un budget de 13,5 Mo par minute (90 % des 15 Mo publiés) : une série d'images en haute résolution ralentit d'elle-même (voir [`quotas.md`](quotas.md)).
 
 ### Images précalculées
 

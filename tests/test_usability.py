@@ -19,6 +19,7 @@ def _record(ark: str) -> DublinCoreRecord:
 class FakePagedGallica(Gallica):
     def __init__(self) -> None:
         self.calls: list[tuple[int, int]] = []
+        self.strict = False
 
     def close(self) -> None:
         pass
@@ -29,6 +30,7 @@ class FakePagedGallica(Gallica):
         *,
         start_record: int = 1,
         maximum_records: int = 50,
+        collapsing: bool | None = None,
     ) -> SearchResults:
         self.calls.append((start_record, maximum_records))
         all_records = tuple(_record(f"bpt6k{i}") for i in range(1, 6))
@@ -46,9 +48,13 @@ def test_search_all_paginates_lazily_and_respects_limit() -> None:
 
 def test_search_all_stops_at_total() -> None:
     gallica = FakePagedGallica()
-    records = list(gallica.search_all("x", page_size=3))
+    walk = gallica.search_all("x", page_size=3)
+    records = list(walk)
     assert len(records) == 5
-    assert gallica.calls == [(1, 3), (4, 3)]
+    # Two pages, then the total is asked again.
+    assert gallica.calls == [(1, 3), (4, 3), (1, 1)]
+    assert walk.report is not None
+    assert (walk.report.status, walk.report.received, walk.report.total_at_end) == ("complete", 5, 5)
 
 
 def test_search_results_arks_and_jsonl(tmp_path: Path) -> None:

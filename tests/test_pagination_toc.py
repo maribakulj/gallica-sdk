@@ -3,7 +3,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from gallica import Gallica, GallicaResponseError
+from gallica import Gallica, GallicaIdentityError, GallicaResponseError
 
 
 class StaticTransport:
@@ -32,7 +32,9 @@ def _response(content: bytes, *, content_type: str = "application/xml") -> httpx
 
 def test_pagination_exposes_structure_and_logical_pages() -> None:
     xml = b"""<livre><structure><firstDisplayedPage>12</firstDisplayedPage><hasToc>true</hasToc><TocLocation>328</TocLocation><hasContent>true</hasContent><idUPN>NUMM-5738219</idUPN><nbVueImages>2</nbVueImages></structure><pages><page><numero>NP</numero><ordre>1</ordre><pagination_type>N</pagination_type></page><page><numero>I</numero><ordre>2</ordre><pagination_type>R</pagination_type><legend>Frontispice</legend></page></pages></livre>"""
-    gallica = Gallica(transport=StaticTransport({"/document/pagination/gallica/1.0.0/Pagination": _response(xml)}))  # type: ignore[arg-type]
+    gallica = Gallica(
+        transport=StaticTransport({"/document/pagination/gallica/1.0.0/Pagination": _response(xml)})
+    )  # type: ignore[arg-type]
     pagination = gallica.document("bpt6k1").pagination()
 
     assert pagination.image_views == 2
@@ -50,13 +52,17 @@ def test_pagination_exposes_structure_and_logical_pages() -> None:
 
 def test_pagination_rejects_invalid_page_order() -> None:
     xml = b"<livre><structure><nbVueImages>1</nbVueImages></structure><pages><page><ordre>zero</ordre></page></pages></livre>"
-    gallica = Gallica(transport=StaticTransport({"/document/pagination/gallica/1.0.0/Pagination": _response(xml)}))  # type: ignore[arg-type]
+    gallica = Gallica(
+        transport=StaticTransport({"/document/pagination/gallica/1.0.0/Pagination": _response(xml)})
+    )  # type: ignore[arg-type]
     with pytest.raises(GallicaResponseError, match="ordre"):
         gallica.document("bpt6k1").pagination()
 
 
 def test_toc_accepts_legacy_html() -> None:
-    response = _response(b"<!DOCTYPE html><html><body>table</body></html>", content_type="text/html")
+    response = _response(
+        b"<!DOCTYPE html><html><body>table</body></html>", content_type="text/html"
+    )
     gallica = Gallica(transport=StaticTransport({"/document/tdm/gallica/1.0.0/Toc": response}))  # type: ignore[arg-type]
     toc = gallica.document("bpt6k1").toc()
     assert toc.format == "html"
@@ -94,3 +100,88 @@ def test_toc_rejects_unexpected_xml() -> None:
     gallica = Gallica(transport=StaticTransport({"/document/tdm/gallica/1.0.0/Toc": response}))  # type: ignore[arg-type]
     with pytest.raises(GallicaResponseError, match="unexpected XML root"):
         gallica.document("bpt6k1").toc()
+
+
+def test_tei_toc_entries_point_to_views() -> None:
+    from pathlib import Path
+
+    from gallica.identity import IdentityStatus
+
+    body = (Path(__file__).resolve().parent / "fixtures" / "gateway" / "toc.xml").read_bytes()
+    gallica = Gallica(
+        transport=StaticTransport({"/document/tdm/gallica/1.0.0/Toc": _response(body)})
+    )  # type: ignore[arg-type]
+    toc = gallica.document("bpt6k5738219s").toc()
+    assert [(e.title, e.page_label, e.view, e.level, e.entry_id) for e in toc.entries] == [
+        ("LA PLAGE D'ETRETAT", "1", 14, 1, "int.000001"),
+        ("UNE HISTOIRE DE PIANO", "245", 258, 1, "int.000002"),
+    ]
+    assert toc.identity is not None and toc.identity.status is IdentityStatus.VERIFIED
+    other = Gallica(transport=StaticTransport({"/document/tdm/gallica/1.0.0/Toc": _response(body)}))  # type: ignore[arg-type]
+    with pytest.raises(GallicaIdentityError):
+        other.document("bpt6k1234567x").toc()
+
+
+def test_tei_toc_structure() -> None:
+    import xml.etree.ElementTree as ET
+
+    from gallica.formats.toc import TocFormatError, read_tei_toc
+
+    tei = ET.fromstring(
+        '<TEI.2><text id="tdm.12"><body><div0><table>'
+        '<row><cell><seg n="a">Partie <hi>I</hi></seg></cell></row>'
+        "<div1><table>"
+        '<row><cell><seg n="b">Chapitre</seg></cell><cell><xref from="FOREIGN (12/000003.TIF)">ii</xref></cell></row>'
+        '<row><cell><seg n="c"> </seg></cell><cell><xref from="FOREIGN (12/000004.TIF)">iii</xref></cell></row>'
+        '<row><cell><seg n="d">Sans lien lisible</seg></cell><cell><xref from="page 5">5</xref></cell></row>'
+        "</table></div1></table></div0></body></text></TEI.2>"
+    )
+    toc = read_tei_toc(tei)
+    assert toc.document_number == "12" and toc.target_numbers == ("12",)
+    assert [(e.title, e.view, e.level, e.page_label) for e in toc.entries] == [
+        ("Partie I", None, 1, None),
+        ("Chapitre", 3, 2, "ii"),
+        ("Sans lien lisible", None, 2, "5"),
+    ]
+    with pytest.raises(TocFormatError, match="view 0"):
+        read_tei_toc(
+            ET.fromstring('<TEI><row><seg>x</seg><xref from="FOREIGN (1/000000.TIF)"/></row></TEI>')
+        )
+
+
+def test_toc_identity() -> None:
+    from gallica.identity import IdentityStatus, toc_identity
+
+    assert toc_identity("5738219", ("5738219",), "bpt6k5738219s").status is IdentityStatus.VERIFIED
+    assert toc_identity("5738219", ("1",), "bpt6k5738219s").signals == (
+        "text/@id=tdm.5738219",
+        "xref=1",
+    )
+    assert toc_identity("1", (), "bpt6k5738219s").status is IdentityStatus.CONTRADICTED
+    assert toc_identity(None, (), "bpt6k5738219s").status is IdentityStatus.UNVERIFIABLE
+    assert toc_identity(None, ("2", "1", "2"), "bpt6k5738219s").signals == ("xref=1,2",)
+    assert toc_identity("1", ("1",), "cb344551004").status is IdentityStatus.UNVERIFIABLE
+
+
+def test_tei_toc_edges() -> None:
+    import xml.etree.ElementTree as ET
+
+    from gallica.formats.toc import TocFormatError, read_tei_toc
+
+    def toc(body: str) -> str:
+        return f"<TEI.2><text>{body}</text></TEI.2>"
+
+    row = '<row><cell><seg n="e1">{title}</seg></cell><cell><xref from="FOREIGN (1/{image}.TIF)">p</xref></cell></row>'
+    first = read_tei_toc(ET.fromstring(toc(row.format(title="Début", image="000001"))))
+    assert first.document_number is None
+    assert [(e.title, e.view, e.level, e.entry_id) for e in first.entries] == [
+        ("Début", 1, 1, "e1")
+    ]
+    nested = read_tei_toc(
+        ET.fromstring(toc("<div1>" + row.format(title="A", image="000002") + "</div1>"))
+    )
+    assert nested.entries[0].level == 2
+    with pytest.raises(TocFormatError, match="points to view 0"):
+        read_tei_toc(ET.fromstring(toc(row.format(title="Zéro", image="000000"))))
+    untitled = '<row><cell>sans titre</cell></row><row><cell><seg n="e2"> </seg></cell></row>'
+    assert read_tei_toc(ET.fromstring(toc(untitled))).entries == ()

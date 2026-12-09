@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
-import threading
 import time
 import unicodedata
-from collections import deque
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -30,18 +29,35 @@ from .exceptions import (
     GallicaResponseError,
     GallicaServerError,
 )
+from .limiting import LimiterBackend, MemoryLimiterBackend, Reservation
 from .quotas import image_bytes_for, intervals_for
 
 USER_AGENT = f"gallica-sdk/{__version__} (+https://github.com/maribakulj/gallica-sdk)"
+_APPLICATION_RE = re.compile(r"[!-~][ -~]{0,99}")
+
+#: One record per response (DEBUG) and per retry (WARNING); see docs/journalisation.md.
+#: The library adds no handler beyond :class:`logging.NullHandler`.
+logger = logging.getLogger("gallica")
+logger.addHandler(logging.NullHandler())
+
+
+def user_agent_for(application: str | None, base: str = USER_AGENT) -> str:
+    """``base`` followed by an optional application identifier (``mon-projet/1.2``)."""
+    if application is None:
+        return base
+    if not isinstance(application, str) or not _APPLICATION_RE.fullmatch(application):
+        raise ValueError("application must be 1 to 100 printable ASCII characters")
+    return f"{base} {application}"
+
 
 #: Default spacing, in seconds, between two requests of a bucket, derived from the
-#: quotas published by the BnF (:mod:`gallica.quotas`) with a safety share of 80 %.
+#: quotas published by the BnF (:mod:`gallica.quotas`) with a safety share of 90 %.
 #: ``global`` applies to every request; the other keys add a per-operation spacing.
 #: The ``document`` bucket (OAIRecord, Pagination, Toc, Issues, ContentSearch) has
 #: no published individual quota and is only spaced by ``global``.
 DEFAULT_INTERVALS: Mapping[str, float] = MappingProxyType(intervals_for())
 #: Default volume budget for IIIF Image transfers, in bytes per rolling minute
-#: (80 % of the published 15 MB, decimal units).
+#: (90 % of the published 15 MB, decimal units).
 DEFAULT_IMAGE_BYTES_PER_MINUTE = image_bytes_for()
 #: Buckets whose transferred volume counts against the image byte budget. Precomputed
 #: images are a separate service, paced by request count (``image_precomputed``).
@@ -49,7 +65,6 @@ IMAGE_BUCKETS = frozenset({"iiif_image"})
 DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 
 _RETRY_STATUSES = frozenset({429, 502, 503, 504})
-_BYTE_WINDOW_SECONDS = 60.0
 # Page markers are only trusted on error statuses: a successful page proxied by a
 # CDN may legitimately reference challenge scripts.
 _CHALLENGE_MARKERS = (
@@ -62,8 +77,22 @@ _CHALLENGE_MARKERS = (
 )
 _DELTA_SECONDS_RE = re.compile(r"^\d+(?:\.\d+)?$")
 _FRENCH_MONTHS = {
-    "janv": 1, "jan": 1, "fevr": 2, "fev": 2, "mars": 3, "mar": 3, "avr": 4, "mai": 5,
-    "juin": 6, "juil": 7, "aout": 8, "sept": 9, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+    "janv": 1,
+    "jan": 1,
+    "fevr": 2,
+    "fev": 2,
+    "mars": 3,
+    "mar": 3,
+    "avr": 4,
+    "mai": 5,
+    "juin": 6,
+    "juil": 7,
+    "aout": 8,
+    "sept": 9,
+    "sep": 9,
+    "oct": 10,
+    "nov": 11,
+    "dec": 12,
 }
 _LOCALIZED_DATE_RE = re.compile(
     r"(?P<day>\d{1,2})\s+(?P<month>[^\W\d_]+)\.?\s+(?P<year>\d{4})\s+"
@@ -84,8 +113,11 @@ class RateLimiter:
     Each request reserves the next free slot of the ``global`` bucket and of its own
     bucket, then sleeps until that slot. Image buckets additionally wait until the
     bytes transferred during the last minute fall under ``image_bytes_per_minute``.
-    The limiter only coordinates one Python process; it is a courtesy, not a quota
-    guarantee.
+
+    The state lives in a backend (:mod:`gallica.limiting`): in memory by default,
+    for the threads of one process; :class:`~gallica.limiting.SQLiteLimiterBackend`
+    shares it between the processes of one machine. ``clock`` is the clock of the
+    default memory backend; a backend given explicitly has its own.
     """
 
     def __init__(
@@ -95,6 +127,7 @@ class RateLimiter:
         image_bytes_per_minute: int | None = DEFAULT_IMAGE_BYTES_PER_MINUTE,
         clock: Callable[[], float] = time.monotonic,
         sleeper: Callable[[float], None] = time.sleep,
+        backend: LimiterBackend | None = None,
     ) -> None:
         selected = DEFAULT_INTERVALS if intervals is None else intervals
         for name, value in selected.items():
@@ -105,65 +138,53 @@ class RateLimiter:
             or image_bytes_per_minute < 1
         ):
             raise ValueError("image_bytes_per_minute must be a positive integer or None")
+        if backend is not None and clock is not time.monotonic:
+            raise ValueError("pass the clock to the backend, not to RateLimiter")
         self.intervals: dict[str, float] = dict(selected)
         self.image_bytes_per_minute = image_bytes_per_minute
-        self._clock = clock
+        self.backend: LimiterBackend = backend or MemoryLimiterBackend(clock=clock)
         self._sleep = sleeper
-        self._lock = threading.Lock()
-        self._next_free: dict[str, float] = {}
-        self._cooldown_until = 0.0
-        self._transfers: deque[tuple[float, int]] = deque()
 
-    def _byte_budget_ready(self, now: float) -> float:
-        budget = self.image_bytes_per_minute
-        if budget is None:
-            return now
-        while self._transfers and self._transfers[0][0] <= now - _BYTE_WINDOW_SECONDS:
-            self._transfers.popleft()
-        total = sum(size for _, size in self._transfers)
-        ready = now
-        for moment, size in self._transfers:
-            if total < budget:
-                break
-            total -= size
-            ready = moment + _BYTE_WINDOW_SECONDS
-        return ready
+    def _reserve(self, bucket: str) -> Reservation:
+        keys = ("global", bucket) if bucket != "global" else ("global",)
+        budget = self.image_bytes_per_minute if bucket in IMAGE_BUCKETS else None
+        return self.backend.reserve(keys, self.intervals, budget)
 
     def reserve(self, bucket: str) -> float:
         """Reserve the next slot for ``bucket`` and return the seconds to wait for it."""
-        keys = ("global", bucket) if bucket != "global" else ("global",)
-        with self._lock:
-            now = self._clock()
-            slot = max(now, self._cooldown_until)
-            for key in keys:
-                slot = max(slot, self._next_free.get(key, now))
-            if bucket in IMAGE_BUCKETS:
-                slot = max(slot, self._byte_budget_ready(now))
-            for key in keys:
-                interval = self.intervals.get(key, 0.0)
-                if interval > 0:
-                    self._next_free[key] = slot + interval
-            return slot - now
+        return self._reserve(bucket).wait
 
     def acquire(self, bucket: str) -> None:
-        """Block until a request of ``bucket`` may be sent."""
-        wait = self.reserve(bucket)
-        if wait > 0:
-            self._sleep(wait)
+        """Block until a request of ``bucket`` may be sent.
+
+        Admission is decided when the request leaves, not when its slot was
+        reserved: if a pause (:meth:`cooldown`) started while this request was
+        waiting for its slot, a new slot is reserved after the pause. No request
+        leaves during a pause.
+        """
+        while True:
+            reservation = self._reserve(bucket)
+            if reservation.wait > 0:
+                self._sleep(reservation.wait)
+            if self.backend.admitted(reservation.epoch):
+                return
 
     def cooldown(self, seconds: float) -> None:
-        """Delay every future request of this limiter by at least ``seconds``."""
+        """Delay every request of this limiter, including those already waiting,
+        by at least ``seconds``."""
         if not math.isfinite(seconds) or seconds < 0:
             raise ValueError("cooldown must be finite and >= 0")
-        with self._lock:
-            self._cooldown_until = max(self._cooldown_until, self._clock() + seconds)
+        self.backend.cooldown(seconds)
+
+    def pause_remaining(self) -> float:
+        """Return the seconds left in the current pause (0 when there is none)."""
+        return self.backend.pause_remaining()
 
     def record_transfer(self, bucket: str, size: int) -> None:
         """Count ``size`` transferred bytes against the image budget."""
         if bucket not in IMAGE_BUCKETS or size <= 0 or self.image_bytes_per_minute is None:
             return
-        with self._lock:
-            self._transfers.append((self._clock(), size))
+        self.backend.record_transfer(size)
 
 
 _SHARED_LIMITER = RateLimiter()
@@ -190,11 +211,7 @@ def _parse_retry_at(raw: str) -> datetime | None:
             return None
         name = _strip_accents(match["month"]).lower().rstrip(".")
         month = next(
-            (
-                _FRENCH_MONTHS[key]
-                for key in (name, name[:4], name[:3])
-                if key in _FRENCH_MONTHS
-            ),
+            (_FRENCH_MONTHS[key] for key in (name, name[:4], name[:3]) if key in _FRENCH_MONTHS),
             None,
         )
         if month is None:
@@ -304,6 +321,47 @@ def http_error(response: httpx.Response, *, retry_after: float | None = None) ->
     return error_class(message, status_code=status, url=url, reference=reference, detail=detail)
 
 
+def _log_response(response: httpx.Response, bucket: str, attempt: int, seconds: float) -> None:
+    if not logger.isEnabledFor(logging.DEBUG):
+        return
+    logger.debug(
+        "GET %s -> %s (%d bytes, %.3f s)",
+        response.request.url,
+        response.status_code,
+        len(response.content),
+        seconds,
+        extra={
+            "gallica_event": "response",
+            "gallica_url": str(response.request.url),
+            "gallica_bucket": bucket,
+            "gallica_status": response.status_code,
+            "gallica_bytes": len(response.content),
+            "gallica_seconds": round(seconds, 3),
+            "gallica_attempt": attempt + 1,
+        },
+    )
+
+
+def _log_retry(
+    url: str, bucket: str, attempt: int, status: int | None, delay: float, reason: str | None
+) -> None:
+    logger.warning(
+        "retrying %s after %s, in %.1f s (attempt %d)",
+        url,
+        status if status is not None else reason,
+        delay,
+        attempt + 2,
+        extra={
+            "gallica_event": "retry",
+            "gallica_url": url,
+            "gallica_bucket": bucket,
+            "gallica_status": status,
+            "gallica_delay": round(delay, 3),
+            "gallica_attempt": attempt + 2,
+        },
+    )
+
+
 class Transport:
     """Small synchronous HTTP transport with shared pacing and bounded retries.
 
@@ -329,6 +387,7 @@ class Transport:
         max_retry_wait: float = 60.0,
         max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
         user_agent: str = USER_AGENT,
+        application: str | None = None,
     ) -> None:
         if isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and > 0")
@@ -346,6 +405,9 @@ class Transport:
             raise ValueError("pass either limiter or intervals, not both")
         if not user_agent.strip():
             raise ValueError("user_agent must not be empty")
+        user_agent = user_agent_for(application, user_agent)
+        #: The ``User-Agent`` sent with every request of a client this transport built.
+        self.user_agent = user_agent
 
         if limiter is not None:
             self.limiter = limiter
@@ -441,15 +503,27 @@ class Transport:
     ) -> httpx.Response:
         """Send one paced GET request and return the successful response."""
         for attempt in range(self._retries + 1):
+            remaining = self.limiter.pause_remaining()
+            if remaining > self._max_retry_wait:
+                # The gateway asked every client to wait longer than this caller accepts.
+                raise GallicaRateLimitError(
+                    f"the gateway asked to wait {remaining:.0f} s more, beyond max_retry_wait",
+                    status_code=429,
+                    url=url,
+                    retry_after=remaining,
+                )
             self.limiter.acquire(bucket)
+            started = time.monotonic()
             try:
                 response = self._send(url, params, bucket)
-            except GallicaConnectionError:
+            except GallicaConnectionError as exc:
                 delay = min(self._backoff(attempt), self._max_retry_wait)
                 if attempt >= self._retries:
                     raise
+                _log_retry(url, bucket, attempt, None, delay, str(exc))
                 self._sleep(delay)
                 continue
+            _log_response(response, bucket, attempt, time.monotonic() - started)
 
             if response.is_success and not _is_challenge(response):
                 return response
@@ -459,11 +533,13 @@ class Transport:
             delay = self._retry_after(response, attempt)
             if delay > self._max_retry_wait or attempt >= self._retries:
                 if response.status_code == 429:
-                    # Give other clients of the limiter a bounded pause before failing.
-                    self.limiter.cooldown(min(delay, self._max_retry_wait))
+                    # The whole pause asked by the gateway applies to every client of
+                    # the limiter, even when this caller does not wait for it.
+                    self.limiter.cooldown(delay)
                 raise http_error(
                     response, retry_after=parse_retry_after(response.headers.get("Retry-After"))
                 )
+            _log_retry(url, bucket, attempt, response.status_code, delay, None)
             if response.status_code == 429:
                 # Every client sharing the limiter backs off, not only this one.
                 self.limiter.cooldown(delay)

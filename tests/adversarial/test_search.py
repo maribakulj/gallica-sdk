@@ -7,7 +7,7 @@ import pytest
 
 from gallica import GallicaError
 
-from ._support import client, known_defect
+from ._support import client
 
 
 def _sru(arks: list[str], total: int) -> bytes:
@@ -38,7 +38,6 @@ def test_control_distinct_pages_are_all_returned() -> None:
     assert arks == ["bpt6k1a", "bpt6k1b", "bpt6k1c", "bpt6k1d"]
 
 
-@known_defect("E2: duplicates are only compared with the previous page")
 def test_non_adjacent_repetition_is_detected() -> None:
     handler = _pages(
         {"1": ["bpt6k1a", "bpt6k1b"], "3": ["bpt6k1c", "bpt6k1d"], "5": ["bpt6k1a", "bpt6k1b"]}, 6

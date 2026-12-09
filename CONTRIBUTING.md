@@ -21,7 +21,20 @@ python scripts/generate_docs.py --check   # regenerate with: python scripts/gene
 pytest -m 'not live'
 ```
 
-Coverage must stay above the floor set in CI.
+Branch coverage must stay above 93 % in total and 95 % on each validation layer (`formats`, `identity`, `parsing`), as checked in CI by `scripts/check_coverage.py`. Layer contracts are checked by `lint-imports`.
+
+## Generative and mutation tests
+
+`tests/test_properties.py` (Hypothesis) feeds every parser random and mutated responses: each must return a valid model or its own typed error. `tests/adversarial/` holds one case per defect found by the audit, each now passing, next to control cases built on real gateway responses; a new defect is added there as `known_defect` (a strict `xfail`) until its fix lands.
+
+The pure layers (`gallica.formats`, `gallica.identity`, `gallica.ids`) are mutation-tested with mutmut, configured in `pyproject.toml`. Run it in an environment where `gallica` is **not** installed, since mutmut imports its own mutated copy:
+
+```bash
+python -m venv /tmp/mut && /tmp/mut/bin/pip install httpx pytest hypothesis "mutmut>=3.10,<4"
+/tmp/mut/bin/mutmut run && /tmp/mut/bin/mutmut results
+```
+
+The `mutation` workflow fails below 95 % of mutants detected. Mark a mutant `# pragma: no mutate` only when it cannot change behaviour (an equivalent mutant), never to raise the score.
 
 ## Tests against the gateway
 

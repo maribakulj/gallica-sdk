@@ -23,7 +23,7 @@
       "notes": [
         "Use limit to bound the number of records.",
         "page_size is at most 50.",
-        "Pages are requested as records are consumed; the SRU service is paced to about one request every 7.5 seconds (80 % of the published quota of 10 per minute)."
+        "Pages are requested as records are consumed; the SRU service is paced to about one request every 6.7 seconds (90 % of the published quota of 10 per minute)."
       ]
     },
     {

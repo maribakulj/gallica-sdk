@@ -10,6 +10,8 @@ from __future__ import annotations
 import inspect
 from typing import TypedDict
 
+from .routes import PATHS
+
 
 class ParameterSpec(TypedDict, total=False):
     name: str
@@ -29,15 +31,15 @@ class CapabilitySpec(TypedDict):
     constraints: tuple[str, ...]
 
 
-_SRU = "/recherche/sru/gallica/1.0.0/sru"
-_ISSUES = "/date/periodique/gallica/1.0.0/Issues"
-_PAGINATION = "/document/pagination/gallica/1.0.0/Pagination"
-_CONTENT_SEARCH = (
-    "/occurence/texte/gallica/1.0.0/ContentSearch",
-    "/position/texte/gallica/1.0.0/ContentSearch",
-)
-_IIIF_IMAGE = "/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{ark}/f{view}"
-_PRESENTATION = "/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/{ark}"
+_SRU = PATHS["sru"]
+_ISSUES = PATHS["issues"]
+_PAGINATION = PATHS["pagination"]
+_OAI_RECORD = PATHS["oai_record"]
+_ALTO = PATHS["alto"]
+_TEXT_VIEW = PATHS["text_view"]
+_CONTENT_SEARCH = (PATHS["content_search_occurrences"], PATHS["content_search_positions"])
+_IIIF_IMAGE = PATHS["iiif_image"]
+_PRESENTATION = PATHS["iiif_presentation"]
 
 # (id, call, description, gateway services, constraints)
 _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
@@ -56,7 +58,12 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "search", "Gallica.search", "Run one SRU (CQL) query and return one page of records.",
         (_SRU,),
-        ("maximum_records between 1 and 50", "an invalid query raises GallicaQueryError or a 500"),
+        (
+            "maximum_records between 1 and 50",
+            "an invalid query raises GallicaQueryError or a 500",
+            "each record carries its absolute position and its ARK (uri)",
+            "collapsing=False lists every record; total_uncollapsed gives that total",
+        ),
     ),
     (
         "search_all", "Gallica.search_all", "Iterate over every record of an SRU query.", (_SRU,),
@@ -64,11 +71,14 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
             "page_size between 1 and 50",
             "pages are requested lazily",
             "raises GallicaIncompleteResultsError if the service stops early",
+            "a record seen twice, or a total that changes, raises GallicaIncompleteResultsError",
+            "an exhaustive walk asks the total again at the end (one more request)",
+            "walk.report gives status, totals, times and anomalies once the walk ends",
         ),
     ),
     (
         "categories", "Gallica.categories", "Return refinement categories for an SRU query.",
-        ("/recherche/sru/gallica/1.0.0/categories",),
+        (PATHS["categories"],),
         ("counts are approximate", "the service returns at most 20 values per category"),
     ),
     (
@@ -77,7 +87,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "document_metadata", "Document.metadata", "Return the Dublin Core record of a document.",
-        ("/document/oaidc/gallica/1.0.0/OAIRecord",),
+        (_OAI_RECORD,),
         ("the raw XML is kept in raw_xml",),
     ),
     (
@@ -90,11 +100,11 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "document_toc", "Document.toc", "Return the table of contents (TEI or legacy HTML).",
-        ("/document/tdm/gallica/1.0.0/Toc",), ("the upstream representation is kept",),
+        (PATHS["toc"],), ("the upstream representation is kept",),
     ),
     (
         "document_text", "Document.text", "Return the plain OCR text of the whole document.",
-        ("/texte/brut/gallica/1.0.0/ark:/12148/{ark}.texteBrut",),
+        (PATHS["text_document"],),
         (
             "the whole document in one response; prefer Page.text per view",
             (
@@ -123,7 +133,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "page_text", "Page.text", "Return the plain OCR text of one view.",
-        ("/texte/brut/gallica/1.0.0/ark:/12148/{ark}/f{view}.texteBrut",),
+        (_TEXT_VIEW,),
         (
             "a view without text returns an empty string",
             (
@@ -134,12 +144,22 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "page_alto", "Page.alto", "Return the ALTO XML of one view, as bytes.",
-        ("/texte/ocr/gallica/1.0.0/RequestDigitalElement",),
+        (_ALTO,),
         ("a mislabelled ISO-8859-1 declaration is corrected", "the gateway answers a view without ALTO, or one that does not exist, with HTTP 500 (GallicaServerError, not retryable)"),
     ),
     (
         "page_iiif_alto", "Page.iiif_alto", "Return the ALTO published with the IIIF manifest, as bytes.",
         (f"{_PRESENTATION}/f{{view}}/alto.xml",), (),
+    ),
+    (
+        "page_evidence", "Page.evidence",
+        "Locate every occurrence of a query on one view, with its IIIF region and permalink.",
+        (PATHS["content_search_positions"], f"{_IIIF_IMAGE}/info.json"),
+        (
+            "two requests: ContentSearch positions, then info.json",
+            "boxes are scaled from the page space to the image; different aspect ratios raise",
+            "each Evidence carries the identity status of the responses",
+        ),
     ),
     (
         "page_iiif_info", "Page.iiif_info", "Return the IIIF Image info.json of one view.",
@@ -152,7 +172,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "page_precomputed_image", "Page.precomputed_image", "Return a precomputed image of one view.",
-        ("/image/gallica/1.0.0/ark:/12148/{ark}/f{view}.{size}",),
+        (PATHS["precomputed_image"],),
         ("size is thumbnail, lowres, medres or highres",),
     ),
     (
@@ -179,10 +199,10 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "corpus_fetch", "Corpus.fetch", "Download documents' artifacts into a directory, resumably.",
         (
-            "/document/oaidc/gallica/1.0.0/OAIRecord",
+            _OAI_RECORD,
             _PAGINATION,
-            "/texte/brut/gallica/1.0.0/ark:/12148/{ark}/f{view}.texteBrut",
-            "/texte/ocr/gallica/1.0.0/RequestDigitalElement",
+            _TEXT_VIEW,
+            _ALTO,
             f"{_IIIF_IMAGE}/full/{{width}},/0/default.jpg",
         ),
         (
@@ -192,6 +212,22 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
             "files are fsynced and journaled one by one; resume checks size and SHA-256",
             "service errors are recorded per artifact; other exceptions propagate",
             "one writer per directory",
+        ),
+    ),
+    (
+        "corpus_fetch_iter", "Corpus.fetch_iter",
+        "Like Corpus.fetch, yielding each document's result without keeping them.",
+        (
+            _OAI_RECORD,
+            _PAGINATION,
+            _TEXT_VIEW,
+            _ALTO,
+            f"{_IIIF_IMAGE}/full/{{width}},/0/default.jpg",
+        ),
+        (
+            "same artifacts, journal and resume as Corpus.fetch",
+            "memory does not grow with the corpus: the journal is indexed in SQLite",
+            "the directory stays locked until the iteration ends or the iterator is closed",
         ),
     ),
 )

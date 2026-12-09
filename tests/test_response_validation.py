@@ -5,6 +5,7 @@ from datetime import date
 
 import httpx
 import pytest
+from fake_images import jpeg, png
 
 from gallica import Gallica, GallicaResponseError
 
@@ -67,14 +68,38 @@ def test_image_rejects_html_success_payload() -> None:
 
 def test_image_rejects_unknown_non_image_payload() -> None:
     gallica = Gallica(transport=StaticTransport(_response(b"this is neither an image nor html")))  # type: ignore[arg-type]
-    with pytest.raises(GallicaResponseError, match="unexpected content type"):
+    with pytest.raises(GallicaResponseError, match="not an image"):
         gallica.document("bpt6k1").page(1).image()
 
 
-def test_image_accepts_jpeg_signature_without_content_type() -> None:
-    payload = b"\xff\xd8\xffpayload"
+def test_image_rejects_a_jpeg_signature_followed_by_anything() -> None:
+    gallica = Gallica(transport=StaticTransport(_response(b"\xff\xd8\xffpayload")))  # type: ignore[arg-type]
+    with pytest.raises(GallicaResponseError, match="not an image"):
+        gallica.document("bpt6k1").page(1).image()
+
+
+def test_image_accepts_a_well_formed_jpeg_without_content_type() -> None:
+    payload = jpeg(1000, 1500)
     gallica = Gallica(transport=StaticTransport(_response(payload)))  # type: ignore[arg-type]
     assert gallica.document("bpt6k1").page(1).image() == payload
+
+
+def test_image_scaled_down_to_the_published_limit_is_accepted() -> None:
+    payload = jpeg(893, 1500)  # 1252 px requested; the gateway caps each side at 1500 px
+    gallica = Gallica(transport=StaticTransport(_response(payload, content_type="image/jpeg")))  # type: ignore[arg-type]
+    assert gallica.document("bpt6k1").page(1).image(width=1252) == payload
+
+
+def test_image_format_must_be_supported() -> None:
+    gallica = Gallica(transport=StaticTransport(_response(jpeg(10, 10))))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="fmt must be one of"):
+        gallica.document("bpt6k1").page(1).image(fmt="tif")
+
+
+def test_precomputed_thumbnail_may_be_png() -> None:
+    payload = png(114, 192)
+    gallica = Gallica(transport=StaticTransport(_response(payload, content_type="image/png")))  # type: ignore[arg-type]
+    assert gallica.document("bpt6k1").page(1).precomputed_image("thumbnail") == payload
 
 
 def test_text_of_a_view_without_ocr_is_empty() -> None:
@@ -85,14 +110,15 @@ def test_text_of_a_view_without_ocr_is_empty() -> None:
 def test_text_rejects_an_html_page_instead_of_plain_text() -> None:
     payload = b"<html><body><p>Rappel de votre demande</p><p>OCR text</p></body></html>"
     gallica = Gallica(transport=StaticTransport(_response(payload, content_type="text/html; charset=utf-8")))  # type: ignore[arg-type]
-    with pytest.raises(GallicaResponseError, match="HTML page"):
+    with pytest.raises(GallicaResponseError, match="HTML page"), pytest.warns(DeprecationWarning):
         gallica.document("bpt6k1").text()
 
 
 def test_text_markup_becomes_plain_text_with_page_breaks() -> None:
     raw = "TITRE <br/><br/></BR>Premiere ligne <br/>seconde ligne <br/><br/>a < b <br/><br/></BR>"
     gallica = Gallica(transport=StaticTransport(_response(raw.encode(), content_type="text/plain")))  # type: ignore[arg-type]
-    assert gallica.document("bpt6k1").text() == "TITRE\fPremiere ligne\nseconde ligne\n\na < b"
+    with pytest.deprecated_call():
+        assert gallica.document("bpt6k1").text() == "TITRE\fPremiere ligne\nseconde ligne\n\na < b"
 
 
 def test_sru_rejects_html_root_even_with_http_200() -> None:

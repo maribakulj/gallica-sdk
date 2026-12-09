@@ -5,9 +5,14 @@ import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Literal
 
 from .ark import normalize_ark
+from .formats.iiif import IIIFCanvas, Rights
+from .formats.toc import TocEntry
+from .identity import IdentityEvidence
+from .routes import ARK_NAAN, CATALOGUE_BASE
 
 CATEGORY_CQL_FIELDS: dict[str, str] = {
     "provenance": "provenance",
@@ -27,6 +32,12 @@ class DublinCoreRecord:
     """A Dublin Core record preserving repeated values."""
 
     fields: Mapping[str, tuple[str, ...]]
+
+    def __post_init__(self) -> None:
+        # Copy into a read-only mapping of tuples: the record must not change when
+        # the mapping it was built from does.
+        frozen = {str(name): tuple(values) for name, values in self.fields.items()}
+        object.__setattr__(self, "fields", MappingProxyType(frozen))
 
     def values(self, name: str) -> tuple[str, ...]:
         return self.fields.get(name, ())
@@ -72,11 +83,60 @@ class DublinCoreRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class SearchRecord:
+    """One SRU result with what the service says about it besides Dublin Core."""
+
+    #: Absolute position in the result set, from 1 (``startRecord`` + rank in the page).
+    position: int
+    #: ``extraRecordData/uri``: the ARK name of the document, as the service gives it.
+    ark: str | None
+    dublin_core: DublinCoreRecord
+    #: ``extraRecordData`` as served (``typedoc``, ``provenance``, ``nqamoyen``,
+    #: ``firstIndexationDate``…); empty elements give ``""``.
+    extra: Mapping[str, str]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "extra", MappingProxyType(dict(self.extra)))
+
+    @property
+    def document_type(self) -> str | None:
+        """``typedoc`` (``monographie``, ``periodique``, ``cartes``, ``image``…)."""
+        return self.extra.get("typedoc") or None
+
+    @property
+    def ocr_quality(self) -> float | None:
+        """``nqamoyen``: mean OCR quality estimated by the BnF, 0 to 100."""
+        raw = self.extra.get("nqamoyen")
+        return float(raw) if raw else None
+
+    @property
+    def first_indexation_date(self) -> str | None:
+        """``firstIndexationDate`` as served (``YYYY/MM/DD``): when it went online."""
+        return self.extra.get("firstIndexationDate") or None
+
+
+@dataclass(frozen=True, slots=True)
 class SearchResults:
     query: str
     total: int
     records: tuple[DublinCoreRecord, ...]
     raw_xml: str
+    #: The records with their position, ARK and extra data (same order as ``records``).
+    items: tuple[SearchRecord, ...] = ()
+    #: ``startRecord`` of the request.
+    start_record: int = 1
+    #: ``nextRecordPosition``: ``None`` on the last page.
+    next_record_position: int | None = None
+    #: ``numberOfRecordsDecollapser``: the total before grouping (see ``collapsing``).
+    total_uncollapsed: int | None = None
+
+    def __post_init__(self) -> None:
+        if not self.items and self.records:
+            items = tuple(
+                SearchRecord(position=self.start_record + rank, ark=None, dublin_core=record, extra={})
+                for rank, record in enumerate(self.records)
+            )
+            object.__setattr__(self, "items", items)
 
     def __iter__(self) -> Iterator[DublinCoreRecord]:
         return iter(self.records)
@@ -145,6 +205,31 @@ class DocumentMetadata:
     indexing_mode: str | None
     ocr_quality: float | None
     raw_xml: str
+    #: Whether the response names the requested resource (see :mod:`gallica.identity`).
+    identity: IdentityEvidence | None = None
+    #: ``header/datestamp``: last change of the record (``YYYY-MM-DD``).
+    datestamp: str | None = None
+    #: ``header/setSpec`` values (``gallica:typedoc:monographies``, themes…).
+    set_specs: tuple[str, ...] = ()
+    #: ``typedoc``: ``monographie``, ``periodique``, ``image``, ``carte``…
+    document_type: str | None = None
+    #: ``provenance``: ``bnf.fr`` or the partner library.
+    provenance: str | None = None
+    #: ``first_indexation_date`` as served (observed ``DD/MM/YYYY``): when it went online.
+    first_indexation_date: str | None = None
+    #: Number of views announced by ``dc:format`` (« Nombre total de vues : n »).
+    announced_views: int | None = None
+    #: ARK of the catalogue record (``dc:relation`` « Notice du catalogue »), e.g. ``cb33539190h``.
+    catalogue_ark: str | None = None
+    #: ``visibility_rights`` (``all`` for documents open to everyone).
+    visibility_rights: str | None = None
+
+    @property
+    def catalogue_url(self) -> str | None:
+        """The record in the BnF catalogue, when the metadata name it."""
+        if self.catalogue_ark is None:
+            return None
+        return f"{CATALOGUE_BASE}/ark:/{ARK_NAAN}/{self.catalogue_ark}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +240,9 @@ class PaginationPage:
     order: int
     pagination_type: str | None
     legend: str | None = None
+    #: Size of the view's image in pixels (``image_width``, ``image_height``).
+    width: int | None = None
+    height: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,6 +258,10 @@ class Pagination:
     audio_views: int | None
     pages: tuple[PaginationPage, ...]
     raw_xml: str
+    #: Whether the response names the requested resource (see :mod:`gallica.identity`).
+    identity: IdentityEvidence | None = None
+    #: The response body exactly as received (``raw_xml`` is its decoded text).
+    raw_content: bytes = b""
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,6 +271,10 @@ class TocDocument:
     format: Literal["html", "tei"]
     raw: str
     well_formed: bool | None
+    #: Entries of a well-formed TEI table, in order (empty for HTML).
+    entries: tuple[TocEntry, ...] = ()
+    #: Whether the table names the requested document (see :mod:`gallica.identity`).
+    identity: IdentityEvidence | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +286,12 @@ class IIIFPresentationManifest:
     context: tuple[str, ...]
     canvas_count: int | None
     raw_json: str
+    #: Whether the response names the requested resource (see :mod:`gallica.identity`).
+    identity: IdentityEvidence | None = None
+    #: Canvases of a v3 manifest, in order (empty for v2).
+    canvases: tuple[IIIFCanvas, ...] = ()
+    #: ``rights``, ``requiredStatement`` and ``provider`` of a v3 manifest.
+    rights: Rights | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +306,8 @@ class IIIFImageInfo:
     width: int
     height: int
     raw_json: str
+    #: Whether the response names the requested resource (see :mod:`gallica.identity`).
+    identity: IdentityEvidence | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,6 +359,8 @@ class ContentSearchResults:
     total: int
     items: tuple[ContentSearchItem, ...]
     raw_xml: str
+    #: Whether the response names the requested resource (see :mod:`gallica.identity`).
+    identity: IdentityEvidence | None = None
 
     def __iter__(self) -> Iterator[ContentSearchItem]:
         return iter(self.items)

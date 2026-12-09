@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 
 import httpx
+from fake_alto import alto as fake_alto
+from fake_images import jpeg as fake_jpeg
 
 from gallica import Gallica
 from gallica.ark import ark_uri, normalize_ark
@@ -25,11 +27,12 @@ class FakeTransport:
             xml = b'''<results xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/"><notice><record><metadata><oai_dc:dc><dc:title>Example title</dc:title><dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6k5738219s</dc:identifier></oai_dc:dc></metadata></record></notice><mode_indexation>OCR</mode_indexation><nqamoyen>92.57</nqamoyen></results>'''
             return httpx.Response(200, content=xml, request=request)
         if url.endswith("/RequestDigitalElement"):
-            return httpx.Response(200, content=b"<alto/>", request=request)
+            return httpx.Response(200, content=fake_alto(int(request.url.params["Deb"])), request=request)
         if url.endswith("/info.json"):
             return httpx.Response(200, content=json.dumps({"width": 10784, "height": 7200}).encode(), headers={"Content-Type": "application/json"}, request=request)
         if "/image/v3/" in url:
-            return httpx.Response(200, content=b"\xff\xd8\xffjpeg", headers={"Content-Type": "image/jpeg"}, request=request)
+            width = int(url.split("/full/")[1].split(",")[0])
+            return httpx.Response(200, content=fake_jpeg(min(width, 1500), 1000), headers={"Content-Type": "image/jpeg"}, request=request)
         if url.endswith("/sru"):
             xml = b'''<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/"><srw:numberOfRecords>12</srw:numberOfRecords><srw:records><srw:record><srw:recordData><oai_dc:dc><dc:title>Verdun</dc:title><dc:creator>Auteur</dc:creator><dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6k123</dc:identifier></oai_dc:dc></srw:recordData></srw:record></srw:records></srw:searchRetrieveResponse>'''
             return httpx.Response(200, content=xml, request=request)
@@ -57,12 +60,12 @@ def test_document_and_page_vertical_slice() -> None:
     assert doc.page_count() == 374
 
     page = doc.page(3)
-    assert page.alto() == b"<alto/>"
+    assert page.alto() == fake_alto(3)
     info = page.iiif_info()
     assert info.width == 10784
     assert info.height == 7200
     assert info.version == "unknown"
-    assert page.image() == b"\xff\xd8\xffjpeg"
+    assert page.image() == fake_jpeg(1000, 1000)
 
     image_call = next(call for call in transport.calls if "/image/v3/" in call[0] and not call[0].endswith("info.json"))
     assert "/full/1000,/0/default.jpg" in image_call[0]

@@ -32,10 +32,23 @@
           passerelle d'API BnF (openapi.bnf.fr)
 ```
 
-- `routes.py` construit les adresses de chaque service de la passerelle.
+- `routes.py` est la seule source de la disposition de la passerelle : chemins de chaque service (`PATHS`), permaliens `gallica.bnf.fr` et adresses du catalogue. Un test refuse ces adresses ailleurs dans le code.
 - `transport.py` espace les requêtes par service (avec un budget d'octets pour les images IIIF), réessaie les erreurs de connexion et les statuts 429, 502, 503 et 504, et convertit toute erreur en sous-classe de `GallicaError`.
 - `parsing.py` valide et convertit les réponses ; `models.py` définit les objets renvoyés.
 - `corpus.py` ajoute ce qu'exige un traitement long : écriture atomique, journal, reprise vérifiée, verrou de répertoire, erreurs isolées par artefact.
+
+### Couches
+
+Les dépendances entre modules sont des contrats, vérifiés en CI par `lint-imports` (configuration `[tool.importlinter]` de `pyproject.toml`) :
+
+| Contrat | Modules | Ne dépendent pas de |
+|---|---|---|
+| Couches pures | `formats`, `identity`, `geometry`, `ids`, `ark`, `models`, `parsing`, `search`, `quotas`, `routes`, `exceptions`, `logs` | `httpx`, `transport`, `client`, `document`, `periodical`, `corpus`, `agent`, `cli` |
+| Lecteurs de formats | `formats` | aucun autre module du paquet |
+| Transport | `transport` | modèles, formats, identité, client et au-dessus |
+| Ligne de commande | tout le reste | `cli` |
+
+Les couches pures se testent sans réseau ni faux client ; ce sont elles que vise le test de mutation (voir CONTRIBUTING).
 
 ## Non-objectifs
 

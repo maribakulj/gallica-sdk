@@ -7,8 +7,6 @@ import pytest
 
 from gallica import GallicaRateLimitError, RateLimiter, Transport
 
-from ._support import known_defect
-
 
 class Clock:
     def __init__(self) -> None:
@@ -27,23 +25,25 @@ class Clock:
 
 def test_control_a_new_request_waits_for_the_pause() -> None:
     clock = Clock()
-    limiter = RateLimiter({"global": 1.0}, image_bytes_per_minute=None, clock=clock, sleeper=clock.sleep)
+    limiter = RateLimiter(
+        {"global": 1.0}, image_bytes_per_minute=None, clock=clock, sleeper=clock.sleep
+    )
     limiter.cooldown(30.0)
     limiter.acquire("search")
     assert clock.now >= 30.0
 
 
-@known_defect("B3: a slot reserved before the pause is sent during the pause")
 def test_a_request_already_waiting_does_not_leave_during_the_pause() -> None:
     clock = Clock()
-    limiter = RateLimiter({"global": 1.0}, image_bytes_per_minute=None, clock=clock, sleeper=clock.sleep)
+    limiter = RateLimiter(
+        {"global": 1.0}, image_bytes_per_minute=None, clock=clock, sleeper=clock.sleep
+    )
     limiter.acquire("search")  # slot 0, no wait
     clock.on_first_sleep.append(limiter)
     limiter.acquire("search")  # slot 1: the pause starts while it waits
     assert clock.now >= 30.0
 
 
-@known_defect("B3: a Retry-After longer than max_retry_wait shortens the shared pause")
 def test_the_whole_retry_after_is_applied_to_the_shared_pause() -> None:
     clock = Clock()
     limiter = RateLimiter({}, image_bytes_per_minute=None, clock=clock, sleeper=clock.sleep)

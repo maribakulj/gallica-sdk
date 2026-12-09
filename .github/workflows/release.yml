@@ -29,6 +29,7 @@ jobs:
       - run: python -m pip install -e '.[dev]'
       - run: ruff check src tests scripts examples
       - run: mypy src/gallica
+      - run: lint-imports
       - run: python scripts/generate_docs.py --check
       - run: pytest -m 'not live'
 
@@ -69,6 +70,16 @@ jobs:
             "$env_dir/bin/gallica" capabilities > /dev/null
             rm -rf "$env_dir"
           done
+      - name: Audit the runtime dependencies and write the SBOM
+        run: |
+          mkdir sbom
+          scripts/audit_dependencies.sh dist/*.whl "sbom/gallica-sdk-${{ steps.meta.outputs.version }}.cdx.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sbom
+          path: sbom/*
+          if-no-files-found: error
+          retention-days: 90
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: dist
@@ -122,6 +133,10 @@ jobs:
         with:
           name: dist
           path: dist
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: sbom
+          path: sbom
       - name: Create the GitHub release with the changelog section
         env:
           GH_TOKEN: ${{ github.token }}
@@ -129,4 +144,4 @@ jobs:
         run: |
           awk -v v="$VERSION" '$0 ~ "^## " v " " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
           test -s notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$VERSION" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* sbom/* --verify-tag --title "$VERSION" --notes-file notes.md

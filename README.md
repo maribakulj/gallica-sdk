@@ -54,7 +54,7 @@ print(len(report.successes), "téléchargés,", len(report.skipped), "déjà pr�
 
 ## Une passerelle partagée : le SDK ralentit pour vous
 
-Le SDK espace lui-même ses requêtes d'après les [quotas publiés par la BnF](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica), dont il n'utilise que 80 % : un plafond global, un intervalle par opération et un budget d'octets par minute pour les images IIIF. Les pauses sont partagées par tous les clients d'un même processus, y compris entre fils d'exécution. Les erreurs passagères (connexion, 429, 502, 503, 504) sont réessayées un nombre limité de fois, en respectant `Retry-After`.
+Le SDK espace lui-même ses requêtes d'après les [quotas publiés par la BnF](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica), dont il n'utilise que 90 % : un plafond global, un intervalle par opération et un budget d'octets par minute pour les images IIIF. Les pauses sont partagées par tous les clients d'un même processus, y compris entre fils d'exécution. Les erreurs passagères (connexion, 429, 502, 503, 504) sont réessayées un nombre limité de fois, en respectant `Retry-After`.
 
 Conséquence : un corpus de quelques centaines de pages prend des minutes, pas des secondes. C'est voulu. Détails : [`docs/quotas.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/quotas.md).
 
@@ -84,7 +84,7 @@ gallica iiif-info bpt6k5738219s 10
 gallica capabilities
 ```
 
-Sortie JSON. Guide : [`docs/cli.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/cli.md).
+Une enveloppe JSON par appel (`ok`, `data`, `identity`, `provenance`, `warnings`, ou `error`), codes de sortie documentés. Guide : [`docs/cli.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/cli.md).
 
 ## Pour les programmes et les agents
 
@@ -99,8 +99,8 @@ L'API publique est ce qu'exporte `gallica` (`gallica.__all__`). Elle suit le ver
 Gallica.document(ark) -> Document
 Gallica.periodical(ark) -> Periodical
 Gallica.corpus(arks) -> Corpus
-Gallica.search(query, *, start_record=1, maximum_records=50) -> SearchResults
-Gallica.search_all(query, *, limit=None, page_size=50) -> Iterator[DublinCoreRecord]
+Gallica.search(query, *, start_record=1, maximum_records=50, collapsing=None) -> SearchResults
+Gallica.search_all(query, *, limit=None, page_size=50, collapsing=None) -> SearchWalk
 Gallica.categories(query) -> Categories
 Document.page(number) -> Page
 Document.metadata() -> DocumentMetadata
@@ -114,6 +114,7 @@ Document.iiif_manifest() -> IIIFPresentationManifest
 Page.text() -> str
 Page.alto() -> bytes
 Page.iiif_alto() -> bytes
+Page.evidence(query) -> tuple[Evidence, ...]
 Page.iiif_info() -> IIIFImageInfo
 Page.image(*, width=1000, fmt='jpg') -> bytes
 Page.precomputed_image(size='thumbnail') -> bytes
@@ -123,6 +124,7 @@ Periodical.issues(year) -> tuple[tuple[date, Document], ...]
 Periodical.issues_on(when) -> tuple[Document, ...]
 Periodical.issue(when) -> Document | None
 Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport
+Corpus.fetch_iter(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> Iterator[CorpusItemResult]
 ```
 <!-- END GENERATED: canonical-capabilities -->
 
@@ -145,11 +147,13 @@ Trois notebooks sont exécutés chaque semaine contre la passerelle (workflow `l
 - [`docs/corpus.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/corpus.md) : corpus et reprise ;
 - [`docs/quotas.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/quotas.md) : espacement des requêtes et nouvelles tentatives ;
 - [`docs/errors.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/errors.md) : erreurs ;
+- [`docs/identite.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/identite.md) : identité des réponses, mode strict ;
 - [`docs/cli.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/cli.md) : ligne de commande ;
+- [`docs/journalisation.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/journalisation.md) : User-Agent et journal ;
 - [`docs/agents.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/agents.md) et [`docs/capabilities.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/capabilities.md) : description des opérations ;
 - [`docs/public-api.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/public-api.md) : API publique et compatibilité ;
 - [`docs/migration.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/migration.md) : passer à 1.0 ;
-- [`docs/architecture.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/architecture.md) : organisation du code ;
+- [`docs/architecture.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/architecture.md) et [`docs/adr/`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/adr/README.md) : organisation du code et décisions ;
 - [`docs/releasing.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/releasing.md) et [`docs/repository-governance.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/repository-governance.md) : publication et règles du dépôt.
 
 ## Développement

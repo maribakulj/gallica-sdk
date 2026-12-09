@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+import math
 import re
 import threading
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable, Iterator
-from datetime import date, timedelta
+from collections.abc import Iterable
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal, Self, cast
 
 import httpx
@@ -15,13 +18,39 @@ from .agent import capabilities as capability_contracts
 from .ark import normalize_ark
 from .corpus import Corpus
 from .document import Document
-from .exceptions import GallicaError, GallicaIncompleteResultsError, GallicaResponseError
+from .exceptions import (
+    GallicaError,
+    GallicaIdentityError,
+    GallicaResponseError,
+)
+from .formats.alto import AltoFormatError, AltoPage, read_alto
+from .formats.iiif import IIIFCanvas, IIIFFormatError, Rights, read_canvas, read_rights
+from .formats.image import IIIF_FORMATS, ImageFormat, ImageFormatError, read_image_header
+from .formats.text import TextFormatError, decode_text
+from .formats.toc import TeiToc, TocFormatError, read_tei_toc
+from .geometry import (
+    CoordinateSpace,
+    Evidence,
+    GeometryError,
+    Region,
+)
+from .identity import (
+    IdentityEvidence,
+    IdentityStatus,
+    alto_identity,
+    content_search_identity,
+    image_info_identity,
+    issues_identity,
+    manifest_identity,
+    pagination_identity,
+    record_identity,
+    toc_identity,
+)
 from .models import (
     Categories,
     CategoryValue,
     ContentSearchResults,
     DocumentMetadata,
-    DublinCoreRecord,
     IIIFImageInfo,
     IIIFPresentationManifest,
     Pagination,
@@ -30,6 +59,7 @@ from .models import (
 )
 from .parsing import (
     fix_declared_encoding,
+    oai_header_identifier,
     parse_content_search,
     parse_oai_record,
     parse_pagination,
@@ -37,7 +67,9 @@ from .parsing import (
     plain_text,
 )
 from .periodical import Periodical
-from .routes import GATEWAY_URL, PRECOMPUTED_SIZES, PrecomputedSize, Routes
+from .quotas import IIIF_MAX_SIDE
+from .routes import GATEWAY_URL, PRECOMPUTED_SIZES, PrecomputedSize, Routes, permalink
+from .search import SearchWalk
 from .transport import Transport
 
 
@@ -92,48 +124,96 @@ def _validate_categories(response: httpx.Response, *, query: str) -> Categories:
     return Categories(query=query, values=tuple(values), raw_json=response.text)
 
 
-def _validate_alto(response: httpx.Response) -> bytes:
+def _validate_alto(response: httpx.Response) -> tuple[bytes, AltoPage]:
     _reject_html(response, service="ALTO")
     content = fix_declared_encoding(response.content)
     try:
-        root = ET.fromstring(content)
-    except ET.ParseError as exc:
-        raise GallicaResponseError("ALTO response is not valid XML") from exc
-    if _local_name(root.tag).lower() != "alto":
-        raise GallicaResponseError(
-            f"ALTO response has unexpected root {_local_name(root.tag)!r}"
-        )
-    return content
+        page = read_alto(content)
+    except AltoFormatError as exc:
+        message = str(exc)
+        if message.startswith("unexpected root"):
+            message = f"has {message}"
+        elif message == "not valid XML":
+            message = "is not valid XML"
+        raise GallicaResponseError(f"ALTO response {message}") from exc
+    return content, page
 
 
-def _validate_image(response: httpx.Response) -> bytes:
+def _canvas_ids(manifest: IIIFPresentationManifest) -> tuple[str, ...]:
+    """Return the ``id`` of every canvas (``@id`` for v2)."""
+    if manifest.version == "3":
+        return tuple(canvas.id for canvas in manifest.canvases)
+    if manifest.version != "2":
+        return ()
+    payload = json.loads(manifest.raw_json)
+    canvases = [c for s in payload.get("sequences", []) for c in s.get("canvases", [])]
+    return tuple(str(c.get("@id", "")) for c in canvases if isinstance(c, dict))
+
+
+def _check_content_search_geometry(results: ContentSearchResults) -> None:
+    """Scores must be finite and boxes inside their page when its size is given."""
+    for item in results.items:
+        if item.score is not None and not math.isfinite(item.score):
+            raise GallicaResponseError("ContentSearch score is not a finite number")
+        for match in item.matches:
+            if min(match.hpos, match.vpos, match.width, match.height) < 0:
+                raise GallicaResponseError(f"ContentSearch box {match.alto_id} has negative values")
+            if item.page_width is not None and match.hpos + match.width > item.page_width:
+                raise GallicaResponseError(f"ContentSearch box {match.alto_id} lies outside the page")
+            if item.page_height is not None and match.vpos + match.height > item.page_height:
+                raise GallicaResponseError(f"ContentSearch box {match.alto_id} lies outside the page")
+
+
+def _validate_image(
+    response: httpx.Response,
+    *,
+    service: str,
+    expected_format: ImageFormat | None = None,
+    requested_width: int | None = None,
+) -> bytes:
+    """Return the image bytes once their own headers prove they are what was asked.
+
+    The content type is not trusted: the signature, the header carrying the
+    dimensions and the end of the stream are read (without decoding the image).
+    For an IIIF ``w,`` request, the width must be the one requested, unless the
+    gateway scaled the image down to its published 1500 px per side.
+    """
     content = response.content
     if not content:
-        raise GallicaResponseError("IIIF image response is empty")
-    _reject_html(response, service="IIIF image")
-    content_type = response.headers.get("Content-Type", "").lower()
-    if content_type.startswith("image/"):
-        return content
-    signatures = (
-        b"\xff\xd8\xff",
-        b"\x89PNG\r\n\x1a\n",
-        b"GIF87a",
-        b"GIF89a",
-        b"RIFF",
-        b"\x00\x00\x00\x0cjP  \r\n\x87\n",
-    )
-    if any(content.startswith(signature) for signature in signatures):
-        return content
-    raise GallicaResponseError(
-        f"IIIF image response has unexpected content type {content_type or '<missing>'!r}"
-    )
+        raise GallicaResponseError(f"{service} response is empty")
+    _reject_html(response, service=service)
+    try:
+        header = read_image_header(content)
+    except ImageFormatError as exc:
+        content_type = response.headers.get("Content-Type", "") or "<missing>"
+        raise GallicaResponseError(
+            f"{service} response is not an image ({exc}; content type {content_type!r})"
+        ) from exc
+    if not header.complete:
+        raise GallicaResponseError(f"{service} response is a truncated {header.format.upper()}")
+    if expected_format is not None and header.format != expected_format:
+        raise GallicaResponseError(
+            f"{service} returned {header.format.upper()} instead of {expected_format.upper()}"
+        )
+    if requested_width is not None and abs(header.width - requested_width) > 1:
+        longest = max(header.width, header.height)
+        scaled_down = header.width < requested_width and abs(longest - IIIF_MAX_SIDE) <= 1
+        if not scaled_down:
+            raise GallicaResponseError(
+                f"{service} returned an image {header.width} px wide instead of {requested_width}"
+            )
+    return content
 
 
 def _validate_text(response: httpx.Response) -> str:
     """Return plain text; an empty body means the view has no OCR text."""
-    if _looks_like_html(response.content):
-        raise GallicaResponseError("plain OCR text request returned an HTML page")
-    return plain_text(response.text)
+    if not response.content:
+        return ""
+    try:
+        decoded = decode_text(response.content, response.headers.get("Content-Type"))
+    except TextFormatError as exc:
+        raise GallicaResponseError(f"plain OCR text request did not return text: {exc}") from exc
+    return plain_text(decoded.text)
 
 
 def _looks_like_tei(content: bytes) -> bool:
@@ -148,26 +228,28 @@ def _decoded_xml(content: bytes) -> str:
         return content.decode("latin-1")
 
 
-def _validate_toc(response: httpx.Response) -> TocDocument:
+def _validate_toc(response: httpx.Response) -> tuple[TocDocument, TeiToc | None]:
     if not response.content.strip():
         raise GallicaResponseError("Toc response is empty")
     if _looks_like_html(response.content):
-        return TocDocument(format="html", raw=response.text, well_formed=None)
+        return TocDocument(format="html", raw=response.text, well_formed=None), None
 
     content = fix_declared_encoding(response.content)
     looks_tei = _looks_like_tei(content)
     try:
         root = ET.fromstring(content)
-    except ET.ParseError as exc:
+    except (ET.ParseError, LookupError, ValueError) as exc:
         if looks_tei:
-            return TocDocument(format="tei", raw=_decoded_xml(content), well_formed=False)
+            return TocDocument(format="tei", raw=_decoded_xml(content), well_formed=False), None
         raise GallicaResponseError("Toc response is neither recognizable HTML nor TEI") from exc
 
-    if _local_name(root.tag) not in {"TEI.2", "TEI"}:
-        raise GallicaResponseError(
-            f"Toc response has unexpected XML root {_local_name(root.tag)!r}"
-        )
-    return TocDocument(format="tei", raw=_decoded_xml(content), well_formed=True)
+    try:
+        toc = read_tei_toc(root)
+    except TocFormatError as exc:
+        raise GallicaResponseError(f"Toc response: {exc}") from exc
+    return TocDocument(
+        format="tei", raw=_decoded_xml(content), well_formed=True, entries=toc.entries
+    ), toc
 
 
 def _iiif_contexts(raw_context: object) -> tuple[str, ...]:
@@ -234,6 +316,8 @@ def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifes
 
     identifier: str | None
     canvas_count: int | None
+    canvases: tuple[IIIFCanvas, ...] = ()
+    rights: Rights | None = None
     if version == "2":
         raw_identifier = manifest.get("@id")
         if not isinstance(raw_identifier, str) or not raw_identifier:
@@ -246,10 +330,10 @@ def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifes
         for index, sequence in enumerate(sequences):
             if not isinstance(sequence, dict):
                 raise GallicaResponseError(f"IIIF Presentation v2 sequence {index} is not an object")
-            canvases = sequence.get("canvases")
-            if not isinstance(canvases, list):
+            v2_canvases = sequence.get("canvases")
+            if not isinstance(v2_canvases, list):
                 raise GallicaResponseError(f"IIIF Presentation v2 sequence {index} lacks canvases")
-            canvas_count += len(canvases)
+            canvas_count += len(v2_canvases)
     elif version == "3":
         raw_identifier = manifest.get("id")
         if not isinstance(raw_identifier, str) or not raw_identifier:
@@ -258,6 +342,14 @@ def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifes
         items = manifest.get("items")
         if not isinstance(items, list):
             raise GallicaResponseError("IIIF Presentation v3 manifest lacks an items array")
+        try:
+            canvases = tuple(read_canvas(index, item) for index, item in enumerate(items))
+            rights = read_rights(manifest)
+        except IIIFFormatError as exc:
+            raise GallicaResponseError(f"IIIF Presentation v3 {exc}") from exc
+        views = [canvas.view for canvas in canvases]
+        if all(view is not None for view in views) and views != list(range(1, len(views) + 1)):
+            raise GallicaResponseError("IIIF Presentation v3 canvases are not views 1, 2, 3… in order")
         canvas_count = len(items)
     else:
         raw_identifier = manifest.get("id", manifest.get("@id"))
@@ -274,6 +366,8 @@ def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifes
         context=contexts,
         canvas_count=canvas_count,
         raw_json=response.text,
+        canvases=canvases,
+        rights=rights,
     )
 
 
@@ -387,9 +481,18 @@ class Gallica:
         *,
         transport: Transport | None = None,
         base_url: str = GATEWAY_URL,
+        strict: bool = False,
+        application: str | None = None,
     ) -> None:
+        if not isinstance(strict, bool):
+            raise TypeError("strict must be a boolean")
+        if transport is not None and application is not None:
+            raise ValueError("pass application to the Transport you give, not to Gallica")
         self._routes = Routes(base_url)
-        self._transport = transport or Transport()
+        #: In strict mode, a response that does not say which resource it describes
+        #: is refused (:class:`~gallica.GallicaIdentityError`).
+        self.strict = strict
+        self._transport = transport or Transport(application=application)
         self._issues_cache: dict[tuple[str, int], tuple[tuple[date, str], ...]] = {}
         self._issues_cache_lock = threading.Lock()
 
@@ -426,22 +529,30 @@ class Gallica:
         *,
         start_record: int = 1,
         maximum_records: int = 50,
+        collapsing: bool | None = None,
     ) -> SearchResults:
+        """One page of SRU results.
+
+        ``collapsing`` is the gateway's grouping of results (volumes of a set under
+        one record): ``None`` keeps the service default, ``False`` lists every
+        record. ``total_uncollapsed`` gives the total without grouping.
+        """
         check_text("query", query)
         start_record = check_int("start_record", start_record)
         maximum_records = check_int("maximum_records", maximum_records, maximum=50)
-        response = self._transport.get(
-            self._routes.sru,
-            params={
-                "operation": "searchRetrieve",
-                "version": "1.2",
-                "query": query,
-                "startRecord": str(start_record),
-                "maximumRecords": str(maximum_records),
-            },
-            bucket="search",
-        )
-        return parse_sru(response.content, fallback_query=query)
+        if collapsing is not None and not isinstance(collapsing, bool):
+            raise TypeError("collapsing must be a boolean or None")
+        params = {
+            "operation": "searchRetrieve",
+            "version": "1.2",
+            "query": query,
+            "startRecord": str(start_record),
+            "maximumRecords": str(maximum_records),
+        }
+        if collapsing is not None:
+            params["collapsing"] = "true" if collapsing else "false"
+        response = self._transport.get(self._routes.sru, params=params, bucket="search")
+        return parse_sru(response.content, fallback_query=query, start_record=start_record)
 
     def categories(self, query: str) -> Categories:
         """Return Categories refinements for an SRU/CQL query."""
@@ -459,61 +570,37 @@ class Gallica:
         *,
         limit: int | None = None,
         page_size: int = 50,
-    ) -> Iterator[DublinCoreRecord]:
+        collapsing: bool | None = None,
+    ) -> SearchWalk:
+        """Iterate over every record of an SRU query, page by page, lazily.
+
+        The walk checks that the service keeps its word (same total, contiguous
+        pages, no record twice, no early end) and raises
+        :class:`GallicaIncompleteResultsError` otherwise. After the last page of an
+        exhaustive walk the total is asked again; ``walk.report`` gives the outcome.
+        """
         check_text("query", query)
         limit = check_optional_int("limit", limit)
         page_size = check_int("page_size", page_size, maximum=50)
-        return self._search_all(query, limit=limit, page_size=page_size)
+        if collapsing is not None and not isinstance(collapsing, bool):
+            raise TypeError("collapsing must be a boolean or None")
 
-    def _search_all(
-        self, query: str, *, limit: int | None, page_size: int
-    ) -> Iterator[DublinCoreRecord]:
-        yielded = 0
-        start_record = 1
-        announced: int | None = None
-        previous: set[str] = set()
-        while True:
-            requested = page_size if limit is None else min(page_size, limit - yielded)
-            if requested <= 0:
-                return
-            page = self.search(query, start_record=start_record, maximum_records=requested)
-            if announced is None:
-                announced = page.total
-            expected = announced if limit is None else min(limit, announced)
-            if page.total != announced:
-                raise GallicaIncompleteResultsError(
-                    f"SRU total changed from {announced} to {page.total} during the traversal",
-                    expected=expected,
-                    received=yielded,
-                )
-            if not page.records:
-                if yielded < expected:
-                    raise GallicaIncompleteResultsError(
-                        f"SRU announced {announced} records but stopped after {yielded}",
-                        expected=expected,
-                        received=yielded,
-                    )
-                return
-            # A record of the previous page coming back means the pages overlap (or the
-            # same page was served twice). Identical records within one page are kept:
-            # the service returned them for distinct positions.
-            keys = {repr(sorted(record.fields.items())) for record in page.records}
-            if keys & previous:
-                raise GallicaIncompleteResultsError(
-                    f"SRU returned a record of the previous page (startRecord={start_record}); "
-                    "pages overlap, so results would be duplicated or missing",
-                    expected=expected,
-                    received=yielded,
-                )
-            previous = keys
-            for record in page.records:
-                yield record
-                yielded += 1
-                if limit is not None and yielded >= limit:
-                    return
-            start_record += len(page.records)
-            if start_record > announced:
-                return
+        def fetch(start_record: int, maximum_records: int) -> SearchResults:
+            return self.search(
+                query,
+                start_record=start_record,
+                maximum_records=maximum_records,
+                collapsing=collapsing,
+            )
+
+        return SearchWalk(
+            fetch,
+            query=query,
+            collapsing=collapsing,
+            limit=limit,
+            page_size=page_size,
+            strict=self.strict,
+        )
 
     @staticmethod
     def _ark_param(ark: str) -> str:
@@ -524,7 +611,11 @@ class Gallica:
         response = self._transport.get(
             self._routes.oai_record, params={"ark": self._ark_param(normalized)}, bucket="document"
         )
-        return parse_oai_record(response.content, ark=normalized)
+        metadata = parse_oai_record(response.content, ark=normalized)
+        evidence = record_identity(
+            oai_header_identifier(response.content), metadata.record.gallica_arks, normalized
+        )
+        return replace(metadata, identity=self._accept(evidence, f"OAIRecord of {normalized}"))
 
     def _pagination(self, ark: str) -> Pagination:
         response = self._transport.get(
@@ -532,7 +623,10 @@ class Gallica:
         )
         if _looks_like_html(response.content):
             raise GallicaResponseError("Pagination returned HTML instead of XML")
-        return parse_pagination(response.content)
+        pagination = parse_pagination(response.content)
+        normalized = normalize_ark(ark)
+        evidence = pagination_identity(pagination.digital_id, normalized)
+        return replace(pagination, identity=self._accept(evidence, f"Pagination of {normalized}"))
 
     def _page_count(self, ark: str) -> int:
         return self._pagination(ark).image_views
@@ -541,14 +635,22 @@ class Gallica:
         response = self._transport.get(
             self._routes.toc, params={"ark": self._ark_param(ark)}, bucket="document"
         )
-        return _validate_toc(response)
+        document, toc = _validate_toc(response)
+        if toc is None:
+            return document
+        normalized = normalize_ark(ark)
+        evidence = toc_identity(toc.document_number, toc.target_numbers, normalized)
+        return replace(document, identity=self._accept(evidence, f"Toc of {normalized}"))
 
     def _iiif_manifest(self, ark: str) -> IIIFPresentationManifest:
         response = self._transport.get(
             f"{self._routes.iiif_presentation(normalize_ark(ark))}/manifest.json",
             bucket="iiif_manifest",
         )
-        return _validate_iiif_manifest(response)
+        manifest = _validate_iiif_manifest(response)
+        normalized = normalize_ark(ark)
+        evidence = manifest_identity(manifest.identifier, _canvas_ids(manifest), normalized)
+        return replace(manifest, identity=self._accept(evidence, f"manifest of {normalized}"))
 
     def _text(self, ark: str, *, view: int | None = None) -> str:
         normalized = normalize_ark(ark)
@@ -581,7 +683,13 @@ class Gallica:
         if start_result is not None:
             params["startResult"] = str(start_result)
         response = self._transport.get(url, params=params, bucket="document")
-        return parse_content_search(response.content, fallback_query=query)
+        results = parse_content_search(response.content, fallback_query=query)
+        _check_content_search_geometry(results)
+        if page is None:
+            return results
+        evidence = content_search_identity(tuple(item.page_id for item in results.items), page)
+        what = f"ContentSearch of {normalize_ark(ark)} view {page}"
+        return replace(results, identity=self._accept(evidence, what))
 
     def _alto(self, ark: str, view: int) -> bytes:
         if view < 1:
@@ -591,7 +699,7 @@ class Gallica:
             params={"O": normalize_ark(ark), "E": "ALTO", "Deb": str(view)},
             bucket="alto",
         )
-        return _validate_alto(response)
+        return self._checked_alto(response, normalize_ark(ark), view)
 
     def _iiif_alto(self, ark: str, view: int) -> bytes:
         if view < 1:
@@ -600,7 +708,13 @@ class Gallica:
             f"{self._routes.iiif_presentation(normalize_ark(ark))}/f{view}/alto.xml",
             bucket="iiif_alto",
         )
-        return _validate_alto(response)
+        return self._checked_alto(response, normalize_ark(ark), view)
+
+    def _checked_alto(self, response: httpx.Response, ark: str, view: int) -> bytes:
+        content, page = _validate_alto(response)
+        evidence = alto_identity(page.alto_id, page.file_name, page.page_id, ark, view)
+        self._accept(evidence, f"ALTO of {ark} view {view}")
+        return content
 
     def _issues_root(self, ark: str, year: int | None) -> ET.Element:
         params = {"ark": f"{self._ark_param(ark)}/date"}
@@ -609,12 +723,17 @@ class Gallica:
         response = self._transport.get(self._routes.issues, params=params, bucket="document")
         try:
             root = ET.fromstring(response.content)
-        except ET.ParseError as exc:
+        except (ET.ParseError, LookupError, ValueError) as exc:
             raise GallicaResponseError("Issues response is not valid XML") from exc
         if _local_name(root.tag) not in {"issues", "results"}:
             raise GallicaResponseError(
                 f"Issues response has unexpected root {_local_name(root.tag)!r}"
             )
+        normalized = normalize_ark(ark)
+        evidence = issues_identity(
+            root.attrib.get("parentArk"), root.attrib.get("date"), normalized, year
+        )
+        self._accept(evidence, f"Issues of {normalized}" + ("" if year is None else f" for {year}"))
         return root
 
     def _issue_years(self, ark: str) -> tuple[int, ...]:
@@ -683,7 +802,78 @@ class Gallica:
             f"{self._routes.iiif_image(normalize_ark(ark), view)}/info.json",
             bucket="iiif_info",
         )
-        return _validate_iiif_info(response)
+        info = _validate_iiif_info(response)
+        normalized = normalize_ark(ark)
+        evidence = image_info_identity(info.identifier, normalized, view)
+        return replace(info, identity=self._accept(evidence, f"info.json of {normalized} view {view}"))
+
+    def _evidence(self, ark: str, view: int, query: str) -> tuple[Evidence, ...]:
+        """Locate ``query`` on one view: ContentSearch positions, then ``info.json``."""
+        normalized = normalize_ark(ark)
+        results = self._content_search(normalized, query, page=view)
+        boxes = [(item, match) for item in results.items for match in item.matches]
+        if not boxes:
+            return ()
+        info = self._iiif_info(normalized, view)
+        if info.width is None or info.height is None:
+            raise GallicaResponseError(f"info.json of view {view} gives no image size")
+        image = CoordinateSpace(info.width, info.height)
+        statuses = {
+            evidence.status
+            for evidence in (results.identity, info.identity)
+            if evidence is not None
+        }
+        status = (
+            IdentityStatus.VERIFIED
+            if statuses == {IdentityStatus.VERIFIED}
+            else IdentityStatus.UNVERIFIABLE
+        )
+        retrieved_at = datetime.now(UTC).isoformat(timespec="seconds")
+        found: list[Evidence] = []
+        for item, match in boxes:
+            if item.page_width is None or item.page_height is None:
+                raise GallicaResponseError("ContentSearch gives boxes without the page size")
+            try:
+                page = CoordinateSpace(item.page_width, item.page_height)
+                box = Region(match.hpos, match.vpos, match.width, match.height, page)
+                region = box.scaled_to(image)
+            except GeometryError as exc:
+                raise GallicaResponseError(f"ContentSearch box {match.alto_id}: {exc}") from exc
+            found.append(
+                Evidence(
+                    ark=normalized,
+                    view=view,
+                    region=region,
+                    alto_id=match.alto_id,
+                    query=query,
+                    permalink=permalink(normalized, view),
+                    image_url=(
+                        f"{self._routes.iiif_image(normalized, view)}/{region.iiif_region}/"
+                        f"{region.iiif_size}/0/default.jpg"
+                    ),
+                    canvas_target=(
+                        f"{self._routes.iiif_presentation(normalized)}/f{view}/canvas"
+                        f"#{region.fragment}"
+                    ),
+                    identity=status,
+                    retrieved_at=retrieved_at,
+                )
+            )
+        return tuple(found)
+
+    def _accept(self, evidence: IdentityEvidence, what: str) -> IdentityEvidence:
+        """Refuse a contradicted identity, and an unverifiable one in strict mode."""
+        signals = ", ".join(evidence.signals) or "no identifier"
+        if evidence.status is IdentityStatus.CONTRADICTED:
+            raise GallicaIdentityError(
+                f"{what}: the response is about another resource ({signals})", evidence=evidence
+            )
+        if evidence.status is IdentityStatus.UNVERIFIABLE and self.strict:
+            raise GallicaIdentityError(
+                f"{what}: the response does not say which resource it describes (strict mode)",
+                evidence=evidence,
+            )
+        return evidence
 
     def _image(
         self,
@@ -697,11 +887,16 @@ class Gallica:
         width = check_int("width", width)
         if not isinstance(fmt, str):
             raise TypeError(f"fmt must be a string, not {type(fmt).__name__}")
-        if not re.fullmatch(r"[A-Za-z0-9]+", fmt):
-            raise ValueError("invalid IIIF image format")
+        if fmt not in IIIF_FORMATS:
+            raise ValueError(f"fmt must be one of {', '.join(IIIF_FORMATS)}")
         url = f"{self._routes.iiif_image(normalize_ark(ark), view)}/full/{width},/0/default.{fmt}"
         response = self._transport.get(url, bucket="iiif_image")
-        return _validate_image(response)
+        return _validate_image(
+            response,
+            service="IIIF image",
+            expected_format=IIIF_FORMATS[fmt],
+            requested_width=width,
+        )
 
     def _precomputed_image(self, ark: str, view: int, size: PrecomputedSize) -> bytes:
         if view < 1:
@@ -712,4 +907,4 @@ class Gallica:
             self._routes.precomputed_image(normalize_ark(ark), view, size),
             bucket="image_precomputed",
         )
-        return _validate_image(response)
+        return _validate_image(response, service="precomputed image")

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from test_gateway_fixtures import Replay, _key
+from gateway_replay import Replay, _key
 
 from gallica import Transport
 
@@ -28,9 +28,9 @@ def test_example_runs_offline(
 ) -> None:
     replay = Replay()
 
-    def offline_transport() -> Transport:
+    def offline_transport(*, application: str | None = None) -> Transport:
         client = httpx.Client(transport=httpx.MockTransport(replay))
-        return Transport(client=client, intervals={}, sleeper=lambda _: None)
+        return Transport(client=client, intervals={}, sleeper=lambda _: None, application=application)
 
     monkeypatch.setattr("gallica.client.Transport", offline_transport)
     monkeypatch.chdir(tmp_path)

@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 import pytest
+from fake_alto import alto as fake_alto
 
 from gallica import DEFAULT_INTERVALS, Gallica, quotas
 from gallica.transport import DEFAULT_IMAGE_BYTES_PER_MINUTE
@@ -48,13 +49,13 @@ def test_published_table_is_read_only() -> None:
 
 
 @pytest.mark.parametrize("bucket", sorted(PUBLISHED))
-def test_default_pacing_never_exceeds_eighty_percent_of_a_published_quota(bucket: str) -> None:
+def test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota(bucket: str) -> None:
     requests_per_minute = 60.0 / DEFAULT_INTERVALS[bucket]
-    assert requests_per_minute <= PUBLISHED[bucket] * 0.8 + 1e-9
+    assert requests_per_minute <= PUBLISHED[bucket] * 0.9 + 1e-9
 
 
 def test_image_byte_budget_uses_decimal_megabytes() -> None:
-    assert DEFAULT_IMAGE_BYTES_PER_MINUTE == 12_000_000
+    assert DEFAULT_IMAGE_BYTES_PER_MINUTE == 13_500_000
     assert DEFAULT_IMAGE_BYTES_PER_MINUTE < 15_000_000 < 15 * 1024 * 1024
 
 
@@ -103,11 +104,7 @@ def _xml(body: bytes, content_type: str = "application/xml") -> httpx.Response:
 
 
 def test_iiif_presentation_resources_use_their_own_envelopes() -> None:
-    alto = (
-        b'<?xml version="1.0" encoding="UTF-8"?>'
-        b'<alto xmlns="http://bibnum.bnf.fr/ns/alto_prod"><Layout/></alto>'
-    )
-    transport = RecordingTransport(_xml(alto))
+    transport = RecordingTransport(_xml(fake_alto(10)))
     gallica = Gallica(transport=transport)  # type: ignore[arg-type]
     gallica.document("bpt6k5738219s").page(10).iiif_alto()
     gallica.document("bpt6k5738219s").page(10).alto()

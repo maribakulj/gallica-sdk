@@ -4,38 +4,52 @@ Toutes les requêtes passent par un transport partagé (`Transport`) qui espace 
 
 ## Quotas publiés et intervalles par défaut
 
-La BnF publie les quotas des API Gallica de la passerelle sur la page [Conditions d'utilisation et quotas des API Gallica](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica). Le SDK les reprend tels quels dans `gallica.quotas` (relevé du 9 décembre 2026) et en déduit son espacement : il n'en utilise que **80 %**, pour deux raisons publiées par la BnF elle-même :
+La BnF publie les quotas des API Gallica de la passerelle sur la page [Conditions d'utilisation et quotas des API Gallica](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica). Le SDK les reprend tels quels dans `gallica.quotas` (relevé du 9 décembre 2026) et en déduit son espacement : il n'en utilise que **90 %**, pour deux raisons publiées par la BnF elle-même :
 
 - le plafond global est **commun à l'adresse IP publique** : tous les programmes d'un laboratoire ou d'une bibliothèque derrière la même adresse partagent la même enveloppe ;
 - les compteurs de la passerelle peuvent s'actualiser avec un léger décalage.
 
-Chaque requête réserve un créneau dans le compartiment `global` et dans le compartiment de son opération, puis attend ce créneau. L'intervalle vaut `60 / (quota publié × 0,8)` secondes.
+Chaque requête réserve un créneau dans le compartiment `global` et dans le compartiment de son opération, puis attend ce créneau. L'intervalle vaut `60 / (quota publié × 0,9)` secondes. La marge de 10 % couvre le décalage des compteurs et la requête de plus qu'un espacement régulier peut placer dans une fenêtre d'une minute, tout en laissant 15 requêtes par minute aux autres utilisateurs de l'adresse IP.
 
 | Compartiment | Opérations | Quota publié (requêtes/min/IP) | Intervalle par défaut |
 |---|---|---:|---:|
-| `global` | toutes les requêtes | 150 | 0,5 s |
-| `search` | SRU | 10 | 7,5 s |
-| `categories` | Categories | 10 | 7,5 s |
+| `global` | toutes les requêtes | 150 | 0,44 s |
+| `search` | SRU | 10 | 6,67 s |
+| `categories` | Categories | 10 | 6,67 s |
 | `document` | notice (OAIRecord), pagination, table des matières, fascicules, ContentSearch | aucun quota propre | `global` seulement |
-| `text_document` | texte brut d'un document entier (service déprécié) | 6 | 12,5 s |
-| `text_view` | texte brut d'une vue | 20 | 3,75 s |
-| `alto` | ALTO (`RequestDigitalElement`) | 6 | 12,5 s |
-| `image_precomputed` | images précalculées (les quatre tailles partagent l'enveloppe) | 50 | 1,5 s |
-| `iiif_image` | IIIF Image, transformation | 100 | 0,75 s |
-| `iiif_info` | IIIF Image, `info.json` | 100 | 0,75 s |
-| `iiif_manifest` | IIIF Presentation, `manifest.json` | 5 | 15 s |
-| `iiif_alto` | IIIF Presentation, `f{vue}/alto.xml` | 5 | 15 s |
-| `iiif_toc`, `iiif_supplementing`, `iiif_olr`, `iiif_epub`, `iiif_daisy` | autres ressources IIIF Presentation (chacune son enveloppe) | 5 | 15 s |
+| `text_document` | texte brut d'un document entier (service déprécié) | 6 | 11,1 s |
+| `text_view` | texte brut d'une vue | 20 | 3,33 s |
+| `alto` | ALTO (`RequestDigitalElement`) | 6 | 11,1 s |
+| `image_precomputed` | images précalculées (les quatre tailles partagent l'enveloppe) | 50 | 1,33 s |
+| `iiif_image` | IIIF Image, transformation | 100 | 0,67 s |
+| `iiif_info` | IIIF Image, `info.json` | 100 | 0,67 s |
+| `iiif_manifest` | IIIF Presentation, `manifest.json` | 5 | 13,3 s |
+| `iiif_alto` | IIIF Presentation, `f{vue}/alto.xml` | 5 | 13,3 s |
+| `iiif_toc`, `iiif_supplementing`, `iiif_olr`, `iiif_epub`, `iiif_daisy` | autres ressources IIIF Presentation (chacune son enveloppe) | 5 | 13,3 s |
 
-IIIF Image a en plus un plafond de volume : **15 Mo par minute**, en unités décimales (15 000 000 octets). Le SDK s'accorde 12 000 000 octets par minute glissante.
+IIIF Image a en plus un plafond de volume : **15 Mo par minute**, en unités décimales (15 000 000 octets). Le SDK s'accorde 13 500 000 octets par minute glissante.
 
 Ces valeurs sont dans `gallica.DEFAULT_INTERVALS`. Pour une autre marge, `gallica.quotas.intervals_for(share)` et `gallica.quotas.image_bytes_for(share)` recalculent tout à partir des quotas publiés (voir plus bas). Un corpus de 300 vues avec texte et ALTO demande plus d'une heure : c'est voulu, la passerelle est partagée.
 
 La BnF rappelle que les collectes massives relèvent d'autres dispositifs (entrepôts OAI-PMH, jeux de données, accompagnement des projets) et qu'on peut lui écrire à `api@bnf.fr`.
 
-## Un limiteur par processus
+## Un limiteur partagé
 
-Par défaut, tous les clients `Gallica()` d'un même processus partagent le même limiteur (`gallica.shared_rate_limiter()`), y compris entre fils d'exécution. Ouvrir plusieurs clients ou plusieurs fils ne va donc pas plus vite. Le limiteur ne coordonne pas plusieurs processus : lancer dix scripts en parallèle multiplie le débit par dix, ce qu'il faut éviter.
+Par défaut, tous les clients `Gallica()` d'un même processus partagent le même limiteur (`gallica.shared_rate_limiter()`), y compris entre fils d'exécution. Ouvrir plusieurs clients ou plusieurs fils ne va donc pas plus vite.
+
+Ce limiteur par défaut ne voit pas les autres processus : lancer dix scripts en parallèle multiplierait le débit par dix. Les quotas sont comptés par adresse IP ; pour que plusieurs processus d'une machine les partagent, donnez-leur le même fichier d'état :
+
+```python
+from gallica import Gallica, RateLimiter, Transport
+from gallica.limiting import SQLiteLimiterBackend
+
+limiter = RateLimiter(backend=SQLiteLimiterBackend("/var/tmp/gallica-limiter.sqlite"))
+gallica = Gallica(transport=Transport(limiter=limiter))
+```
+
+Chaque processus ouvre son propre `SQLiteLimiterBackend` sur le même fichier (pas d'héritage par `fork`). Le fichier doit être sur un disque local : les verrous de fichiers ne sont pas fiables sur certains systèmes de fichiers réseau. Les réservations, la pause demandée par la passerelle et le budget d'octets des images sont alors communs à tous.
+
+Les deux états, en mémoire et en fichier, satisfont les mêmes propriétés, vérifiées par le même test (`tests/test_limiter_backends.py`) : espacement de chaque compartiment et du compartiment global, aucune requête admise pendant une pause, aucun créneau réservé pendant une pause avant sa fin, budget d'octets sur une fenêtre glissante d'une minute. Un test lance quatre processus réels sur un même fichier et vérifie l'espacement de leurs requêtes.
 
 ## Changer l'espacement
 
@@ -62,7 +76,9 @@ with Gallica(transport=Transport(limiter=limiter)) as gallica:
 Après une erreur de connexion (DNS, TLS, coupure, délai dépassé) ou une réponse 429, 502, 503 ou 504, le transport réessaie jusqu'à `retries` fois (3 par défaut), avec une attente exponentielle bornée.
 
 - `Retry-After` est respecté, en secondes ou en date HTTP. S'il demande plus de `max_retry_wait` secondes (60 par défaut), le SDK n'attend pas : il lève `GallicaRateLimitError` (avec `retry_after`) pour un 429, `GallicaServerError` pour un 502, 503 ou 504. Même chose quand les nouvelles tentatives sont épuisées.
-- Après un 429, tout le limiteur fait une pause, pas seulement le compartiment concerné.
+- Après un 429, tout le limiteur fait une pause, pas seulement le compartiment concerné. La pause dure **tout** le `Retry-After` demandé par la passerelle, même quand l'appelant n'attend pas (au-delà de `max_retry_wait`) : les autres requêtes du processus la respectent.
+- Une requête qui attendait déjà son créneau quand la pause a commencé ne part pas pendant la pause : elle reprend un créneau après elle.
+- Tant qu'il reste plus de `max_retry_wait` secondes de pause, un nouvel appel lève aussitôt `GallicaRateLimitError` (avec `retry_after` = temps restant) sans rien envoyer.
 - Une réponse 500 de la passerelle n'est pas réessayée : elle signale une vue absente ou une requête invalide, et ne change pas en réessayant.
 
 ```python
@@ -71,16 +87,17 @@ transport = Transport(timeout=30, retries=5, max_retry_wait=120)
 
 ## Validation des réponses
 
-Un statut 200 ne suffit pas, mais les contrôles actuels sont **superficiels** ; la feuille de route (chantier C) les renforce. Aujourd'hui :
+Un statut 200 ne suffit pas. Chaque réponse est contrôlée avant d'être rendue :
 
-- une image est acceptée si son `Content-Type` est `image/*` ou si ses premiers octets ressemblent à une signature d'image : le contenu n'est pas décodé et ses dimensions ne sont pas vérifiées ;
-- un ALTO est accepté s'il s'agit de XML bien formé dont la racine s'appelle `alto` : l'espace de noms, la page et la géométrie ne sont pas vérifiés ;
-- la recherche, la pagination et ContentSearch doivent avoir la structure attendue ;
-- une notice qui cite un autre ARK que celui demandé est refusée, mais une notice qui ne cite aucun ARK est acceptée.
+- **image** : le format et les dimensions sont lus dans l'en-tête du fichier lui-même (JPEG, PNG, WebP), pas dans le `Content-Type` ; un fichier tronqué (sans marqueur de fin) est refusé ; le format doit être celui demandé et la largeur celle demandée, ou la largeur ramenée au plafond publié de 1500 px ;
+- **texte brut** : une page HTML, un corps JSON ou XML d'erreur sont refusés ; un jeu de caractères déclaré est appliqué strictement ; sans déclaration, le texte est décodé en UTF-8, puis Windows-1252, jamais avec des caractères de remplacement ;
+- **ALTO** : espace de noms connu (production BnF, LoC v2 à v4), une seule page de dimensions positives, identifiants uniques, boîtes de mots positives et dans la page, `WC` entre 0 et 1 ;
+- **données structurées** : canvases IIIF v3 avec `id` et taille (ou durée) positives, boîtes ContentSearch dans la page et scores finis, `nqamoyen` entre 0 et 100, ordres de pagination 1, 2, 3… sans répétition ;
+- **identité** : les identifiants que porte la réponse sont comparés à la demande ; une réponse sur une autre ressource lève `GallicaIdentityError`, et le mode strict refuse aussi une réponse invérifiable (voir [`identite.md`](identite.md)).
 
 Une page de blocage anti-robot lève `GallicaBlockedError` ; une autre réponse inattendue lève `GallicaResponseError`. Une réponse de plus de 64 Mio (`max_response_bytes`) est refusée.
 
-Le texte brut (`.texteBrut`) est du texte simple où `<br/>` marque les fins de ligne ; le SDK le convertit en texte ordinaire. Une page HTML à la place est rejetée.
+Le texte brut (`.texteBrut`) est du texte simple où `<br/>` marque les fins de ligne ; le SDK le convertit en texte ordinaire.
 
 ## Ce que le SDK ne fait pas
 

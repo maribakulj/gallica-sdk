@@ -17,6 +17,7 @@ from .exceptions import (
     GallicaError,
     GallicaGoneError,
     GallicaHTTPError,
+    GallicaIdentityError,
     GallicaIncompleteResultsError,
     GallicaNotFoundError,
     GallicaQueryError,
@@ -24,6 +25,9 @@ from .exceptions import (
     GallicaResponseError,
     GallicaServerError,
 )
+from .formats.iiif import IIIFCanvas, Rights
+from .geometry import CoordinateSpace, Evidence, GeometryError, Region
+from .ids import ResourceRef
 from .models import (
     CATEGORY_CQL_FIELDS,
     Categories,
@@ -37,10 +41,12 @@ from .models import (
     IIIFPresentationManifest,
     Pagination,
     PaginationPage,
+    SearchRecord,
     SearchResults,
     TocDocument,
 )
 from .periodical import Periodical
+from .search import SearchReport, SearchStatus, SearchWalk
 from .transport import DEFAULT_INTERVALS, RateLimiter, Transport, shared_rate_limiter
 
 __all__ = [
@@ -52,6 +58,7 @@ __all__ = [
     "ContentSearchItem",
     "ContentSearchMatch",
     "ContentSearchResults",
+    "CoordinateSpace",
     "Corpus",
     "CorpusArtifactFailure",
     "CorpusArtifactRecord",
@@ -61,6 +68,7 @@ __all__ = [
     "Document",
     "DocumentMetadata",
     "DublinCoreRecord",
+    "Evidence",
     "Gallica",
     "GallicaAccessError",
     "GallicaBlockedError",
@@ -68,12 +76,15 @@ __all__ = [
     "GallicaError",
     "GallicaGoneError",
     "GallicaHTTPError",
+    "GallicaIdentityError",
     "GallicaIncompleteResultsError",
     "GallicaNotFoundError",
     "GallicaQueryError",
     "GallicaRateLimitError",
     "GallicaResponseError",
     "GallicaServerError",
+    "GeometryError",
+    "IIIFCanvas",
     "IIIFImageInfo",
     "IIIFPresentationManifest",
     "Page",
@@ -81,7 +92,14 @@ __all__ = [
     "PaginationPage",
     "Periodical",
     "RateLimiter",
+    "Region",
+    "ResourceRef",
+    "Rights",
+    "SearchRecord",
+    "SearchReport",
     "SearchResults",
+    "SearchStatus",
+    "SearchWalk",
     "TocDocument",
     "Transport",
     "__version__",

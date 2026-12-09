@@ -1,0 +1,194 @@
+"""The same properties for every limiter backend (roadmap B5), with a controlled clock,
+plus a real multi-process run on the SQLite backend."""
+
+from __future__ import annotations
+
+import itertools
+import multiprocessing
+import tempfile
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from gallica.limiting import (
+    BYTE_WINDOW_SECONDS,
+    LimiterBackend,
+    MemoryLimiterBackend,
+    SQLiteLimiterBackend,
+)
+from gallica.transport import RateLimiter
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1_000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+BACKENDS: dict[str, Callable[[Clock, Path], LimiterBackend]] = {
+    "memory": lambda clock, _: MemoryLimiterBackend(clock=clock),
+    "sqlite": lambda clock, directory: SQLiteLimiterBackend(
+        directory / "limiter.sqlite", clock=clock
+    ),
+}
+INTERVALS = {"global": 0.5, "sru": 6.0, "iiif_image": 0.6}
+BUDGET = 15_000_000
+
+operation = st.one_of(
+    st.tuples(
+        st.just("request"), st.sampled_from(["sru", "iiif_image", "document"]), st.floats(0, 3)
+    ),
+    st.tuples(st.just("pause"), st.floats(0, 20), st.floats(0, 3)),
+    st.tuples(st.just("bytes"), st.integers(1, 9_000_000), st.floats(0, 3)),
+)
+
+
+def _with_backend(name: str, check: Callable[[LimiterBackend, Clock], None]) -> None:
+    clock = Clock()
+    with tempfile.TemporaryDirectory() as directory:
+        backend = BACKENDS[name](clock, Path(directory))
+        try:
+            check(backend, clock)
+        finally:
+            if isinstance(backend, SQLiteLimiterBackend):
+                backend.close()
+
+
+def _admitted_at(backend: LimiterBackend, clock: Clock, moment: float, epoch: int) -> bool:
+    saved = clock.now
+    clock.now = moment
+    try:
+        return backend.admitted(epoch)
+    finally:
+        clock.now = saved
+
+
+@pytest.mark.parametrize("name", sorted(BACKENDS))
+@settings(max_examples=150, deadline=None)
+@given(operations=st.lists(operation, max_size=40))
+def test_slots_respect_intervals_pauses_and_byte_budget(
+    name: str, operations: list[tuple[str, object, float]]
+) -> None:
+    def check(backend: LimiterBackend, clock: Clock) -> None:
+        sent: list[tuple[str, float]] = []  # (bucket, departure)
+        pauses: list[tuple[float, float]] = []
+        transfers: list[tuple[float, int]] = []
+        for kind, value, advance in operations:
+            if kind == "request":
+                bucket = str(value)
+                image = bucket == "iiif_image"
+                reservation = backend.reserve(
+                    ("global", bucket), INTERVALS, BUDGET if image else None
+                )
+                departure = clock.now + reservation.wait
+                # A slot reserved during a pause starts after it: no busy waiting.
+                running = [end for start, end in pauses if start <= clock.now]
+                assert departure >= max(running, default=clock.now) - 1e-9
+                if any(start <= departure < end for start, end in pauses):
+                    # A slot inside a pause is never admitted (the limiter reserves again).
+                    assert not _admitted_at(backend, clock, departure, reservation.epoch)
+                    continue
+                sent.append((bucket, departure))
+                if image:
+                    # The reservation knows the transfers recorded before it was made.
+                    # departure = now + wait is recomputed here in floating point: 1 µs
+                    # of tolerance on the window edge absorbs the rounding.
+                    window = sum(
+                        size
+                        for moment, size in transfers
+                        if departure - BYTE_WINDOW_SECONDS + 1e-6 < moment
+                    )
+                    assert window < BUDGET
+            elif kind == "pause":
+                before = backend.pause_remaining()
+                backend.cooldown(float(str(value)))
+                assert backend.pause_remaining() == pytest.approx(max(before, float(str(value))))
+                pauses.append((clock.now, clock.now + float(str(value))))
+            else:
+                backend.record_transfer(int(str(value)))
+                transfers.append((clock.now, int(str(value))))
+            clock.now += advance
+
+        for bucket in {bucket for bucket, _ in sent} | {"global"}:
+            times = sorted(moment for name, moment in sent if bucket in (name, "global"))
+            interval = INTERVALS.get(bucket, 0.0)
+            gaps = [b - a for a, b in itertools.pairwise(times)]
+            assert all(gap >= interval - 1e-9 for gap in gaps), bucket
+
+    _with_backend(name, check)
+
+
+@pytest.mark.parametrize("name", sorted(BACKENDS))
+def test_a_pause_invalidates_waiting_reservations(name: str) -> None:
+    def check(backend: LimiterBackend, clock: Clock) -> None:
+        reservation = backend.reserve(("global",), {"global": 1.0}, None)
+        assert backend.admitted(reservation.epoch)
+        backend.cooldown(5)
+        clock.now += 10
+        assert not backend.admitted(reservation.epoch)  # reserved before the pause
+        again = backend.reserve(("global",), {"global": 1.0}, None)
+        assert backend.admitted(again.epoch)
+        backend.cooldown(1)
+        assert not backend.admitted(again.epoch)
+        assert backend.pause_remaining() == pytest.approx(1)
+        within = backend.reserve(("global",), {"global": 1.0}, None)
+        backend.cooldown(0.5)  # inside the running pause: no new epoch
+        clock.now += within.wait
+        assert backend.admitted(within.epoch)
+        assert backend.pause_remaining() == 0
+
+    _with_backend(name, check)
+
+
+@pytest.mark.parametrize("name", sorted(BACKENDS))
+def test_byte_budget_waits_for_the_window(name: str) -> None:
+    def check(backend: LimiterBackend, clock: Clock) -> None:
+        backend.record_transfer(600)
+        clock.now += 10
+        backend.record_transfer(500)
+        wait = backend.reserve(("global", "iiif_image"), {}, 1000).wait
+        assert wait == pytest.approx(50)  # the first transfer leaves the window
+        assert backend.reserve(("global", "iiif_image"), {}, 2000).wait == 0
+
+    _with_backend(name, check)
+
+
+def _worker(path: str, rounds: int, queue: multiprocessing.Queue) -> None:  # type: ignore[type-arg]
+    backend = SQLiteLimiterBackend(path)
+    limiter = RateLimiter({"global": 0.05}, image_bytes_per_minute=None, backend=backend)
+    for _ in range(rounds):
+        limiter.acquire("document")
+        queue.put(time.time())
+    backend.close()
+
+
+def test_processes_share_the_sqlite_limit(tmp_path: Path) -> None:
+    context = multiprocessing.get_context("spawn")
+    queue = context.Queue()
+    path = str(tmp_path / "limiter.sqlite")
+    workers = [context.Process(target=_worker, args=(path, 8, queue)) for _ in range(4)]
+    for worker in workers:
+        worker.start()
+    departures = sorted(queue.get(timeout=60) for _ in range(32))
+    for worker in workers:
+        worker.join(timeout=60)
+    gaps = [b - a for a, b in itertools.pairwise(departures)]
+    # Unshared, four processes would leave together; shared, 0.05 s apart. The
+    # tolerance covers the time between admission and the timestamp.
+    assert min(gaps) >= 0.05 - 0.01, min(gaps)
+    assert departures[-1] - departures[0] >= 31 * 0.05 - 0.05
+
+
+def test_rate_limiter_takes_one_clock(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="clock"):
+        RateLimiter(backend=MemoryLimiterBackend(), clock=lambda: 0.0)
+    backend = SQLiteLimiterBackend(tmp_path / "limiter.sqlite")
+    limiter = RateLimiter({"global": 1.0}, backend=backend)
+    assert limiter.backend is backend and limiter.reserve("document") == 0
+    backend.close()

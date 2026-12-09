@@ -24,6 +24,7 @@ jobs:
       - run: python -m pip install -e '.[dev]'
       - run: ruff check src tests scripts examples
       - run: mypy src/gallica
+      - run: lint-imports
       - run: pytest -m 'not live'
 
   coverage:
@@ -38,7 +39,9 @@ jobs:
       - name: Check generated documentation is current
         run: python scripts/generate_docs.py --check
       - name: Enforce deterministic non-live coverage floor
-        run: pytest -m 'not live' --cov=gallica --cov-report=term-missing
+        run: pytest -m 'not live' --cov=gallica --cov-report=term-missing --cov-report=json
+      - name: Enforce 95 % on the validation layers
+        run: python scripts/check_coverage.py coverage.json
 
   platform-smoke:
     name: platform-smoke (${{ matrix.os }})
@@ -55,6 +58,34 @@ jobs:
       - run: python -m pip install -e '.[dev]'
       - run: pytest -q tests/test_corpus.py tests/test_transport.py tests/test_cli.py
       - run: gallica capabilities
+
+  audit:
+    # Known vulnerabilities in the runtime dependencies, and the SBOM of the wheel.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build
+      - run: python -m build --wheel
+      - run: scripts/audit_dependencies.sh dist/*.whl sbom.cdx.json
+
+  export-validation:
+    # Corpus exports checked by third-party validators (bagit, rocrate-validator).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -e '.[dev,validation]'
+      - name: Export tests, both validators included
+        run: |
+          set -o pipefail
+          pytest -q -rs tests/test_export.py | tee export-tests.txt
+          ! grep -q SKIPPED export-tests.txt
 
   package:
     runs-on: ubuntu-latest
@@ -77,7 +108,7 @@ jobs:
           /tmp/gallica-wheel/bin/python -m pip check
           /tmp/gallica-wheel/bin/python -c "from importlib.metadata import version; from importlib.resources import files; from gallica import Gallica, __version__; assert __version__ == version('gallica-sdk'); assert Gallica.capabilities(); assert (files('gallica') / 'py.typed').is_file()"
           /tmp/gallica-wheel/bin/gallica capabilities > /tmp/gallica-capabilities.json
-          /tmp/gallica-wheel/bin/python -c "import json; data=json.load(open('/tmp/gallica-capabilities.json')); assert any(item['id']=='page_alto' for item in data)"
+          /tmp/gallica-wheel/bin/python -c "import json; data=json.load(open('/tmp/gallica-capabilities.json'))['data']; assert any(item['id']=='page_alto' for item in data)"
       - name: Install sdist in isolation
         run: |
           python -m venv /tmp/gallica-sdist
@@ -85,4 +116,4 @@ jobs:
           /tmp/gallica-sdist/bin/python -m pip check
           /tmp/gallica-sdist/bin/python -c "from importlib.metadata import version; from importlib.resources import files; import gallica; assert gallica.__version__ == version('gallica-sdk'); assert (files('gallica') / 'py.typed').is_file()"
           /tmp/gallica-sdist/bin/gallica capabilities > /tmp/gallica-capabilities.json
-          /tmp/gallica-sdist/bin/python -c "import json; data=json.load(open('/tmp/gallica-capabilities.json')); assert any(item['call']=='Page.alto' for item in data)"
+          /tmp/gallica-sdist/bin/python -c "import json; data=json.load(open('/tmp/gallica-capabilities.json'))['data']; assert any(item['call']=='Page.alto' for item in data)"
