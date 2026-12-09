@@ -57,7 +57,30 @@ documents/<ark>/pages/1/image-1000.jpg
 
 ## Reprise
 
-Avec `resume=True` (par défaut), un fichier déjà présent est réutilisé sans requête seulement si son enregistrement dans le journal porte le même type, le même ARK et les mêmes paramètres et si sa taille et son SHA-256 n'ont pas changé. Un fichier absent, modifié ou tronqué est téléchargé à nouveau. `resume=False` télécharge tout.
+Avec `resume=True` (par défaut), un fichier déjà présent est réutilisé sans requête seulement si :
+
+- son enregistrement dans le journal porte le même type, le même ARK et les mêmes paramètres ;
+- sa taille et son SHA-256 n'ont pas changé ;
+- les validateurs de la version courante du SDK l'acceptent encore : notice OAI de cet ARK, pagination qui ne nomme pas un autre document, texte en UTF-8, ALTO de ce document et de cette vue, JPEG complet. Un fichier qu'ils refusent (par exemple après la correction d'un validateur) est téléchargé à nouveau, et le journal le dit (`"event": "rejected"`, avec la raison).
+
+Un fichier absent, modifié ou tronqué est téléchargé à nouveau. `resume=False` télécharge tout.
+
+### Fraîcheur
+
+Une copie peut être intègre et dépassée : Gallica peut ré-océriser un document ou corriger sa notice. Deux réglages, inscrits dans le plan :
+
+- `max_age=timedelta(days=30)` refuse les fichiers récupérés il y a plus longtemps ;
+- `revalidate="if-changed"` relit la notice de chaque document (une requête par document) et compare son `datestamp` OAI à celui de la notice stockée : s'il a changé, tout le document est téléchargé à nouveau ; sinon, les autres fichiers sont réutilisés.
+
+### Cohérence temporelle
+
+Chaque artefact stocké garde le `datestamp` de la notice lue par son exécution (`version`, `None` si l'exécution n'a pas lu la notice). Chaque document reçoit un statut `temporal` dans le rapport, le manifest et `Corpus.status` :
+
+- `consistent` : tous ses artefacts viennent d'une seule exécution, ou d'exécutions qui ont lu le même `datestamp` (toujours le cas avec `revalidate="if-changed"`) ;
+- `mixed` : ils viennent d'exécutions qui ont lu des `datestamp` différents : le document a changé entre-temps, et le corpus mêle deux états ;
+- `unknown` : ils viennent de plusieurs exécutions dont l'une n'a pas lu la notice.
+
+Le `datestamp` dit quand la notice a changé ; la BnF ne publie pas d'indice plus fin (la pagination ne porte ni `ETag` ni `Last-Modified`, voir quotas.md). Une ré-océrisation sans changement de notice n'est donc pas détectée.
 
 Chaque fichier est écrit dans un fichier temporaire du même dossier, synchronisé sur le disque (`fsync`), puis renommé : un fichier final n'est jamais partiel. Il est inscrit au journal avant que la requête suivante parte. Une interruption (coupure, `Ctrl-C`, erreur locale) ne fait donc perdre que l'artefact en cours ; l'exécution suivante reprend là où la précédente s'est arrêtée.
 
@@ -75,7 +98,7 @@ for item in gallica.corpus(arks).fetch_iter("corpus", text=True, views="all"):
 
 Pour la reprise, le journal est indexé dans `.artifacts-index.sqlite`. Cet index est un cache : le journal reste la seule référence. L'index retient la part du journal qu'il a lue, rattrape les lignes nouvelles, et repart de zéro si le journal a été remplacé ou si l'index est endommagé. On peut le supprimer sans autre coût qu'une relecture du journal ; il n'est pas exporté.
 
-Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) : un million d'artefacts (20 000 documents, métadonnées, pagination et 48 vues de texte), reprise sans réseau, chaque fichier relu et vérifié par SHA-256. Seuils vérifiés : moins de 10 minutes et moins de 500 Mo de mémoire. Sur 100 000 artefacts, la mémoire maximale reste sous 50 Mo.
+Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) : un million d'artefacts (20 000 documents, métadonnées, pagination et 48 vues de texte), reprise sans réseau, chaque fichier relu, vérifié par SHA-256 et revalidé. Seuils vérifiés : moins de 10 minutes et moins de 500 Mo de mémoire. Sur 100 000 artefacts, la mémoire maximale reste sous 50 Mo.
 
 ### Interruptions
 

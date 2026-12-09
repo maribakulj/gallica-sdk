@@ -85,7 +85,8 @@ def test_status_compares_the_last_plan_with_the_directory(tmp_path: Path) -> Non
     assert not status.complete
 
     # An altered file is damaged; a file of the same size is caught by verify only.
-    (tmp_path / "documents/bpt6k1/pages/1/alto.xml").write_bytes(b"<alto v='X'/>")
+    altered = (tmp_path / "documents/bpt6k1/pages/1/alto.xml").read_bytes().replace(b"mot", b"MOT")
+    (tmp_path / "documents/bpt6k1/pages/1/alto.xml").write_bytes(altered)
     assert corpus_status(tmp_path).count("damaged") == 0
     assert corpus_status(tmp_path, verify=True).count("damaged") == 1
     (tmp_path / "documents/bpt6k1/metadata.json").unlink()

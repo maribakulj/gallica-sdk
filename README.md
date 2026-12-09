@@ -123,8 +123,8 @@ Periodical.years() -> tuple[int, ...]
 Periodical.issues(year) -> tuple[tuple[date, Document], ...]
 Periodical.issues_on(when) -> tuple[Document, ...]
 Periodical.issue(when) -> Document | None
-Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusReport
-Corpus.fetch_iter(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True) -> CorpusRun
+Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never') -> CorpusReport
+Corpus.fetch_iter(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never') -> CorpusRun
 Corpus.status(output, *, verify=False) -> CorpusStatusReport
 ```
 <!-- END GENERATED: canonical-capabilities -->

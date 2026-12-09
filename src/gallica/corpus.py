@@ -37,7 +37,7 @@ import uuid
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -47,13 +47,19 @@ from ._checks import check_int
 from ._version import __version__
 from .ark import normalize_ark
 from .exceptions import GallicaError, GallicaHTTPError
-from .parsing import parse_pagination
+from .formats.alto import AltoFormatError, read_alto
+from .formats.image import ImageFormatError, read_image_header
+from .identity import IdentityStatus, alto_identity, pagination_identity
+from .parsing import parse_oai_record, parse_pagination
 
 if TYPE_CHECKING:
     from .client import Gallica
     from .document import Document
 
 CorpusStatus = Literal["success", "error", "skipped"]
+#: Whether the artifacts of a document show one state of it (roadmap F5).
+TemporalStatus = Literal["consistent", "mixed", "unknown"]
+Revalidation = Literal["never", "if-changed"]
 ArtifactKind = Literal["metadata", "pagination", "text", "alto", "image"]
 
 JOURNAL_NAME = "artifacts.jsonl"
@@ -102,6 +108,9 @@ class CorpusArtifactRecord:
     retrieved_at: str
     #: Run that stored the artifact (``None`` in journals written before 0.9).
     run_id: str | None = None
+    #: OAI ``datestamp`` of the document as read in that run (``None`` when the run
+    #: did not read the notice): what the artifact is a copy of.
+    version: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +142,10 @@ class CorpusItemResult:
     artifacts: tuple[CorpusArtifactRecord, ...] = ()
     failure_details: tuple[CorpusArtifactFailure, ...] = ()
     error: str | None = None
+    #: ``consistent`` when the artifacts come from one run, or from runs that read the
+    #: same ``datestamp`` of the notice; ``mixed`` when they read different ones (the
+    #: document changed between runs); ``unknown`` otherwise.
+    temporal: TemporalStatus | None = None
 
     @property
     def retryable(self) -> bool:
@@ -208,6 +221,71 @@ def _relative_path(ark: str, kind: str, view: int | None = None, width: int | No
     if kind == "alto":
         return f"documents/{ark}/pages/{view}/alto.xml"
     return f"documents/{ark}/pages/{view}/image-{width}.jpg"
+
+
+def _metadata_datestamp(content: bytes, ark: str) -> str | None:
+    """The OAI ``datestamp`` of a stored ``metadata.json``; raises when it is invalid."""
+    payload = json.loads(content)
+    return parse_oai_record(str(payload["raw_xml"]), ark=ark).datestamp
+
+
+def revalidate_content(kind: str, content: bytes, ark: str, view: int | None = None) -> str | None:
+    """Check stored bytes again with the current validators; ``None`` when they pass,
+    else the reason (roadmap F4). No request is made."""
+    try:
+        if kind == "metadata":
+            _metadata_datestamp(content, ark)
+        elif kind == "pagination":
+            pagination = parse_pagination(content)
+            evidence = pagination_identity(pagination.digital_id, ark)
+            if evidence.status is IdentityStatus.CONTRADICTED:
+                return "the pagination names another document"
+        elif kind == "text":
+            content.decode("utf-8")
+        elif kind == "alto":
+            page = read_alto(content)
+            evidence = alto_identity(page.alto_id, page.file_name, page.page_id, ark, view or 0)
+            if evidence.status is IdentityStatus.CONTRADICTED:
+                return "the ALTO names another document or view"
+        else:
+            header = read_image_header(content)
+            if header.format != "jpeg" or not header.complete:
+                return f"not a complete JPEG ({header.format})"
+    except (GallicaError, AltoFormatError, ImageFormatError, KeyError, TypeError) as exc:
+        return f"{type(exc).__name__}: {exc}"
+    except ValueError as exc:  # JSON, UTF-8
+        return f"{type(exc).__name__}: {exc}"
+    return None
+
+
+def _parse_time(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value)  # Python 3.11+ reads "Z"
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _stored_datestamp(root: Path, record: CorpusArtifactRecord | None, ark: str) -> str | None:
+    """The datestamp of the notice stored by an earlier run, if it is still intact."""
+    if record is None:
+        return None
+    try:
+        content = (root / record.path).read_bytes()
+        if hashlib.sha256(content).hexdigest() != record.sha256:
+            return None
+        return _metadata_datestamp(content, ark)
+    except (OSError, ValueError, KeyError, TypeError, GallicaError):
+        return None
+
+
+def temporal_status(records: Iterable[tuple[str | None, str | None]]) -> TemporalStatus:
+    """``consistent``, ``mixed`` or ``unknown`` for the ``(run_id, version)`` of the
+    artifacts of one document."""
+    records = list(records)
+    if len({run_id for run_id, _ in records}) <= 1:
+        return "consistent"
+    versions = {version for _, version in records}
+    if None in versions:
+        return "unknown"
+    return "consistent" if len(versions) == 1 else "mixed"
 
 
 def _now() -> str:
@@ -330,6 +408,7 @@ def _stored_record(raw_line: bytes | str) -> CorpusArtifactRecord | None:
             media_type=str(raw["media_type"]),
             retrieved_at=str(raw["retrieved_at"]),
             run_id=str(raw["run_id"]) if raw.get("run_id") is not None else None,
+            version=str(raw["version"]) if raw.get("version") is not None else None,
         )
     except (KeyError, TypeError, ValueError, OverflowError):
         return None
@@ -468,12 +547,17 @@ class CorpusArtifactState:
     retryable: bool | None = None
     #: Run that wrote the last line about this artifact.
     run_id: str | None = None
+    #: OAI ``datestamp`` read by that run, for a stored artifact.
+    version: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class CorpusDocumentStatus:
     ark: str
     artifacts: tuple[CorpusArtifactState, ...]
+    #: Whether the stored artifacts show one state of the document (see
+    #: :attr:`CorpusItemResult.temporal`).
+    temporal: TemporalStatus = "consistent"
 
     def count(self, state: ArtifactState) -> int:
         return sum(artifact.state == state for artifact in self.artifacts)
@@ -567,7 +651,13 @@ def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusRe
         if intact and verify:
             digest = hashlib.sha256((root / path).read_bytes()).hexdigest()
             intact = digest == payload.get("sha256")
-        return CorpusArtifactState(kind, path, "stored" if intact else "damaged", run_id=run_id)
+        return CorpusArtifactState(
+            kind,
+            path,
+            "stored" if intact else "damaged",
+            run_id=run_id,
+            version=payload.get("version"),
+        )
 
     kinds: list[ArtifactKind] = list(plan.get("kinds", []))
     width = plan.get("image_width")
@@ -594,7 +684,12 @@ def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusRe
             for kind in kinds:
                 for view in views:
                     artifacts.append(state(kind, _relative_path(ark, kind, view, width)))
-        documents.append(CorpusDocumentStatus(ark, tuple(artifacts)))
+        temporal = temporal_status(
+            (artifact.run_id, artifact.version)
+            for artifact in artifacts
+            if artifact.state == "stored"
+        )
+        documents.append(CorpusDocumentStatus(ark, tuple(artifacts), temporal))
     return CorpusStatusReport(plan_id(plan), plan, tuple(runs), tuple(documents))
 
 
@@ -840,6 +935,8 @@ class Corpus:
         views: Iterable[int] | Literal["all"] | None = None,
         image_width: int = 1000,
         resume: bool = True,
+        max_age: timedelta | None = None,
+        revalidate: Revalidation = "never",
     ) -> CorpusReport:
         """Download the requested artifacts of every document into ``output``.
 
@@ -852,7 +949,10 @@ class Corpus:
         (``image-<width>.jpg``), so changing ``image_width`` keeps earlier files.
 
         With ``resume`` (default), files recorded in ``artifacts.jsonl`` whose request,
-        size and SHA-256 still match are reused without a request. Only one process
+        size and SHA-256 still match, and which the current validators still accept,
+        are reused without a request. ``max_age`` refuses files retrieved longer ago;
+        ``revalidate="if-changed"`` reads each notice again (one request per document)
+        and fetches the whole document again when its OAI ``datestamp`` changed. Only one process
         may write to a directory at a time (:class:`CorpusLockedError`). Service
         errors are recorded per artifact in the report; local I/O errors propagate.
         """
@@ -865,6 +965,8 @@ class Corpus:
             views=views,
             image_width=image_width,
             resume=resume,
+            max_age=max_age,
+            revalidate=revalidate,
         )
         items = tuple(run)
         root = Path(output)
@@ -887,6 +989,8 @@ class Corpus:
         views: Iterable[int] | Literal["all"] | None = None,
         image_width: int = 1000,
         resume: bool = True,
+        max_age: timedelta | None = None,
+        revalidate: Revalidation = "never",
     ) -> CorpusRun:
         """Like :meth:`fetch`, one :class:`CorpusItemResult` per document as it is
         done, without keeping them: memory does not grow with the corpus.
@@ -904,6 +1008,12 @@ class Corpus:
                 "views must be given (view numbers or 'all') when requesting text, ALTO or images"
             )
         image_width = check_int("image_width", image_width)
+        if max_age is not None and (not isinstance(max_age, timedelta) or max_age < timedelta(0)):
+            raise ValueError("max_age must be a non-negative timedelta")
+        if revalidate not in ("never", "if-changed"):
+            raise ValueError("revalidate must be 'never' or 'if-changed'")
+        if revalidate == "if-changed" and not metadata:
+            raise ValueError("revalidate='if-changed' reads the notice: metadata must be True")
 
         if isinstance(output, str) and not output.strip():
             raise ValueError("output must name a directory")
@@ -921,6 +1031,8 @@ class Corpus:
             "kinds": list(kinds),
             "views": normalized_views if normalized_views == "all" else list(normalized_views),
             "image_width": image_width if images else None,
+            "max_age_seconds": None if max_age is None else max_age.total_seconds(),
+            "revalidate": revalidate,
         }
         run_id = uuid7()
         return CorpusRun(
@@ -938,6 +1050,8 @@ class Corpus:
                 views=normalized_views,
                 image_width=image_width,
                 resume=resume,
+                max_age=max_age,
+                revalidate=revalidate,
             ),
         )
 
@@ -954,6 +1068,8 @@ class Corpus:
         views: tuple[int, ...] | Literal["all"],
         image_width: int,
         resume: bool,
+        max_age: timedelta | None,
+        revalidate: Revalidation,
     ) -> Iterator[CorpusItemResult]:
         with _directory_lock(root):
             runs = root / RUNS_NAME
@@ -983,6 +1099,8 @@ class Corpus:
                         views=views,
                         image_width=image_width,
                         resume=resume,
+                        max_age=max_age,
+                        revalidate=revalidate,
                     )
                     payload = asdict(item)
                     for key in ("metadata_path", "text_paths", "alto_paths", "image_paths"):
@@ -1022,17 +1140,50 @@ class Corpus:
         views: tuple[int, ...] | Literal["all"],
         image_width: int,
         resume: bool,
+        max_age: timedelta | None,
+        revalidate: Revalidation,
     ) -> CorpusItemResult:
         document = self._gallica.document(ark)
         requested: list[_ArtifactRequest] = []
         stored: dict[str, CorpusArtifactRecord] = {}
         failures: list[CorpusArtifactFailure] = []
         downloaded = False
+        # datestamp of the notice read in this run; whether reuse is still allowed.
+        version: str | None = None
+        reuse = resume
+        oldest = None if max_age is None else datetime.now(UTC) - max_age
 
-        def obtain(request: _ArtifactRequest) -> CorpusArtifactRecord | None:
-            nonlocal downloaded
+        def reusable(request: _ArtifactRequest) -> CorpusArtifactRecord | None:
+            record = self._reusable(root, request, index) if reuse else None
+            if record is None:
+                return None
+            if oldest is not None and _parse_time(record.retrieved_at) < oldest:
+                return None
+            view = request.parameters.get("view")
+            content = (root / record.path).read_bytes()
+            reason = revalidate_content(
+                request.kind, content, ark, int(str(view)) if view is not None else None
+            )
+            if reason is not None:
+                _append_line(
+                    journal,
+                    {
+                        "event": "rejected",
+                        "ark": ark,
+                        "path": record.path,
+                        "reason": reason,
+                        "run_id": run_id,
+                    },
+                )
+                return None
+            return record
+
+        def obtain(
+            request: _ArtifactRequest, *, fresh: bool = False
+        ) -> CorpusArtifactRecord | None:
+            nonlocal downloaded, version
             requested.append(request)
-            reused = self._reusable(root, request, index) if resume else None
+            reused = None if fresh else reusable(request)
             if reused is not None:
                 stored[request.relative_path] = reused
                 return reused
@@ -1043,6 +1194,8 @@ class Corpus:
                 _append_line(journal, {"event": "failed", "ark": ark, "failure": asdict(failure)})
                 failures.append(failure)
                 return None
+            if request.kind == "metadata":
+                version = _metadata_datestamp(content, ark)
             _write_atomic(request.path, content)
             record = CorpusArtifactRecord(
                 kind=request.kind,
@@ -1057,6 +1210,7 @@ class Corpus:
                 media_type=_MEDIA_TYPES[request.kind],
                 retrieved_at=_now(),
                 run_id=run_id,
+                version=version,
             )
             _append_line(journal, {"event": "stored", "ark": ark, "artifact": asdict(record)})
             index.catch_up()
@@ -1065,7 +1219,16 @@ class Corpus:
             return record
 
         if metadata:
-            obtain(self._request(root, _relative_path(ark, "metadata"), ark=ark, kind="metadata"))
+            request = self._request(root, _relative_path(ark, "metadata"), ark=ark, kind="metadata")
+            if revalidate == "if-changed":
+                before = index.get(request.relative_path) if resume else None
+                previous = _stored_datestamp(root, before, ark)
+                record = obtain(request, fresh=True)
+                # Unchanged notice: the earlier artifacts are copies of this same state.
+                unchanged = record is not None and version is not None and previous == version
+                reuse = resume and unchanged
+            else:
+                obtain(request)
 
         document_views: tuple[int, ...] = ()
         if kinds:
@@ -1119,6 +1282,15 @@ class Corpus:
 
         metadata_paths = paths("metadata")
         status: CorpusStatus = "error" if failures else ("success" if downloaded else "skipped")
+        records = [
+            stored[request.relative_path]
+            for request in requested
+            if request.relative_path in stored
+        ]
+        if revalidate == "if-changed" and version is not None and (reuse or not resume):
+            temporal: TemporalStatus = "consistent"
+        else:
+            temporal = temporal_status((record.run_id, record.version) for record in records)
         return CorpusItemResult(
             ark=ark,
             status=status,
@@ -1136,4 +1308,5 @@ class Corpus:
                 f"{failure.kind}: {failure.error_type}: {failure.message}" for failure in failures
             )
             or None,
+            temporal=temporal,
         )
