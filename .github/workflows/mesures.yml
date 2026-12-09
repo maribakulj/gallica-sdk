@@ -1,0 +1,35 @@
+name: mesures
+
+# Measures, from a public network, the gateway behaviours documented on api.bnf.fr
+# (image size limits, max = pct:50, version headers, SRU collapsing). About twenty
+# spaced requests; never provokes a 429. Not a required check.
+on:
+  schedule:
+    - cron: "41 6 3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mesures
+  cancel-in-progress: false
+
+jobs:
+  mesures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e .
+      - run: python scripts/measure_gateway.py --output mesures
+      - run: cat mesures/mesures.md >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: mesures
+          path: mesures/
