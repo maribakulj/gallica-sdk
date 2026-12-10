@@ -51,26 +51,25 @@ La documentation liste aussi une catégorie `dewey`, mais sa table de mapping Ca
 
 Si le service renvoie autre chose que le JSON attendu (une page HTML par exemple), le SDK lève `GallicaResponseError` au lieu de tenter de l'interpréter.
 
-## Dublin Core répétable
+## Un résultat
 
-Un résultat est un `DublinCoreRecord`. Les propriétés peuvent apparaître plusieurs fois :
+Un résultat est un `SearchRecord` : le document, sa notice Dublin Core et ce que le service dit de lui.
 
 ```python
 for record in results:
-    print(record.title)
-    print(record.values("creator"))
-    print(record.values("date"))
+    print(record.ark, record.title)
+    print(record.values("creator"))     # toutes les valeurs d'un champ
+    print(record.first("date"))         # la première
+    print(record.document_type, record.provenance, record.link)
 ```
 
-`record.ark` fournit l'ARK normalisé du document lorsque `dc:identifier` en nomme un. Un identifiant qualifié par `/date` désigne la liste des numéros d'un périodique, pas la notice elle-même : il est rangé dans `record.periodical_arks`. Pour un fascicule de presse, le SRU ne donne que celui-là (`…/ark:/12148/cb34428663h/date`) ; `record.ark` vaut alors `None`, et l'ARK du numéro se lit dans `SearchRecord.ark` (ci-dessous).
-
-## Ce que le SRU dit de chaque notice
-
-`results.items` donne, dans le même ordre que `results.records`, des `SearchRecord` :
-
+- `ark` : l'ARK du document selon le service (`extraRecordData/uri`), à défaut celui de la notice. S'il contredit les ARK de documents de `dc:identifier`, la page est refusée (`GallicaIdentityError`) ;
+- `dublin_core` : la notice, un `DublinCoreRecord` dont les champs sont répétables ;
+- `periodical_ark` : pour un fascicule de presse, le titre auquel il appartient. Le SRU ne cite que lui dans `dc:identifier` (`…/ark:/12148/cb34428663h/date`) : l'ARK du numéro est dans `record.ark`, pas dans `record.dublin_core.ark` ;
 - `position` : rang absolu dans l'ensemble des résultats, à partir de 1. La passerelle numérote `recordPosition` à partir de 0 **dans chaque page** (et non sur tout l'ensemble, comme le prévoit SRU 1.2) : le SDK vérifie cette suite et calcule la position absolue à partir de `startRecord`. `nextRecordPosition`, lui, est absolu ; le SDK vérifie qu'il suit la page reçue ;
-- `ark` : `extraRecordData/uri`, l'identifiant du document selon le service. S'il contredit les ARK de documents de `dc:identifier` (hors `/date`), la page est refusée (`GallicaIdentityError`). Les notices des partenaires (provenance autre que Gallica) ont pour `uri` l'identifiant OAI de leur entrepôt (`oai:www.e-rara.ch:…`) : `ark` vaut `None`, et `extra["link"]` donne l'adresse du document chez le partenaire, `extra["provenance"]` le partenaire ;
-- `extra` : `extraRecordData` tel quel ; raccourcis `document_type` (`typedoc`), `ocr_quality` (`nqamoyen`, contrôlé entre 0 et 100) et `first_indexation_date` (date de mise en ligne).
+- `extra` : `extraRecordData` tel quel ; raccourcis `document_type` (`typedoc`), `ocr_quality` (`nqamoyen`, contrôlé entre 0 et 100), `first_indexation_date` (date de mise en ligne), `provenance` et `link`.
+
+**Partenaires.** Une notice de partenaire (provenance autre que Gallica) décrit un document qui n'est pas dans Gallica : son `uri` est l'identifiant OAI de l'entrepôt du partenaire, `ark` vaut `None` et `link` donne l'adresse du document chez lui. `results.arks` ne contient donc pas ces notices ; `results.without_ark` les liste, pour qu'un corpus tiré d'une recherche dise ce qu'il laisse de côté.
 
 `recordIdentifier` vaut littéralement `ark` dans les réponses : il n'est pas utilisé.
 
@@ -92,8 +91,6 @@ with Gallica() as gallica:
         print(record.ark, record.title)
 ```
 
-Pour la presse et les partenaires, itérez plutôt sur `walk.items()` : `record.ark` n'y suffit pas (voir plus haut).
-
 `search_all()` ne charge pas toutes les notices à l'avance. Les pages SRU sont demandées au fur et à mesure de l'itération, une toutes les 6,7 s au plus.
 
 `search_all()` vérifie en cours de route que le service tient parole et lève `GallicaIncompleteResultsError` (attributs `expected` et `received`) au lieu de s'arrêter en silence si :
@@ -107,7 +104,7 @@ Un parcours **exhaustif** (sans `limit`) redemande le total une fois la dernièr
 ```python
 with Gallica() as gallica:
     walk = gallica.search_all('dc.title all "Etretat"', collapsing=False)
-    notices = list(walk.items())        # SearchRecord : position, ark, extra
+    notices = list(walk)
     report = walk.report
     print(report.status, report.received, report.total_at_start, report.total_at_end)
 ```
@@ -139,7 +136,7 @@ with Gallica() as gallica:
     )
 ```
 
-Cette composition est volontairement directe : les résultats de recherche fournissent les ARK dont `Corpus` a besoin.
+`results.arks` donne les documents de Gallica de la page, fascicules de presse compris. Vérifiez `results.without_ark` si la requête peut ramener des notices de partenaires.
 
 ## Export JSONL
 
@@ -147,7 +144,7 @@ Cette composition est volontairement directe : les résultats de recherche fourn
 results.write_jsonl("./results.jsonl")
 ```
 
-Chaque ligne conserve les valeurs Dublin Core sous forme de listes et ajoute l'ARK normalisé lorsqu'il existe.
+Chaque ligne donne la position, l'ARK, les valeurs Dublin Core (`fields`, en listes) et les données du service (`extra`). Le fichier apparaît complet ou pas du tout.
 
 ## Accès au XML source
 

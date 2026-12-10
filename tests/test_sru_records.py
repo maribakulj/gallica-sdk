@@ -24,13 +24,13 @@ SRU = (Path(__file__).resolve().parent / "fixtures" / "gateway" / "sru_search.xm
 
 def test_real_page() -> None:
     page = parse_sru(SRU, fallback_query="q")
-    assert [item.position for item in page.items] == [1, 2, 3]
-    assert page.items[0].ark == "btv1b8442486p"
-    assert page.items[0].document_type == "cartes"
-    assert page.items[0].ocr_quality == 0.0
-    assert page.items[0].first_indexation_date == "2011/07/11"
-    assert page.items[0].extra["provenance"] == "Gallica"
-    assert page.items[0].dublin_core is page.records[0]
+    assert [item.position for item in page.records] == [1, 2, 3]
+    assert page.records[0].ark == "btv1b8442486p"
+    assert page.records[0].document_type == "cartes"
+    assert page.records[0].ocr_quality == 0.0
+    assert page.records[0].first_indexation_date == "2011/07/11"
+    assert page.records[0].extra["provenance"] == "Gallica"
+    assert page.arks == tuple(record.ark for record in page)
     assert (page.total, page.total_uncollapsed, page.next_record_position) == (311, 377, 4)
 
 
@@ -38,7 +38,7 @@ def test_positions_are_absolute() -> None:
     # The gateway numbers records from 0 in every page; nextRecordPosition is absolute.
     body = SRU.replace(b"<srw:nextRecordPosition>4<", b"<srw:nextRecordPosition>54<")
     page = parse_sru(body, fallback_query="q", start_record=51)
-    assert [item.position for item in page.items] == [51, 52, 53]
+    assert [item.position for item in page.records] == [51, 52, 53]
 
 
 def test_records_out_of_order() -> None:
@@ -68,7 +68,7 @@ def test_uri_must_be_an_ark() -> None:
 
 def test_record_without_uri() -> None:
     body = SRU.replace(b"<uri>btv1b8442486p</uri>", b"", 1)
-    assert parse_sru(body, fallback_query="q").items[0].ark is None
+    assert parse_sru(body, fallback_query="q").records[0].ark == "btv1b8442486p"  # dc:identifier
 
 
 @pytest.mark.parametrize("value", [b"nan", b"101", b"-1", b"x"])
@@ -138,7 +138,7 @@ def test_complete_walk_and_report() -> None:
     index = Index(ARKS)
     walk = _gallica(index).search_all("q", page_size=3, collapsing=False)
     assert walk.report is None
-    items = list(walk.items())
+    items = list(walk)
     assert [item.position for item in items] == list(range(1, 8))
     assert [item.ark for item in items] == ARKS
     report = walk.report
@@ -188,7 +188,7 @@ def test_a_failed_request_interrupts_then_the_walk_goes_on() -> None:
 
     transport = Transport(client=httpx.Client(transport=httpx.MockTransport(handler)), intervals={})
     walk = Gallica(transport=transport).search_all("q", page_size=3)
-    received = [walk.next_item().ark for _ in range(3)]
+    received = [next(walk).ark for _ in range(3)]
     for _ in range(2):  # asking again is not a clean end
         with pytest.raises(GallicaServerError):
             next(walk)
@@ -196,7 +196,7 @@ def test_a_failed_request_interrupts_then_the_walk_goes_on() -> None:
     assert (walk.report.status, walk.report.received) == (SearchStatus.INCOMPLETE, 3)
     assert walk.report.next_record == 4 and "GallicaServerError" in walk.report.anomalies[0]
     down[0] = False
-    received += [item.ark for item in walk.items()]
+    received += [item.ark for item in walk]
     assert received == ARKS
     assert walk.report.status is SearchStatus.COMPLETE and walk.report.received == 7
 
@@ -213,7 +213,7 @@ def test_an_incoherent_walk_never_ends_cleanly() -> None:
 
 def test_start_record_takes_up_an_interrupted_walk() -> None:
     walk = _gallica(Index(ARKS)).search_all("q", page_size=3, start_record=5)
-    assert [item.ark for item in walk.items()] == ARKS[4:]
+    assert [item.ark for item in walk] == ARKS[4:]
     assert walk.report is not None
     assert (walk.report.status, walk.report.start_record) == (SearchStatus.COMPLETE, 5)
     assert list(walk) == []  # a finished walk stays finished
@@ -278,12 +278,12 @@ def test_a_date_qualified_identifier_does_not_contradict_the_uri() -> None:
         b"https://gallica.bnf.fr/ark:/12148/btv1b8442486p", b"https://gallica.bnf.fr/ark:/12148/cb34428663h/date", 1
     )
     assert title in body
-    assert parse_sru(body, fallback_query="q").items[0].ark == "bpt6k6361334q"
+    assert parse_sru(body, fallback_query="q").records[0].ark == "bpt6k6361334q"
 
 
 def test_a_foreign_oai_uri_is_a_record_without_ark_but_a_gallica_one_is_checked() -> None:
     foreign = SRU.replace(b"<uri>btv1b8442486p</uri>", b"<uri>oai:www.e-rara.ch:1</uri>", 1)
-    assert parse_sru(foreign, fallback_query="q").items[0].ark is None
+    assert parse_sru(foreign, fallback_query="q").records[0].ark is None
     gallica = SRU.replace(b"<uri>btv1b8442486p</uri>", b"<uri>oai:bnf.fr:gallica/ark:/12148/nope!</uri>", 1)
     with pytest.raises(GallicaResponseError, match="uri is not an ARK"):
         parse_sru(gallica, fallback_query="q")

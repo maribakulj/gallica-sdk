@@ -79,8 +79,8 @@ def select(gallica: Gallica, strata: list[dict[str, Any]]) -> list[dict[str, str
             print(f"{stratum['id']}: {type(exc).__name__}: {exc}", file=sys.stderr)
             continue
         taken = 0
-        for item in results.items:
-            ark = item.ark or item.dublin_core.ark
+        for item in results.records:
+            ark = item.ark
             if not ark or (stratum["id"], ark) in chosen:
                 continue
             if any(row["ark"] == ark for row in rows):
@@ -91,7 +91,7 @@ def select(gallica: Gallica, strata: list[dict[str, Any]]) -> list[dict[str, str
                 {
                     "ark": ark,
                     "stratum": stratum["id"],
-                    "title": (item.dublin_core.title or "")[:120],
+                    "title": (item.title or "")[:120],
                     "source": "sru",
                     "query": query,
                 }

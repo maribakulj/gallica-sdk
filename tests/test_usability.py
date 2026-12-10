@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from gallica import Gallica
-from gallica.models import DublinCoreRecord, SearchResults
+from gallica.models import DublinCoreRecord, SearchRecord, SearchResults
 
 
 def _record(ark: str) -> DublinCoreRecord:
@@ -13,6 +13,12 @@ def _record(ark: str) -> DublinCoreRecord:
             "title": (f"Title {ark}",),
             "identifier": (f"https://gallica.bnf.fr/ark:/12148/{ark}",),
         }
+    )
+
+
+def _search_record(record: DublinCoreRecord, position: int) -> SearchRecord:
+    return SearchRecord(
+        position=position, ark=record.ark, dublin_core=record, extra={"typedoc": "image"}
     )
 
 
@@ -35,7 +41,12 @@ class FakePagedGallica(Gallica):
         self.calls.append((start_record, maximum_records))
         all_records = tuple(_record(f"bpt6k{i}") for i in range(1, 6))
         start = start_record - 1
-        records = all_records[start : start + maximum_records]
+        records = tuple(
+            _search_record(record, position)
+            for position, record in enumerate(
+                all_records[start : start + maximum_records], start=start_record
+            )
+        )
         return SearchResults(query=query, total=len(all_records), records=records, raw_xml="<sru/>")
 
 
@@ -61,7 +72,7 @@ def test_search_results_arks_and_jsonl(tmp_path: Path) -> None:
     results = SearchResults(
         query="x",
         total=2,
-        records=(_record("bpt6k1"), _record("bpt6k2")),
+        records=(_search_record(_record("bpt6k1"), 1), _search_record(_record("bpt6k2"), 2)),
         raw_xml="<sru/>",
     )
     assert results.arks == ("bpt6k1", "bpt6k2")
@@ -71,6 +82,8 @@ def test_search_results_arks_and_jsonl(tmp_path: Path) -> None:
     first = json.loads(lines[0])
     assert first["ark"] == "bpt6k1"
     assert first["fields"]["title"] == ["Title bpt6k1"]
+    assert (first["position"], first["extra"]) == (1, {"typedoc": "image"})
+    assert [item.name for item in path.parent.iterdir()] == ["records.jsonl"]
 
 
 def test_search_all_validates_arguments() -> None:

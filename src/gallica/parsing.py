@@ -143,8 +143,8 @@ def _sru_record(element: ET.Element, *, start_record: int, rank: int) -> SearchR
         raise GallicaResponseError(
             f"SRU recordPosition {served_rank} where {rank} was expected: records out of order"
         )
-    ark: str | None = None
     uri = extra.get("uri")
+    ark = None if uri else record.ark
     if uri and uri.startswith("oai:") and "ark:/" not in uri:
         # A partner's record (provenance other than Gallica): its uri is the OAI
         # identifier of the partner's repository and ``link`` the document there; it
@@ -224,9 +224,8 @@ def parse_sru(xml: str | bytes, *, fallback_query: str, start_record: int = 1) -
     return SearchResults(
         query=query,
         total=total,
-        records=tuple(item.dublin_core for item in items),
+        records=tuple(items),
         raw_xml=_xml_text(xml),
-        items=tuple(items),
         start_record=start_record,
         next_record_position=next_position,
         total_uncollapsed=uncollapsed,

@@ -20,6 +20,7 @@ from .corpus import Corpus
 from .document import Document
 from .exceptions import (
     GallicaError,
+    GallicaHTTPError,
     GallicaIdentityError,
     GallicaResponseError,
 )
@@ -897,8 +898,19 @@ class Gallica:
             raise TypeError(f"fmt must be a string, not {type(fmt).__name__}")
         if fmt not in IIIF_FORMATS:
             raise ValueError(f"fmt must be one of {', '.join(IIIF_FORMATS)}")
-        url = f"{self._routes.iiif_image(normalize_ark(ark), view)}/full/{width},/0/default.{fmt}"
-        response = self._transport.get(url, bucket="iiif_image")
+        base = f"{self._routes.iiif_image(normalize_ark(ark), view)}/full"
+        try:
+            response = self._transport.get(f"{base}/{width},/0/default.{fmt}", bucket="iiif_image")
+        except GallicaHTTPError as exc:
+            # The gateway never enlarges: HTTP 400, "w must not be greater than the width
+            # of the extracted region" (observed, December 2026).
+            if exc.status_code != 400:
+                raise
+            native = self._iiif_info(ark, view).width
+            if native >= width:
+                raise
+            width = native
+            response = self._transport.get(f"{base}/{width},/0/default.{fmt}", bucket="iiif_image")
         return _validate_image(
             response,
             service="IIIF image",

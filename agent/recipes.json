@@ -9,7 +9,7 @@
         "corpus_fetch"
       ],
       "notes": [
-        "SearchResults.arks gives the ARKs of the page.",
+        "SearchResults.arks gives the ARKs of the page, press issues included; SearchResults.without_ark lists partners' records, whose document is not on Gallica.",
         "maximum_records is at most 50 per request.",
         "Running fetch again on the same directory resumes."
       ]

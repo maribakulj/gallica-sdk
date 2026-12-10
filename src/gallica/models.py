@@ -112,11 +112,12 @@ _DATE_QUALIFIER = re.compile(r"ark:/12148/[^/?#\s]+/date(?:\d{4}(?:\d{4})?)?(?:[
 
 @dataclass(frozen=True, slots=True)
 class SearchRecord:
-    """One SRU result with what the service says about it besides Dublin Core."""
+    """One SRU result: the document it names, its notice and what the service adds."""
 
     #: Absolute position in the result set, from 1 (``startRecord`` + rank in the page).
     position: int
-    #: ``extraRecordData/uri``: the ARK name of the document, as the service gives it.
+    #: ARK name of the document: ``extraRecordData/uri``, otherwise the notice's own ARK.
+    #: ``None`` for a partner's record, whose document is not on Gallica (:attr:`link`).
     ark: str | None
     dublin_core: DublinCoreRecord
     #: ``extraRecordData`` as served (``typedoc``, ``provenance``, ``nqamoyen``,
@@ -125,6 +126,43 @@ class SearchRecord:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "extra", MappingProxyType(dict(self.extra)))
+
+    @property
+    def title(self) -> str | None:
+        """The first ``dc:title``."""
+        return self.dublin_core.title
+
+    def values(self, name: str) -> tuple[str, ...]:
+        """Every value of a Dublin Core field (``"creator"``, ``"date"``…)."""
+        return self.dublin_core.values(name)
+
+    def first(self, name: str) -> str | None:
+        """The first value of a Dublin Core field."""
+        return self.dublin_core.first(name)
+
+    @property
+    def periodical_ark(self) -> str | None:
+        """For a press issue, the periodical it belongs to."""
+        arks = self.dublin_core.periodical_arks
+        return arks[0] if arks else None
+
+    @property
+    def link(self) -> str | None:
+        """``link``: address of the document, on Gallica or at the partner's."""
+        return self.extra.get("link") or None
+
+    @property
+    def provenance(self) -> str | None:
+        """``provenance``: ``Gallica``, or the partner that holds the document."""
+        return self.extra.get("provenance") or None
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "position": self.position,
+            "ark": self.ark,
+            "fields": {name: list(items) for name, items in self.dublin_core.fields.items()},
+            "extra": dict(self.extra),
+        }
 
     @property
     def document_type(self) -> str | None:
@@ -147,10 +185,8 @@ class SearchRecord:
 class SearchResults:
     query: str
     total: int
-    records: tuple[DublinCoreRecord, ...]
+    records: tuple[SearchRecord, ...]
     raw_xml: str
-    #: The records with their position, ARK and extra data (same order as ``records``).
-    items: tuple[SearchRecord, ...] = ()
     #: ``startRecord`` of the request.
     start_record: int = 1
     #: ``nextRecordPosition``: ``None`` on the last page.
@@ -158,15 +194,7 @@ class SearchResults:
     #: ``numberOfRecordsDecollapser``: the total before grouping (see ``collapsing``).
     total_uncollapsed: int | None = None
 
-    def __post_init__(self) -> None:
-        if not self.items and self.records:
-            items = tuple(
-                SearchRecord(position=self.start_record + rank, ark=None, dublin_core=record, extra={})
-                for rank, record in enumerate(self.records)
-            )
-            object.__setattr__(self, "items", items)
-
-    def __iter__(self) -> Iterator[DublinCoreRecord]:
+    def __iter__(self) -> Iterator[SearchRecord]:
         return iter(self.records)
 
     def __len__(self) -> int:
@@ -174,15 +202,31 @@ class SearchResults:
 
     @property
     def arks(self) -> tuple[str, ...]:
+        """The documents of the page, ready for :meth:`Gallica.corpus`.
+
+        Partners' records have none: see :attr:`without_ark`.
+        """
         return tuple(record.ark for record in self.records if record.ark is not None)
 
+    @property
+    def without_ark(self) -> tuple[SearchRecord, ...]:
+        """The records whose document is not on Gallica (partners' records)."""
+        return tuple(record for record in self.records if record.ark is None)
+
     def write_jsonl(self, path: str | Path) -> Path:
+        """Write one JSON object per record: position, ARK, Dublin Core ``fields`` and
+        ``extra``. The file appears complete or not at all."""
         output = Path(path)
         output.parent.mkdir(parents=True, exist_ok=True)
-        with output.open("w", encoding="utf-8") as stream:
-            for record in self.records:
-                stream.write(json.dumps(record.as_dict(), ensure_ascii=False, sort_keys=True))
-                stream.write("\n")
+        partial = output.with_name(f".{output.name}.partial")
+        try:
+            with partial.open("w", encoding="utf-8") as stream:
+                for record in self.records:
+                    stream.write(json.dumps(record.as_dict(), ensure_ascii=False, sort_keys=True))
+                    stream.write("\n")
+            partial.replace(output)
+        finally:
+            partial.unlink(missing_ok=True)
         return output
 
 

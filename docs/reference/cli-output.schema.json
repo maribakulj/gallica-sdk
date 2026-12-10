@@ -972,7 +972,7 @@
     },
     "SearchRecord": {
       "additionalProperties": false,
-      "description": "One SRU result with what the service says about it besides Dublin Core.",
+      "description": "One SRU result: the document it names, its notice and what the service adds.",
       "properties": {
         "ark": {
           "anyOf": [
@@ -1008,12 +1008,6 @@
     "SearchResults": {
       "additionalProperties": false,
       "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/SearchRecord"
-          },
-          "type": "array"
-        },
         "next_record_position": {
           "anyOf": [
             {
@@ -1029,6 +1023,12 @@
         },
         "raw_xml": {
           "type": "string"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/SearchRecord"
+          },
+          "type": "array"
         },
         "start_record": {
           "type": "integer"
@@ -1050,7 +1050,7 @@
       "required": [
         "query",
         "total",
-        "items",
+        "records",
         "start_record",
         "next_record_position",
         "total_uncollapsed"

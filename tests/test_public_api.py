@@ -108,7 +108,6 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "total",
             "records",
             "raw_xml",
-            "items",
             "start_record",
             "next_record_position",
             "total_uncollapsed",
