@@ -1,6 +1,8 @@
 # Garanties et leurs preuves
 
-Chaque garantie du SDK renvoie ici au test qui la vérifie. Une promesse sans test n'est pas une garantie : elle n'apparaît pas dans cette page. `tests/test_guarantees.py` vérifie que chaque test cité existe.
+Chaque garantie du SDK renvoie ici au test qui la vérifie. Une promesse sans test n'est pas une garantie : elle n'apparaît pas dans cette page.
+
+Citer un test ne suffit pas : il doit échouer quand la garantie est rompue. `scripts/planted_faults.py` casse exprès, dans une copie du SDK, le code qui tient chaque garantie, et vérifie que le test cité le voit. Il s'exécute en CI (job `guarantees`) ; `tests/test_guarantees.py` vérifie que chaque ligne de cette page a sa panne.
 
 Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse plausible mais fausse ; chacun est accompagné d'un cas témoin bâti sur une vraie réponse de la passerelle (`tests/fixtures/gateway`, provenance dans `PROVENANCE.json`).
 
@@ -39,8 +41,9 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 
 | Garantie | Preuve |
 |---|---|
-| L'espacement par défaut ne dépasse jamais 90 % d'un quota publié ; la table est datée et sourcée | `tests/test_quotas.py::test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota`, `tests/test_quotas.py::test_published_table_is_sourced_dated_and_complete` |
-| Le budget d'octets des images compte en mégaoctets décimaux sur une fenêtre glissante | `tests/test_quotas.py::test_image_byte_budget_uses_decimal_megabytes`, `tests/test_limiter_backends.py::test_byte_budget_waits_for_the_window` |
+| L'espacement par défaut ne dépasse un quota publié sur aucune minute glissante, et en emploie 90 % dans la durée ; la table est datée et sourcée | `tests/test_quotas.py::test_no_minute_exceeds_a_published_quota`, `tests/test_quotas.py::test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota`, `tests/test_quotas.py::test_published_table_is_sourced_dated_and_complete` |
+| Le budget d'octets des images compte en mégaoctets décimaux sur une fenêtre glissante ; les transferts en cours y sont comptés d'avance | `tests/test_quotas.py::test_image_byte_budget_uses_decimal_megabytes`, `tests/test_limiter_backends.py::test_byte_budget_waits_for_the_window`, `tests/test_limiter_backends.py::test_transfers_under_way_count_against_the_byte_budget`, `tests/test_limiter_backends.py::test_one_reader_of_large_images_stays_under_the_published_budget` |
+| Les commandes `gallica` d'un utilisateur partagent leur espacement | `tests/test_cli.py::test_commands_share_their_pacing` |
 | Aucune requête ne part pendant une pause, même déjà en attente ; `Retry-After` s'applique en entier ; une pause plus courte n'abrège pas la pause en cours | `tests/adversarial/test_transport.py::test_a_request_already_waiting_does_not_leave_during_the_pause`, `tests/adversarial/test_transport.py::test_the_whole_retry_after_is_applied_to_the_shared_pause`, `tests/test_transport.py::test_a_shorter_pause_does_not_shorten_the_current_one` |
 | Les mêmes propriétés tiennent pour les trois états partagés (mémoire, SQLite, Redis) | `tests/test_limiter_backends.py::test_slots_respect_intervals_pauses_and_byte_budget`, `tests/test_limiter_backends.py::test_a_pause_invalidates_waiting_reservations` |
 | Des processus réels partagent l'espacement | `tests/test_limiter_backends.py::test_processes_share_the_limit` |
@@ -59,7 +62,7 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 | Un sac exporté dit ce qui lui manque ; son état est celui du corpus d'origine | `tests/test_export.py::test_the_bag_says_what_is_not_in_it`, `tests/test_export.py::test_absences_are_exported` |
 | Les droits du manifeste IIIF sont repris tels quels, distincts de `dc:rights` | `tests/test_export.py::test_rights_of_the_manifest`, `tests/test_export.py::test_rights_and_source_of_each_document` |
 | Un corpus tiré d'une recherche garde la requête, son rapport et les notices laissées de côté | `tests/test_corpus_format.py::test_a_corpus_remembers_the_search_it_comes_from`, `tests/test_corpus_format.py::test_records_without_a_document_on_gallica_are_listed` |
-| Après un arrêt à n'importe quelle écriture (500 tirages), la reprise rend le même corpus | `tests/test_corpus_interruptions.py::test_resume_after_any_crash`, `tests/test_corpus_interruptions.py::test_crash_points_cover_every_primitive_call` |
+| Après un arrêt à n'importe quelle écriture (500 tirages), la reprise rend le même corpus ; de même après la mort d'un vrai processus | `tests/test_corpus_interruptions.py::test_resume_after_any_crash`, `tests/test_corpus_interruptions.py::test_crash_points_cover_every_primitive_call`, `tests/test_corpus_interruptions.py::test_a_killed_process_leaves_a_corpus_that_resumes` |
 | Une dernière ligne de journal déchirée est isolée ; un enregistrement qui ne correspond pas à la requête n'est pas cru | `tests/test_corpus.py::test_torn_last_journal_line_is_ignored_and_isolated`, `tests/test_corpus.py::test_a_journal_record_that_does_not_match_the_request_is_not_trusted` |
 | Un million d'artefacts : reprise sans réseau en moins de 10 min et 500 Mo | workflow `scale` (`scripts/bench_corpus_scale.py`) |
 | Chaque ligne d'une exécution porte son `run_id` ; le plan est identifié par son empreinte canonique ; une exécution interrompue n'a pas de fin | `tests/test_corpus_runs.py::test_a_run_records_its_plan_and_its_end`, `tests/test_corpus_runs.py::test_an_interrupted_run_has_no_end`, `tests/test_corpus_runs.py::test_plan_id_is_canonical` |

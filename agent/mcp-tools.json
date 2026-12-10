@@ -29,6 +29,11 @@
           "default": 1,
           "minimum": 1,
           "type": "integer"
+        },
+        "ungrouped": {
+          "default": false,
+          "description": "One result per document instead of one per group (volumes, issues).",
+          "type": "boolean"
         }
       },
       "required": [

@@ -28,7 +28,7 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> 
         transport = Transport(client=client, intervals={}, sleeper=lambda _: None)
         return Gallica(transport=transport, strict=strict)
 
-    monkeypatch.setattr(cli, "Gallica", factory)
+    monkeypatch.setattr(cli, "_open", factory)
 
     def invoke(*argv: str) -> tuple[int, dict[str, Any]]:
         code = cli.main(list(argv))
@@ -76,7 +76,7 @@ def test_outputs_validate(run: Any, validator: Any, argv: tuple[str, ...], raw: 
 
 def test_corpus_commands_validate(run: Any, validator: Any, tmp_path: Path) -> None:
     corpus = tmp_path / "corpus"
-    cli.Gallica(strict=False).corpus(["bpt6k5738219s"]).fetch(corpus, text=True, views=[10])  # type: ignore[operator]
+    cli._open(strict=False).corpus(["bpt6k5738219s"]).fetch(corpus, text=True, views=[10])  # type: ignore[operator]
     for argv in (
         ("corpus-status", str(corpus), "--verify"),
         ("export-csv", str(corpus), str(tmp_path / "corpus.csv")),
@@ -152,8 +152,8 @@ def test_mcp_tools_follow_the_parser() -> None:
 
 
 def test_generated_files_are_committed() -> None:
-    schema = json.loads((ROOT / "docs/reference/cli-output.schema.json").read_text())
-    tools = json.loads((ROOT / "agent/mcp-tools.json").read_text())
+    schema = json.loads((ROOT / "docs/reference/cli-output.schema.json").read_text(encoding="utf-8"))
+    tools = json.loads((ROOT / "agent/mcp-tools.json").read_text(encoding="utf-8"))
     assert schema == json.loads(json.dumps(cli.output_schema()))
     assert tools == json.loads(json.dumps(cli.mcp_tools()))
 

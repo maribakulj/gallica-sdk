@@ -10,7 +10,7 @@ import pytest
 from fake_alto import alto as fake_alto
 
 from gallica import DEFAULT_INTERVALS, Gallica, quotas
-from gallica.transport import DEFAULT_IMAGE_BYTES_PER_MINUTE
+from gallica.transport import DEFAULT_IMAGE_BYTES_PER_MINUTE, RateLimiter
 
 # Values of https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica
 # (read on 2026-12-09), in requests per minute and per public IP address.
@@ -52,6 +52,29 @@ def test_published_table_is_read_only() -> None:
 def test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota(bucket: str) -> None:
     requests_per_minute = 60.0 / DEFAULT_INTERVALS[bucket]
     assert requests_per_minute <= PUBLISHED[bucket] * 0.9 + 1e-9
+
+
+@pytest.mark.parametrize("bucket", sorted(PUBLISHED))
+def test_no_minute_exceeds_a_published_quota(bucket: str) -> None:
+    """The departures themselves, as a counter on the gateway would see them: whatever
+    the minute, at most the published number; 90 % of it over ten minutes."""
+    now = [0.0]
+
+    def sleep(seconds: float) -> None:
+        now[0] += seconds
+
+    limiter = RateLimiter(
+        image_bytes_per_minute=None, clock=lambda: now[0], sleeper=sleep
+    )
+    departures: list[float] = []
+    while now[0] < 600:
+        limiter.acquire(bucket)
+        departures.append(now[0])
+    for start in departures:
+        minute = [moment for moment in departures if start <= moment < start + 60 - 1e-6]
+        assert len(minute) <= PUBLISHED[bucket]
+    sustained = [moment for moment in departures if moment < 600 - 1e-6]
+    assert len(sustained) <= math.ceil(PUBLISHED[bucket] * 0.9 * 10)
 
 
 def test_image_byte_budget_uses_decimal_megabytes() -> None:

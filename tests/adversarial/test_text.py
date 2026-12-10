@@ -14,16 +14,18 @@ def test_control_real_view_text_is_accepted() -> None:
     assert "TRETAT" in gallica.document(DOC).page(VIEW).text()
 
 
-def test_json_error_is_rejected() -> None:
+@pytest.mark.parametrize("content_type", ["application/json", "text/plain"])
+def test_json_error_is_rejected(content_type: str) -> None:
     body = b'{"error": "Service temporarily unavailable"}'
     with pytest.raises(GallicaResponseError):
-        client(respond(body, "application/json")).document(DOC).page(VIEW).text()
+        client(respond(body, content_type)).document(DOC).page(VIEW).text()
 
 
-def test_xml_error_is_rejected() -> None:
+@pytest.mark.parametrize("content_type", ["text/xml", "text/plain"])
+def test_xml_error_is_rejected(content_type: str) -> None:
     body = b'<?xml version="1.0"?><error>Oops</error>'
     with pytest.raises(GallicaResponseError):
-        client(respond(body, "text/xml")).document(DOC).page(VIEW).text()
+        client(respond(body, content_type)).document(DOC).page(VIEW).text()
 
 
 def test_html_content_type_is_rejected() -> None:

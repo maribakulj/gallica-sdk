@@ -11,7 +11,10 @@ as it would be by SIGKILL.
 from __future__ import annotations
 
 import hashlib
+import subprocess
+import sys
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -24,7 +27,7 @@ from hypothesis import strategies as st
 
 from gallica import Gallica, Transport
 from gallica import corpus as corpus_module
-from gallica.corpus import JOURNAL_NAME, _load_journal
+from gallica.corpus import JOURNAL_NAME, Corpus, _load_journal
 from gallica.export import export_bag
 
 ARK = "bpt6k5738219s"
@@ -175,3 +178,45 @@ def test_crash_points_cover_every_primitive_call() -> None:
     # The strategy draws crash points 0..20: every call of a run is a possible crash point.
     assert len(calls) <= 21, calls
     assert {"write", "append"} == set(calls)
+
+
+_CHILD = """
+import sys, time
+sys.path.insert(0, {tests!r})
+import httpx
+from gateway_replay import Replay
+from gallica import Gallica, Transport
+
+replay = Replay()
+
+def slow(request):
+    time.sleep(0.05)
+    return replay(request)
+
+client = httpx.Client(transport=httpx.MockTransport(slow))
+transport = Transport(client=client, intervals={{}}, sleeper=lambda _: None)
+Gallica(transport=transport).corpus([{ark!r}]).fetch({root!r}, **{fetch!r})
+"""
+
+
+@pytest.mark.parametrize("lines", [1, 2, 4])
+def test_a_killed_process_leaves_a_corpus_that_resumes(lines: int, tmp_path: Path) -> None:
+    """A real process, killed once its journal has ``lines`` lines: no code of it runs
+    after that, and the system releases its lock."""
+    root = tmp_path / "corpus"
+    journal = root / JOURNAL_NAME
+    tests = str(Path(__file__).parent)
+    script = _CHILD.format(tests=tests, ark=ARK, root=str(root), fetch=FETCH)
+    child = subprocess.Popen([sys.executable, "-c", script])
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline and child.poll() is None:
+        if journal.is_file() and journal.read_bytes().count(b"\n") >= lines:
+            break
+        time.sleep(0.002)
+    child.kill()
+    assert child.wait(timeout=30) != 0, "the process ended before it was killed"
+
+    _gallica(Replay()).corpus([ARK]).fetch(root, **FETCH)
+    assert _files(root) == REFERENCE
+    runs = Corpus.status(root, verify=True).runs
+    assert [finished for _, finished in runs] == [False, True]

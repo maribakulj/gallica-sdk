@@ -1,0 +1,504 @@
+"""Does the test cited for a guarantee fail when the guarantee is broken?
+
+Each fault below breaks one sentence of ``docs/garanties.md`` in a copy of the SDK, then
+runs the tests cited as its proof: one of them must fail. A test that passes with the
+fault proves nothing.
+
+    python scripts/planted_faults.py            # every fault (the CI job "guarantees")
+    python scripts/planted_faults.py corpus     # those whose file or test contains "corpus"
+
+``tests/test_guarantees.py`` checks that every row of the page has a fault here, or a
+reason not to have one (:data:`WITHOUT_FAULT`).
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "src" / "gallica"
+
+
+@dataclass(frozen=True)
+class Fault:
+    #: Test cited in the page, without the ``tests/`` prefix.
+    test: str
+    #: File of the package, and the text to replace, present exactly once.
+    file: str
+    old: str
+    new: str
+
+
+FAULTS = (
+    # --- responses
+    Fault(
+        "adversarial/test_images.py::test_truncated_jpeg_is_rejected",
+        "client.py",
+        "if not header.complete:",
+        "if False:",
+    ),
+    Fault(
+        "adversarial/test_images.py::test_text_served_as_jpeg_is_rejected",
+        "formats/image.py",
+        'raise ImageFormatError("not a JPEG, PNG, WebP or GIF image")',
+        'return ImageHeader("jpeg", 1000, 1000, True)',
+    ),
+    Fault(
+        "adversarial/test_images.py::test_png_received_for_a_jpg_request_is_rejected",
+        "client.py",
+        "if expected_format is not None and header.format != expected_format:",
+        "if False:",
+    ),
+    Fault(
+        "adversarial/test_images.py::test_image_of_another_width_is_rejected",
+        "client.py",
+        "if obtained > requested or abs(longest - IIIF_MAX_SIDE) > 1:",
+        "if obtained > requested:",
+    ),
+    Fault(
+        "adversarial/test_alto.py::test_unknown_namespace_is_rejected",
+        "formats/alto.py",
+        "if namespace not in ALTO_NAMESPACES:",
+        "if False:",
+    ),
+    Fault(
+        "adversarial/test_alto.py::test_word_outside_the_page_is_rejected",
+        "formats/alto.py",
+        'if x + (values["WIDTH"] or 0.0) > max_x or y + (values["HEIGHT"] or 0.0) > max_y:',
+        "if False:",
+    ),
+    Fault(
+        "adversarial/test_alto.py::test_alto_of_another_view_is_rejected",
+        "identity.py",
+        'found.append((f"fileName={file_name}", int(match[1]) == view, IdentityScope.PART))',
+        'found.append((f"fileName={file_name}", True, IdentityScope.PART))',
+    ),
+    Fault(
+        "adversarial/test_alto.py::test_alto_of_another_document_is_rejected",
+        "identity.py",
+        'found.append((f"@ID={alto_id}", match[1] == number, IdentityScope.DOCUMENT_NUMBER))',
+        'found.append((f"@ID={alto_id}", True, IdentityScope.DOCUMENT_NUMBER))',
+    ),
+    Fault(
+        "adversarial/test_text.py::test_json_error_is_rejected",
+        "formats/text.py",
+        "if _is_json(stripped):",
+        "if False:",
+    ),
+    Fault(
+        "adversarial/test_text.py::test_xml_error_is_rejected",
+        "formats/text.py",
+        "if _is_xml_document(stripped):",
+        "if False:",
+    ),
+    Fault(
+        "adversarial/test_text.py::test_undeclared_latin1_is_decoded_without_replacement",
+        "formats/text.py",
+        "return DecodedText(content.decode(encoding), encoding, False)",
+        'return DecodedText(content.decode(encoding, "replace"), encoding, False)',
+    ),
+    Fault(
+        "adversarial/test_structured.py::test_negative_coordinates_are_rejected",
+        "client.py",
+        "if min(match.hpos, match.vpos, match.width, match.height) < 0:",
+        "if False:",
+    ),
+    Fault(
+        "adversarial/test_structured.py::test_box_outside_the_page_is_rejected",
+        "client.py",
+        "if item.page_width is not None and match.hpos + match.width > item.page_width:",
+        "if False:",
+    ),
+    Fault(
+        "adversarial/test_structured.py::test_hit_on_another_view_is_rejected",
+        "identity.py",
+        'found.append((f"p_id={page_id}", int(match[1]) == view, IdentityScope.PART))',
+        'found.append((f"p_id={page_id}", True, IdentityScope.PART))',
+    ),
+    Fault(
+        "adversarial/test_structured.py::test_duplicate_view_order_gives_no_page_number",
+        "parsing.py",
+        "pages=() if anomalies else tuple(pages),",
+        "pages=tuple(pages),",
+    ),
+    Fault(
+        "adversarial/test_structured.py::test_sound_only_document_is_accepted",
+        "parsing.py",
+        "if image_views == 0 and not audio_views:",
+        "if image_views == 0:",
+    ),
+    Fault(
+        "test_properties.py",
+        "parsing.py",
+        "except (ET.ParseError, LookupError, ValueError) as exc:\n"
+        '        raise GallicaResponseError(f"invalid XML response for {expected_root}") from exc',
+        "except LookupError as exc:\n"
+        '        raise GallicaResponseError(f"invalid XML response for {expected_root}") from exc',
+    ),
+    Fault(
+        "test_alto_format.py::test_both_alto_routes_give_the_same_words",
+        "parsing.py",
+        'return match.group(1) + b"UTF-8" + match.group(3) + content[match.end() :]',
+        "return content",
+    ),
+    Fault(
+        "test_gateway_fixtures.py::test_alto_declared_encoding_is_corrected",
+        "client.py",
+        "return read_alto(fix_declared_encoding(response.content))",
+        "return read_alto(response.content)",
+    ),
+    # --- identity
+    Fault(
+        "adversarial/test_identity.py::test_record_without_ark_is_not_attributed_the_requested_ark",
+        "identity.py",
+        "    if not scopes:\n        return IdentityEvidence(IdentityStatus.UNVERIFIABLE)\n",
+        "    if not scopes:\n        return IdentityEvidence(IdentityStatus.VERIFIED)\n",
+    ),
+    Fault(
+        "adversarial/test_identity.py::test_pagination_of_another_document_is_rejected",
+        "client.py",
+        "if evidence.status is IdentityStatus.CONTRADICTED:\n            raise",
+        "if False:\n            raise",
+    ),
+    Fault(
+        "adversarial/test_identity.py::test_info_json_of_another_view_is_rejected",
+        "identity.py",
+        "same = match[1] == ark and int(match[2]) == view",
+        "same = match[1] == ark",
+    ),
+    Fault(
+        "adversarial/test_identity.py::test_control_real_record_pagination_info_manifest_issues_are_accepted",
+        "identity.py",
+        "status = IdentityStatus.VERIFIED if needed <= set(scopes) else IdentityStatus.PARTIAL",
+        "status = IdentityStatus.PARTIAL",
+    ),
+    Fault(
+        "test_geometry.py::test_unverifiable_info_makes_evidence_unverifiable",
+        "client.py",
+        "for evidence in (results.identity, info.identity)",
+        "for evidence in (results.identity,)",
+    ),
+    # --- search
+    Fault(
+        "test_sru_records.py::test_uri_and_identifier_must_agree",
+        "parsing.py",
+        "if ark is not None and own and ark not in own:",
+        "if False:",
+    ),
+    Fault(
+        "test_sru_records.py::test_a_walk_goes_on_past_a_bad_record_and_says_so",
+        "search.py",
+        "anomalies=(*self._problems, *anomalies),",
+        "anomalies=anomalies,",
+    ),
+    Fault(
+        "adversarial/test_search.py::test_non_adjacent_repetition_is_detected",
+        "search.py",
+        "self._seen |= keys",
+        "self._seen = keys",
+    ),
+    Fault(
+        "test_sru_records.py::test_complete_walk_and_report",
+        "search.py",
+        "self._finish(SearchStatus.COMPLETE, total, ())",
+        "self._finish(SearchStatus.LIMITED, total, ())",
+    ),
+    Fault(
+        "test_sru_records.py::test_total_changed_at_the_end_is_drift",
+        "search.py",
+        "if total == announced:",
+        "if True:",
+    ),
+    # --- transport and quotas
+    Fault(
+        "test_quotas.py::test_no_minute_exceeds_a_published_quota",
+        "quotas.py",
+        "bucket: 60.0 / (limit * share)",
+        "bucket: 50.0 / (limit * share)",
+    ),
+    Fault(
+        "test_quotas.py::test_no_minute_exceeds_a_published_quota",
+        "limiting.py",
+        "                    self._next_free[key] = slot + interval\n",
+        "                    self._next_free[key] = now + interval\n",
+    ),
+    Fault(
+        "test_limiter_backends.py::test_transfers_under_way_count_against_the_byte_budget",
+        "limiting.py",
+        "self._transfers[transfer] = (slot, expected)",
+        "self._transfers[transfer] = (slot, 0)",
+    ),
+    Fault(
+        "test_limiter_backends.py::test_one_reader_of_large_images_stays_under_the_published_budget",
+        "transport.py",
+        "return self.backend.reserve(keys, self.intervals, budget, expected)",
+        "return self.backend.reserve(keys, self.intervals, budget, 1)",
+    ),
+    Fault(
+        "test_cli.py::test_commands_share_their_pacing",
+        "cli.py",
+        "limiter = None if backend is None else RateLimiter(backend=backend)",
+        "limiter = RateLimiter()",
+    ),
+    Fault(
+        "adversarial/test_transport.py::test_a_request_already_waiting_does_not_leave_during_the_pause",
+        "transport.py",
+        "if self.backend.admitted(reservation.epoch):",
+        "if True:",
+    ),
+    Fault(
+        "test_transport.py::test_a_shorter_pause_does_not_shorten_the_current_one",
+        "limiting.py",
+        "            if until > self._pause_until:",
+        "            if True:",
+    ),
+    Fault(
+        "test_limiter_backends.py::test_slots_respect_intervals_pauses_and_byte_budget",
+        "limiting.py",
+        '"UPDATE pause SET until = ?, epoch = ? WHERE id = 0", (new_until, epoch + 1)',
+        '"UPDATE pause SET until = ?, epoch = ? WHERE id = 0", (until, epoch + 1)',
+    ),
+    Fault(
+        "test_limiter_backends.py::test_processes_share_the_limit",
+        "limiting.py",
+        "            self.path, timeout=timeout, isolation_level=None, check_same_thread=False",
+        '            ":memory:", timeout=timeout, isolation_level=None, check_same_thread=False',
+    ),
+    Fault(
+        "test_transport.py::test_non_retryable_statuses_raise_typed_errors_immediately",
+        "transport.py",
+        "elif status == 410:\n        error_class = GallicaGoneError",
+        "elif status == 410:\n        error_class = GallicaHTTPError",
+    ),
+    Fault(
+        "test_routes.py::test_gateway_layout_is_written_once",
+        "quotas.py",
+        "DEFAULT_SHARE = 0.9",
+        'DEFAULT_SHARE = 0.9\nSRU = "/recherche/sru/gallica/1.0.0/sru"',
+    ),
+    # --- corpus
+    Fault(
+        "test_corpus.py::test_recorded_source_urls_are_the_urls_actually_requested",
+        "corpus.py",
+        "source_url=source.url,",
+        'source_url=source.url.split("?")[0],',
+    ),
+    Fault(
+        "test_corpus.py::test_resume_refetches_missing_and_corrupted_files",
+        "corpus.py",
+        "same = len(content) == size and hashlib.sha256(content).hexdigest() == sha256",
+        "same = len(content) == size",
+    ),
+    Fault(
+        "adversarial/test_corpus.py::test_resume_from_another_gateway_fetches_again",
+        "corpus.py",
+        '            "gateway": gateway,\n',
+        "",
+    ),
+    Fault(
+        "test_corpus_format.py::test_every_response_is_kept_as_received",
+        "corpus.py",
+        "_write_atomic(root / record.received_path, source.content)",
+        "_write_atomic(root / record.received_path, content)",
+    ),
+    Fault(
+        "test_corpus_format.py::test_a_document_without_ocr_is_complete_without_asking_for_it",
+        "corpus.py",
+        "if pages.has_content is False and document_views:",
+        "if False:",
+    ),
+    Fault(
+        "test_corpus_format.py::test_a_server_error_on_a_document_with_ocr_is_a_retryable_failure",
+        "corpus.py",
+        'retryable=exc.retryable or (request.kind == "alto" and status == 500),',
+        "retryable=exc.retryable,",
+    ),
+    Fault(
+        "test_export.py::test_the_bag_says_what_is_not_in_it",
+        "export.py",
+        'word = "Complete" if status.complete else "Incomplete"',
+        'word = "Complete"',
+    ),
+    Fault(
+        "test_export.py::test_rights_of_the_manifest",
+        "export.py",
+        "rights=rights.get(ark),",
+        "rights=None,",
+    ),
+    Fault(
+        "test_corpus_format.py::test_a_corpus_remembers_the_search_it_comes_from",
+        "corpus.py",
+        '"selection": self.selection,',
+        '"selection": None,',
+    ),
+    Fault(
+        "test_corpus_interruptions.py::test_resume_after_any_crash",
+        "corpus.py",
+        '                line = b"\\n" + line\n',
+        "                pass\n",
+    ),
+    Fault(
+        "test_corpus.py::test_torn_last_journal_line_is_ignored_and_isolated",
+        "corpus.py",
+        '                line = b"\\n" + line\n',
+        "                pass\n",
+    ),
+    Fault(
+        "test_corpus_runs.py::test_plan_id_is_canonical",
+        "corpus.py",
+        'encoded = json.dumps(plan, ensure_ascii=False, sort_keys=True, separators=(",", ":"))',
+        'encoded = json.dumps(plan, ensure_ascii=False, separators=(",", ":"))',
+    ),
+    Fault(
+        "test_corpus_runs.py::test_an_interrupted_run_has_no_end",
+        "corpus.py",
+        "runs = [(run, run in finished) for run, _ in runs]",
+        "runs = [(run, True) for run, _ in runs]",
+    ),
+    Fault(
+        "test_corpus_freshness.py::test_a_stored_file_the_validators_now_refuse_is_fetched_again",
+        "corpus.py",
+        "return f\"it names another document or view ({', '.join(evidence.signals)})\"",
+        "return None",
+    ),
+    Fault(
+        "test_corpus_freshness.py::test_max_age",
+        "corpus.py",
+        "if oldest is not None and _parse_time(record.retrieved_at) < oldest:",
+        "if False:",
+    ),
+    Fault(
+        "test_corpus_freshness.py::test_if_changed_reads_the_notice_and_fetches_a_changed_document_again",
+        "corpus.py",
+        "unchanged = record is not None and version is not None and previous == version",
+        "unchanged = record is not None",
+    ),
+    Fault(
+        "test_corpus_runs.py::test_status_compares_the_last_plan_with_the_directory",
+        "corpus.py",
+        'outcome if whole else "damaged",',
+        "outcome,",
+    ),
+    Fault(
+        "test_export.py::test_export_csv_alone",
+        "export.py",
+        "if len(content) != size or hashlib.sha256(content).hexdigest() != sha256:",
+        "if False:",
+    ),
+    Fault(
+        "test_export.py::test_rights_and_source_of_each_document",
+        "export.py",
+        'dc_rights=tagged(ark, "rights"),',
+        "dc_rights=(),",
+    ),
+    Fault(
+        "test_export.py::test_bagit_validates",
+        "export.py",
+        "sums[algorithm]}  {path}",
+        "sums[algorithm][:-1]}0  {path}",
+    ),
+    # --- model, API and tools
+    Fault(
+        "adversarial/test_model.py::test_dublin_core_record_does_not_change_with_its_source",
+        "models.py",
+        'object.__setattr__(self, "fields", MappingProxyType(frozen))',
+        'object.__setattr__(self, "fields", self.fields)',
+    ),
+    Fault(
+        "adversarial/test_model.py::test_view_reference_round_trips",
+        "ids.py",
+        "parts.append(self.suffix)",
+        "pass",
+    ),
+    Fault(
+        "test_public_api.py::test_typed_result_fields_are_the_audited_release_schema",
+        "models.py",
+        "    anomalies: tuple[str, ...] = ()\n",
+        "    anomalies: tuple[str, ...] = ()\n    novelty: str = ''\n",
+    ),
+    Fault(
+        "test_cli.py::test_every_command_names_a_capability",
+        "cli.py",
+        '"toc": "document_toc",',
+        '"toc": "document_table",',
+    ),
+    Fault(
+        "test_cli_schema.py::test_every_capability_has_a_command_or_a_reason",
+        "cli.py",
+        '    "document": "a handle: every document command takes the ARK",\n',
+        "",
+    ),
+    Fault(
+        "test_cli_schema.py::test_outputs_validate",
+        "cli.py",
+        '                "retrieved_at": retrieved_at,\n',
+        '                "retrieved_on": retrieved_at,\n',
+    ),
+    Fault(
+        "test_cli_schema.py::test_errors_validate",
+        "cli.py",
+        "    _dump(_error_payload(exc), pretty=pretty)\n",
+        '    _dump({"ok": False}, pretty=pretty)\n',
+    ),
+    Fault(
+        "test_mcp_server.py::test_calls_return_the_cli_envelope",
+        "cli.py",
+        '            "ok": True,\n',
+        '            "done": True,\n',
+    ),
+)
+
+#: Rows of the page (by a fragment of their first cell) proved otherwise, and how.
+WITHOUT_FAULT = {
+    "Un million d'artefacts": "the workflow fails by itself above its two limits",
+    "Les couches respectent": "import-linter refuses the import",
+}
+
+
+def _broken_copy(fault: Fault, directory: Path) -> Path:
+    source = directory / "src"
+    shutil.copytree(PACKAGE, source / "gallica", ignore=shutil.ignore_patterns("__pycache__"))
+    target = source / "gallica" / fault.file
+    text = target.read_text(encoding="utf-8")
+    if text.count(fault.old) != 1:
+        raise SystemExit(f"{fault.file}: {text.count(fault.old)} times {fault.old[:80]!r}")
+    target.write_text(text.replace(fault.old, fault.new), encoding="utf-8")
+    return source
+
+
+def _run(source: Path, test: str) -> int:
+    command = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"]
+    environment = {
+        **os.environ,
+        "PYTHONPATH": str(source),
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "HYPOTHESIS_STORAGE_DIRECTORY": str(source.parent / "hypothesis"),
+    }
+    done = subprocess.run(
+        [*command, f"tests/{test}"], cwd=ROOT, env=environment, capture_output=True, check=False
+    )
+    return done.returncode
+
+
+def main(words: list[str]) -> int:
+    chosen = [f for f in FAULTS if not words or any(w in f.file or w in f.test for w in words)]
+    problems = 0
+    for fault in chosen:
+        with tempfile.TemporaryDirectory() as directory:
+            code = _run(_broken_copy(fault, Path(directory)), fault.test)
+        # 1: a test failed. 0: none did. Anything else: nothing was tested.
+        verdict = {0: "NOT SEEN", 1: "seen"}.get(code, f"pytest exit {code}")
+        problems += code != 1
+        print(f"{verdict:10} {fault.file}: {fault.old.strip().splitlines()[0][:60]} <- {fault.test}")
+    print(f"{len(chosen)} faults, {problems} not seen by the test cited")
+    return 1 if problems or not chosen else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

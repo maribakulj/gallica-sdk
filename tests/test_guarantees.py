@@ -3,11 +3,21 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = re.compile(r"`(tests/[\w/]+\.py)(?:::(\w+))?`")
+
+
+SCRIPT = ROOT / "scripts" / "planted_faults.py"
+spec = importlib.util.spec_from_file_location("planted_faults", SCRIPT)
+assert spec is not None and spec.loader is not None
+planted_faults = importlib.util.module_from_spec(spec)
+sys.modules["planted_faults"] = planted_faults
+spec.loader.exec_module(planted_faults)
 
 
 def _functions(path: Path) -> set[str]:
@@ -32,3 +42,33 @@ def test_tests_cited_by_the_other_pages_exist() -> None:
             assert (ROOT / file).is_file(), (page.name, file)
             if name:
                 assert name in _functions(ROOT / file), (page.name, f"{file}::{name}")
+
+
+def _rows() -> dict[str, set[str]]:
+    """First cell of each guarantee → the tests cited for it."""
+    page = (ROOT / "docs" / "garanties.md").read_text(encoding="utf-8")
+    rows = (line.split("|") for line in page.splitlines() if line.startswith("| "))
+    return {
+        cells[1].strip(): {
+            file.removeprefix("tests/") + (f"::{name}" if name else "")
+            for file, name in REFERENCE.findall("|".join(cells[2:]))
+        }
+        for cells in rows
+        if cells[1].strip() != "Garantie"
+    }
+
+
+def test_every_guarantee_has_a_planted_fault() -> None:
+    """The faults themselves run in CI: ``python scripts/planted_faults.py``."""
+    planted = {fault.test for fault in planted_faults.FAULTS}
+    rows = _rows()
+    for guarantee, tests in rows.items():
+        if not any(guarantee.startswith(start) for start in planted_faults.WITHOUT_FAULT):
+            assert tests & planted, f"no fault planted for: {guarantee}"
+    assert planted <= set().union(*rows.values()), "a fault for a test the page does not cite"
+
+
+def test_planted_faults_apply_to_the_code() -> None:
+    for fault in planted_faults.FAULTS:
+        text = (planted_faults.PACKAGE / fault.file).read_text(encoding="utf-8")
+        assert text.count(fault.old) == 1 and fault.old != fault.new, (fault.file, fault.old)

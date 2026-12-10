@@ -35,13 +35,27 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -e '.[dev]'
+      # fakeredis: without it the tests of the Redis backend are skipped.
+      - run: python -m pip install -e '.[dev]' 'fakeredis[lua]>=2.26,<3'
       - name: Check generated documentation is current
         run: python scripts/generate_docs.py --check
       - name: Enforce deterministic non-live coverage floor
         run: pytest -m 'not live' --cov=gallica --cov-report=term-missing --cov-report=json
-      - name: Enforce 95 % on the validation layers
+      - name: Enforce the coverage floor of each layer
         run: python scripts/check_coverage.py coverage.json
+
+  guarantees:
+    # Each guarantee broken on purpose: the test cited as its proof must fail.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      # Every cited test has to run: third-party validators and fakeredis included.
+      - run: python -m pip install -e '.[dev,validation]' 'fakeredis[lua]>=2.26,<3'
+      - run: python scripts/planted_faults.py
 
   platform-smoke:
     name: platform-smoke (${{ matrix.os }})
@@ -56,7 +70,11 @@ jobs:
           python-version: '3.14'
           cache: pip
       - run: python -m pip install -e '.[dev]'
-      - run: pytest -q tests/test_corpus.py tests/test_transport.py tests/test_cli.py
+      # Files, locks, processes and clocks: what differs between systems.
+      - run: >-
+          pytest -q tests/test_corpus.py tests/test_corpus_interruptions.py
+          tests/test_export.py tests/test_limiter_backends.py tests/test_transport.py
+          tests/test_cli.py
       - run: gallica capabilities
 
   audit:

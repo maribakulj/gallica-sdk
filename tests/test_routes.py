@@ -91,7 +91,9 @@ def test_gateway_layout_is_written_once() -> None:
     """Service paths and public hosts live in gallica.routes only (roadmap H)."""
     from pathlib import Path
 
-    source = Path(__file__).resolve().parents[1] / "src" / "gallica"
+    import gallica
+
+    source = Path(gallica.__file__).parent
     needles = ("/1.0.0", "openapi.bnf.fr", "gallica.bnf.fr", "catalogue.bnf.fr")
     offenders = [
         f"{path.relative_to(source)}:{number}"

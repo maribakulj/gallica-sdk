@@ -8,13 +8,33 @@ Une soixantaine de documents publics de Gallica, répartis selon les strates de 
 | `documents.csv` | les documents tirés (`select`), avec la requête d'origine ; versionné |
 | `oracle.json` | les issues attendues : une observation relue (`"reviewed": true` une fois relue par une personne qui connaît les collections) |
 
-Le script `scripts/document_bench.py` et le workflow `banc` (à la main, ou chaque mois) font les trois étapes depuis GitHub Actions, sur le réseau public :
+Le script `scripts/document_bench.py` et le workflow `banc` (à la main, ou chaque mois) travaillent depuis GitHub Actions, sur le réseau public :
 
-1. `select` tire les documents de chaque strate du SRU (les 50 premières réponses, filtrées par la règle `pick` sur la qualité d'OCR) ;
-2. `observe` demande, par le SDK et à son espacement par défaut, la notice, la pagination, la table des matières, le manifeste IIIF, puis le texte, l'ALTO et le `info.json` de la première vue et de la vue du milieu ; il vérifie aussi que le manifeste a autant de canevas que la pagination de vues, et que `info.json` donne les dimensions de la pagination ;
-3. `check` compare l'observation à l'oracle et calcule les deux taux du § 6 : part des issues conformes, part des artefacts reçus porteurs d'un signal `verified` (le texte brut n'en porte aucun et n'est pas compté).
+1. `select` tire les documents de chaque strate **au hasard parmi tous les résultats** de la requête, sans regroupement, avec une graine ; la colonne `drawn` de `documents.csv` garde la graine, le rang tiré et le nombre de résultats. Les premiers résultats du SRU ne seraient qu'un échantillon de son classement ;
+2. `observe` demande, par le SDK et à son espacement par défaut, la notice, la pagination, la table des matières, le manifeste IIIF, puis le texte, l'ALTO et le `info.json` de trois vues (la première, celle du milieu, une au hasard), et fait les contrôles croisés ci-dessous ;
+3. `propose` transforme l'observation en oracle à relire. Un artefact tombé sur un incident passager (`transient` : 429, 502, 503, 504, coupure) n'y entre pas : une panne n'est pas une issue attendue ;
+4. `check` compare l'observation à l'oracle et calcule la part des issues conformes, les statuts d'identité et la part des contrôles croisés qui tiennent. Un incident passager est `undecided`, pas une différence.
 
-Tant que l'oracle n'est pas relu, le banc détecte des **changements**, pas des erreurs : une issue qui change d'un mois sur l'autre est à examiner, pas forcément à corriger.
+## Contrôles croisés
+
+Comparer le SDK à sa propre observation ne prouve pas qu'il a raison. Ces contrôles comparent des services qui ne se connaissent pas, et n'ont pas besoin d'oracle :
+
+| Contrôle | Ce qu'il oppose |
+|---|---|
+| nombre de pages lues = nombre de `<ordre>` dans la réponse | l'analyseur du SDK et les octets reçus |
+| canevas du manifeste = vues de la pagination | IIIF Presentation et Pagination |
+| dimensions de `info.json` = celles de la pagination | IIIF Image et Pagination |
+| ALTO servi si et seulement si `hasContent` | ALTO et Pagination |
+| proportions de la page ALTO = proportions de l'image | ALTO et IIIF Image |
+| 95 % des mots en commun entre l'ALTO et le texte brut (à partir de 20 mots) | les deux services d'OCR |
+
+Un contrôle qui ne tient pas désigne un défaut du SDK **ou** une incohérence du service : il est listé dans `cross_checks_failed`, et à examiner dans les deux cas.
+
+## Ce que le banc ne dit pas
+
+Tant que l'oracle n'est pas relu, la comparaison détecte des **changements**, pas des erreurs. Et le banc est un jeu de cas, pas un sondage : deux ou trois documents par strate ne permettent d'estimer aucune proportion dans Gallica.
+
+## Sélection
 
 Les strates « fascicule avec OLR », « plusieurs fascicules le même jour », « accès anonyme refusé (403) », « vues de reliure », « plus de 1 000 vues », « ARK redirigé (303) », « ressource retirée (410) » et « vidéo » demandent un choix à la main : le SRU ne permet pas de les tirer.
 

@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sqlite3
 import sys
 import traceback
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import NoReturn, get_args
 
 from ._version import __version__
@@ -19,6 +23,7 @@ from .exceptions import GallicaError, GallicaIdentityError
 from .export import ExportError, ExportReport, export_bag, export_csv
 from .geometry import Evidence
 from .identity import IdentityEvidence
+from .limiting import SQLiteLimiterBackend
 from .models import (
     Categories,
     DocumentMetadata,
@@ -30,6 +35,7 @@ from .models import (
 )
 from .periodical import DatePrecision
 from .schema import JSON_SCHEMA_DIALECT, to_json, type_schema
+from .transport import RateLimiter, Transport
 
 #: Exit codes, documented in docs/cli.md.
 EXIT_OK = 0
@@ -172,6 +178,11 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("query")
     search.add_argument("--limit", type=_bounded_records, default=10)
     search.add_argument("--start-record", type=_positive_int, default=1)
+    search.add_argument(
+        "--ungrouped",
+        action="store_true",
+        help="One result per document instead of one per group (volumes, issues).",
+    )
 
     categories = subparsers.add_parser("categories", help="Fetch typed Categories refinements.")
     categories.add_argument("query")
@@ -265,7 +276,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     publisher=args.publisher,
                 )
             else:
-                with Gallica(strict=bool(args.strict)) as gallica:
+                with _open(strict=bool(args.strict)) as gallica:
                     gateway = gallica.routes.base_url
                     data = _run(gallica, args)
     except GallicaIdentityError as exc:
@@ -274,7 +285,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _fail(exc, EXIT_RETRYABLE if exc.retryable else EXIT_ERROR, pretty=pretty)
     except (TypeError, ValueError) as exc:
         return _fail(exc, EXIT_USAGE, pretty=pretty)
-    except (ExportError, CorpusLockedError, OSError) as exc:
+    except (ExportError, CorpusLockedError, OSError, sqlite3.Error) as exc:
         return _fail(exc, EXIT_ERROR, pretty=pretty)
     except Exception as exc:  # noqa: BLE001 - the envelope is a promise: no error escapes it
         traceback.print_exc(file=sys.stderr)
@@ -297,6 +308,50 @@ def main(argv: Sequence[str] | None = None) -> int:
     return EXIT_OK
 
 
+#: Where the pacing is shared: a file, or ``off`` for this process only.
+LIMITER_VARIABLE = "GALLICA_LIMITER"
+
+
+def _limiter_path() -> Path | None:
+    """The file that shares the pacing between the commands of one user: otherwise each
+    command would start anew, and a shell loop would send requests without any pacing."""
+    chosen = os.environ.get(LIMITER_VARIABLE, "").strip()
+    if chosen:
+        return None if chosen.lower() == "off" else Path(chosen)
+    variable = "LOCALAPPDATA" if os.name == "nt" else "XDG_STATE_HOME"
+    base = os.environ.get(variable, "")
+    # The XDG specification says to ignore a relative path.
+    state = Path(base) if Path(base).is_absolute() else Path.home() / ".local" / "state"
+    return state / "gallica-sdk" / "limiter.sqlite"
+
+
+@contextmanager
+def _open(*, strict: bool) -> Iterator[Gallica]:
+    """A client whose pacing is shared with the other commands of this user."""
+    backend: SQLiteLimiterBackend | None = None
+    try:
+        path = _limiter_path()
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            backend = SQLiteLimiterBackend(path)
+    except (OSError, RuntimeError, sqlite3.Error) as exc:
+        warnings.warn(
+            f"the pacing is not shared with the other commands: {exc} "
+            f"(set {LIMITER_VARIABLE} to a writable file, or to off)",
+            stacklevel=2,
+        )
+    try:
+        limiter = None if backend is None else RateLimiter(backend=backend)
+        transport = Transport(limiter=limiter)
+        try:
+            yield Gallica(transport=transport, strict=strict)
+        finally:
+            transport.close()
+    finally:
+        if backend is not None:
+            backend.close()
+
+
 def _fail(exc: BaseException, code: int, *, pretty: bool) -> int:
     print(f"gallica: {type(exc).__name__}: {exc}", file=sys.stderr)
     _dump(_error_payload(exc), pretty=pretty)
@@ -307,7 +362,10 @@ def _run(gallica: Gallica, args: argparse.Namespace) -> object:
     command = args.command
     if command == "search":
         return gallica.search(
-            args.query, start_record=args.start_record, maximum_records=args.limit
+            args.query,
+            start_record=args.start_record,
+            maximum_records=args.limit,
+            collapsing=not args.ungrouped,
         )
     if command == "categories":
         return gallica.categories(args.query)

@@ -3,7 +3,8 @@ name: banc
 # Documentary bench (roadmap A3), from a public network. "select" draws the
 # documents of bench/strata.json from the SRU; "observe" requests the artifacts of
 # bench/documents.csv through the SDK, at its default pacing (90 % of the published
-# quotas), and compares them with bench/oracle.json when it exists. Not a required check.
+# quotas), compares the services with each other, and the issues with bench/oracle.json
+# when it exists. Not a required check.
 on:
   schedule:
     - cron: "17 5 7 * *"
@@ -40,8 +41,11 @@ jobs:
       - name: Observe the documents
         if: env.STEP == 'observe'
         run: python scripts/document_bench.py observe --output banc/observation.json
-      - name: Compare with the oracle
-        if: env.STEP == 'observe' && hashFiles('bench/oracle.json') != ''
+      - name: Propose an oracle to review
+        if: env.STEP == 'observe'
+        run: python scripts/document_bench.py propose --observation banc/observation.json --output banc/oracle.json
+      - name: Cross-checks, and comparison with the oracle when there is one
+        if: env.STEP == 'observe'
         run: python scripts/document_bench.py check --observation banc/observation.json --output banc/check.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

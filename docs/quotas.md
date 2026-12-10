@@ -27,7 +27,7 @@ Chaque requête réserve un créneau dans le compartiment `global` et dans le co
 | `iiif_alto` | IIIF Presentation, `f{vue}/alto.xml` | 5 | 13,3 s |
 | `iiif_toc`, `iiif_supplementing`, `iiif_olr`, `iiif_epub`, `iiif_daisy` | autres ressources IIIF Presentation (chacune son enveloppe) | 5 | 13,3 s |
 
-IIIF Image a en plus un plafond de volume : **15 Mo par minute**, en unités décimales (15 000 000 octets). Le SDK s'accorde 13 500 000 octets par minute glissante.
+IIIF Image a en plus un plafond de volume : **15 Mo par minute**, en unités décimales (15 000 000 octets). Le SDK s'accorde 13 500 000 octets par minute glissante. Le poids d'une image n'est connu qu'après coup : le SDK compte d'avance, pour chaque image demandée, le poids de la plus lourde des huit dernières (1,5 Mo au moins), puis le remplace par le poids réel. Les images en cours de transfert sont donc comptées, quel que soit le nombre de fils. Le plafond publié ne peut être dépassé que si des images pèsent soudain bien plus que les précédentes, et de cette seule différence.
 
 Ces valeurs sont dans `gallica.DEFAULT_INTERVALS`. Pour une autre marge, `gallica.quotas.intervals_for(share)` et `gallica.quotas.image_bytes_for(share)` recalculent tout à partir des quotas publiés (voir plus bas). Un corpus de 300 vues avec texte et ALTO demande plus d'une heure : c'est voulu, la passerelle est partagée.
 
@@ -37,7 +37,7 @@ La BnF rappelle que les collectes massives relèvent d'autres dispositifs (entre
 
 Par défaut, tous les clients `Gallica()` d'un même processus partagent le même limiteur (`gallica.shared_rate_limiter()`), y compris entre fils d'exécution. Ouvrir plusieurs clients ou plusieurs fils ne va donc pas plus vite.
 
-Ce limiteur par défaut ne voit pas les autres processus : lancer dix scripts en parallèle multiplierait le débit par dix. Les quotas sont comptés par adresse IP ; pour que plusieurs processus d'une machine les partagent, donnez-leur le même fichier d'état :
+Ce limiteur par défaut ne voit pas les autres processus : lancer dix scripts en parallèle multiplierait le débit par dix. (Les commandes `gallica`, elles, partagent déjà leur espacement : voir [cli.md](cli.md).) Les quotas sont comptés par adresse IP ; pour que plusieurs processus d'une machine les partagent, donnez-leur le même fichier d'état :
 
 ```python
 from gallica import Gallica, RateLimiter, Transport
@@ -47,7 +47,7 @@ limiter = RateLimiter(backend=SQLiteLimiterBackend("/var/tmp/gallica-limiter.sql
 gallica = Gallica(transport=Transport(limiter=limiter))
 ```
 
-Chaque processus ouvre son propre `SQLiteLimiterBackend` sur le même fichier (pas d'héritage par `fork`). Le fichier doit être sur un disque local : les verrous de fichiers ne sont pas fiables sur certains systèmes de fichiers réseau. Les réservations, la pause demandée par la passerelle et le budget d'octets des images sont alors communs à tous.
+Chaque processus ouvre son propre `SQLiteLimiterBackend` sur le même fichier (pas d'héritage par `fork`). Le fichier doit être sur un disque local : les verrous de fichiers ne sont pas fiables sur certains systèmes de fichiers réseau. Les réservations, la pause demandée par la passerelle et le budget d'octets des images sont alors communs à tous. Si l'horloge de la machine est reculée, l'état recule avec elle. Une erreur de SQLite (disque plein, fichier qui n'est pas une base) n'est pas une `GallicaError` : elle sort telle quelle (`sqlite3.Error`).
 
 Pour des machines distinctes qui sortent par la même adresse publique, l'état peut vivre dans un serveur Redis (`pip install 'gallica-sdk[redis]'`) :
 
@@ -92,6 +92,7 @@ Après une erreur de connexion (DNS, TLS, coupure, délai dépassé) ou une rép
 - Tant qu'il reste plus de `max_retry_wait` secondes de pause, un nouvel appel lève aussitôt `GallicaRateLimitError` (avec `retry_after` = temps restant) sans rien envoyer.
 - `Corpus.fetch()` travaille pendant des heures : il attend la fin d'une pause, jusqu'à `max_pause` (une heure par défaut), puis redemande le même fichier. Au-delà, il s'arrête avec `GallicaRateLimitError` sans marquer le reste en échec ; le même appel reprend plus tard.
 - Une pause dure au plus un jour, même si `Retry-After` en demande davantage ; une valeur illisible est ignorée.
+- `timeout` borne chaque lecture ; `max_transfer_seconds` (600 par défaut) borne la réponse entière. Au-delà, c'est une erreur de connexion.
 - Une redirection n'est suivie que vers la même ressource sur la même passerelle, et compte comme une requête pour l'espacement.
 - Une réponse 500 de la passerelle n'est pas réessayée : elle signale une requête invalide ou un document sans OCR, et ne change pas en réessayant.
 

@@ -24,7 +24,7 @@ def test_control_real_iiif_jpeg_is_accepted() -> None:
 
 def test_text_served_as_jpeg_is_rejected() -> None:
     gallica = client(respond(b"Internal server error", "image/jpeg"))
-    with pytest.raises(GallicaResponseError):
+    with pytest.raises(GallicaResponseError, match="is not an image"):
         gallica.document(DOC).page(VIEW).image(width=200)
 
 
@@ -47,8 +47,9 @@ def test_truncated_jpeg_is_rejected() -> None:
 
 
 def test_png_received_for_a_jpg_request_is_rejected() -> None:
-    gallica = client(respond(PNG_HEADER + b"\x00" * 64, "image/jpeg"))
-    with pytest.raises(GallicaResponseError):
+    whole = PNG_HEADER + b"\x00" * 64 + b"\x00\x00\x00\x00IEND\xaeB`\x82"
+    gallica = client(respond(whole, "image/jpeg"))
+    with pytest.raises(GallicaResponseError, match="PNG instead of JPEG"):
         gallica.document(DOC).page(VIEW).image(width=200, fmt="jpg")
 
 

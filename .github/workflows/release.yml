@@ -36,15 +36,34 @@ jobs:
   build:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read  # the result of the live workflow
     outputs:
       version: ${{ steps.meta.outputs.version }}
       prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - run: python -m pip install build twine packaging
+      - name: Install the pinned build tools
+        run: >-
+          python -m pip install --require-hashes --only-binary :all:
+          -r .github/requirements/release.txt
+      - name: Refuse a tag outside main, or without a recent success of the live tests
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --quiet --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::this tag is not on main"; exit 1; }
+          last=$(gh run list --workflow live.yml --branch main --limit 1 --status completed --json conclusion,createdAt -q '.[0] | "\(.conclusion) \(.createdAt)"')
+          echo "last live run: $last"
+          [[ "${last% *}" == success ]] || { echo "::error::the last live run on main failed"; exit 1; }
+          (( $(date +%s) - $(date -d "${last#* }" +%s) < 8 * 86400 )) || { echo "::error::the last live run is older than 8 days"; exit 1; }
       - name: Validate project metadata against the tag
         id: meta
         run: |
@@ -56,7 +75,8 @@ jobs:
           prerelease=$(python -c "import sys; from packaging.version import Version; print(str(Version(sys.argv[1]).is_prerelease).lower())" "$version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
-      - run: python -m build
+      # Without isolation: the build backend is the pinned one too.
+      - run: python -m build --no-isolation
       - run: twine check --strict dist/*
       - run: python scripts/validate_distributions.py dist/*
       - name: Install the wheel and the sdist in clean environments

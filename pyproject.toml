@@ -102,6 +102,8 @@ pytest_add_cli_args = [
   "--ignore=tests/live", "--ignore=tests/test_properties.py",
   "--ignore=tests/test_typed_distribution.py", "--ignore=tests/test_release_validation.py",
   "--ignore=tests/test_documentation.py", "--ignore=tests/test_corpus_interruptions.py",
+  # Compares the text of the sources, which mutmut rewrites.
+  "--ignore=tests/test_guarantees.py",
 ]
 
 # Layers (roadmap H), checked in CI by `lint-imports`; see docs/architecture.md.

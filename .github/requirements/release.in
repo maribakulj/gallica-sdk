@@ -1,0 +1,6 @@
+# Tools of the release job, pinned with their hashes:
+#   uv pip compile --universal --python-version 3.12 --generate-hashes .github/requirements/release.in -o .github/requirements/release.txt
+build
+hatchling
+packaging
+twine

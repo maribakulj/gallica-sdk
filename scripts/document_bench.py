@@ -1,21 +1,27 @@
 """Documentary bench (roadmap, chantier A3): about sixty public documents, by strata.
 
-Three steps, run by ``.github/workflows/banc.yml`` from a public network:
+Four steps; ``.github/workflows/banc.yml`` runs the network ones from a public network:
 
 ``select``
-    Draw the documents of each stratum of ``bench/strata.json`` from the public
-    SRU, add the ARKs chosen by hand, and write ``bench/documents.csv``.
+    Draw the documents of each stratum of ``bench/strata.json`` at random in the public
+    SRU, with the seed written in the result; add the ARKs chosen by hand, and write
+    ``bench/documents.csv``.
 ``observe``
-    For each document, request its artifacts through the SDK (metadata,
-    pagination, table of contents, IIIF manifest; text, ALTO and ``info.json`` of
-    sample views) and record the *issue* of each one (``ok``, ``empty`` or the
-    error type) with its identity status and consistency checks.
+    For each document, request its artifacts through the SDK (metadata, pagination,
+    table of contents, IIIF manifest; text, ALTO and ``info.json`` of sample views),
+    record the *issue* of each one (``ok``, ``empty``, ``transient`` or the error type)
+    with its identity status, and compare services that know nothing of each other.
+``propose``
+    Turn an observation into an oracle to review. An artifact that met a passing
+    incident (``transient``) is refused: an outage is not an expected issue.
 ``check``
-    Compare an observation with the oracle (``bench/oracle.json``): every issue
-    must match, and every artifact that carries an identity must be ``verified``.
+    Compare an observation with the oracle, and count the cross-checks that hold.
 
 The oracle is an observation reviewed by a person who knows the collections
-(``reviewed`` in the file); until then the bench detects drift, not truth.
+(``reviewed`` in the file); until then comparing with it detects drift, not truth. The
+cross-checks need no oracle: the image server and the pagination must give the same
+size, the manifest as many canvases as the pagination has views, the ALTO the words of
+the plain text. Where two services disagree, one of them, or the SDK, is wrong.
 Requests go through the SDK and its default pacing (90 % of the published quotas).
 """
 
@@ -24,7 +30,11 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import random
+import re
 import sys
+import unicodedata
+from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,9 +45,14 @@ from gallica.identity import IdentityEvidence, alto_identity
 
 T = TypeVar("T")
 
-CSV_FIELDS = ("ark", "stratum", "title", "source", "query")
-#: Artifacts without any identity signal in their response.
-NO_IDENTITY = {"text"}
+#: ``drawn``: ``<seed>:<rank>/<results of the query>``.
+CSV_FIELDS = ("ark", "stratum", "title", "source", "query", "drawn")
+DEFAULT_SEED = 20261210
+#: Artifacts whose response gives the whole ARK. The ALTO and the TEI table only give its
+#: number (``partial`` at best), the text nothing.
+NAMES_THE_ARK = {"metadata", "pagination", "manifest", "info"}
+#: Incidents of the moment: they say nothing of the document.
+TRANSIENT = "transient"
 
 
 def _identity(evidence: IdentityEvidence | None) -> str | None:
@@ -58,49 +73,69 @@ def picks(rule: str | None, quality: float | None) -> bool:
     return True
 
 
-def select(gallica: Gallica, strata: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """Rows of ``documents.csv``: the hand-picked ARKs, then those drawn from the SRU."""
+#: Records read around each rank drawn, and ranks drawn at most for one document.
+DRAW_PAGE = 10
+MAX_DRAWS = 8
+
+
+def select(gallica: Gallica, strata: list[dict[str, Any]], *, seed: int) -> list[dict[str, str]]:
+    """Rows of ``documents.csv``: the hand-picked ARKs, then those drawn in the SRU.
+
+    Each document is drawn on its own: a rank at random among all the results of the
+    query, then the first record from there that fits the stratum. The first results of
+    the SRU would be a sample of its relevance ranking. The same seed draws the same
+    ranks, and the same documents as long as the index does not change.
+    """
     rows: list[dict[str, str]] = []
-    chosen: set[tuple[str, str]] = set()
+    chosen: set[str] = set()
+
+    def add(ark: str, stratum: str, title: str, source: str, query: str, drawn: str) -> None:
+        chosen.add(ark)
+        values = (ark, stratum, title, source, query, drawn)
+        rows.append(dict(zip(CSV_FIELDS, values, strict=True)))
+
     for stratum in strata:
+        name, query = stratum["id"], stratum.get("query")
         for ark in stratum.get("arks", []):
-            rows.append(
-                {"ark": ark, "stratum": stratum["id"], "title": "", "source": "manuel", "query": ""}
-            )
-            chosen.add((stratum["id"], ark))
+            add(ark, name, "", "manuel", "", "")
         missing = stratum["count"] - len(stratum.get("arks", []))
-        query = stratum.get("query")
         if missing <= 0 or not query:
             continue
-        try:
-            results = gallica.search(query, maximum_records=50)
-        except GallicaError as exc:
-            print(f"{stratum['id']}: {type(exc).__name__}: {exc}", file=sys.stderr)
-            continue
+        # One generator per stratum: completing a stratum does not redraw the others.
+        draw = random.Random(f"{seed}:{name}")
         taken = 0
-        for item in results.records:
-            ark = item.ark
-            if not ark or (stratum["id"], ark) in chosen:
-                continue
-            if any(row["ark"] == ark for row in rows):
-                continue
-            if not picks(stratum.get("pick"), item.ocr_quality):
-                continue
-            rows.append(
-                {
-                    "ark": ark,
-                    "stratum": stratum["id"],
-                    "title": (item.title or "")[:120],
-                    "source": "sru",
-                    "query": query,
-                }
-            )
-            chosen.add((stratum["id"], ark))
-            taken += 1
+        try:
+            total = gallica.search(query, maximum_records=1, collapsing=False).total
+        except GallicaError as exc:
+            print(f"{name}: {type(exc).__name__}: {exc}", file=sys.stderr)
+            continue
+        for _ in range(missing * MAX_DRAWS if total else 0):
             if taken == missing:
                 break
+            start = draw.randint(1, total)
+            try:
+                page = gallica.search(
+                    query, start_record=start, maximum_records=DRAW_PAGE, collapsing=False
+                )
+            except GallicaError as exc:
+                print(f"{name}, rank {start}: {type(exc).__name__}: {exc}", file=sys.stderr)
+                continue
+            found = next(
+                (
+                    item
+                    for item in page.records
+                    if item.ark
+                    and item.ark not in chosen
+                    and picks(stratum.get("pick"), item.ocr_quality)
+                ),
+                None,
+            )
+            if found is not None and found.ark is not None:
+                rank = f"{seed}:{found.position}/{total}"
+                add(found.ark, name, (found.title or "")[:120], "sru", query, rank)
+                taken += 1
         if taken < missing:
-            print(f"{stratum['id']}: {taken} of {missing} found", file=sys.stderr)
+            print(f"{name}: {taken} of {missing} found", file=sys.stderr)
     return rows
 
 
@@ -116,7 +151,7 @@ class _Recorder:
             value = call()
         except GallicaError as exc:
             self.artifacts[name] = {
-                "issue": type(exc).__name__,
+                "issue": TRANSIENT if exc.retryable else type(exc).__name__,
                 "status": getattr(exc, "status_code", None),
             }
             return None
@@ -128,17 +163,37 @@ class _Recorder:
 
 
 def sample_views(image_views: int) -> tuple[int, ...]:
-    """The first view and the middle one (a single view when there is one)."""
+    """The first view, the middle one and one at random (the same at each observation)."""
     if image_views <= 0:
         return ()
-    return tuple(sorted({1, (image_views + 1) // 2}))
+    drawn = random.Random(f"{DEFAULT_SEED}:{image_views}").randint(1, image_views)
+    return tuple(sorted({1, (image_views + 1) // 2, drawn}))
+
+
+def _words(text: str) -> Counter[str]:
+    return Counter(re.findall(r"\w+", unicodedata.normalize("NFC", text).lower()))
+
+
+def same_words(left: str, right: str) -> bool | None:
+    """Whether two texts share at least 95 % of their words, whatever their order;
+    ``None`` under twenty words, where one difference would decide."""
+    one, two = _words(left), _words(right)
+    longest = max(one.total(), two.total())
+    return None if longest < 20 else (one & two).total() >= 0.95 * longest
+
+
+def same_proportions(one: tuple[float, float], two: tuple[float, float]) -> bool:
+    """Whether two sizes have the same shape, to one hundredth."""
+    return abs(one[0] * two[1] / (one[1] * two[0]) - 1) <= 0.01
 
 
 def observe_document(
     gallica: Gallica, ark: str, views: Iterable[int] | None = None
 ) -> dict[str, Any]:
-    """Issue, identity and consistency of every artifact of one document."""
+    """Issue and identity of every artifact of one document, and what the services say
+    of each other (``checks``: name → whether it holds)."""
     record = _Recorder()
+    checks: dict[str, bool] = {}
     document = gallica.document(ark)
 
     metadata = record.run("metadata", document.metadata)
@@ -146,7 +201,7 @@ def observe_document(
         record.note("metadata", identity=_identity(metadata.identity))
 
     pagination = record.run("pagination", document.pagination)
-    dimensions: dict[int, tuple[int | None, int | None]] = {}
+    dimensions: dict[int, tuple[int, int]] = {}
     if pagination is not None:
         record.note(
             "pagination",
@@ -154,6 +209,13 @@ def observe_document(
             image_views=pagination.image_views,
             audio_views=pagination.audio_views,
             has_toc=pagination.has_toc,
+            has_content=pagination.has_content,
+            anomalies=list(pagination.anomalies),
+        )
+        # Counted in the bytes, without the parser of the SDK.
+        listed = len(re.findall(rb"<ordre>\s*\d+\s*</ordre>", pagination.raw_content))
+        checks["pagination: pages read = <ordre> in the response"] = (
+            len(pagination.pages) == listed or bool(pagination.anomalies)
         )
         dimensions = {
             page.view: (page.width, page.height)
@@ -172,7 +234,7 @@ def observe_document(
         if pagination is not None:
             # A sound view is a canvas too.
             announced = pagination.image_views + (pagination.audio_views or 0)
-            record.note("manifest", canvases_match_views=canvases == announced)
+            checks["manifest: canvases = views of the pagination"] = canvases == announced
 
     if views is None:
         views = sample_views(pagination.image_views) if pagination is not None else ()
@@ -182,20 +244,34 @@ def observe_document(
         if text is not None:
             record.note(f"text:{view}", issue="ok" if text.strip() else "empty", identity=None)
 
-        alto = record.run(f"alto:{view}", page.alto)
-        if alto is not None:
-            evidence = alto_identity(alto.alto_id, alto.file_name, alto.page_id, ark, view)
-            record.note(f"alto:{view}", identity=_identity(evidence), words=len(alto.words))
-
         info = record.run(f"info:{view}", page.iiif_info)
         if info is not None:
             record.note(f"info:{view}", identity=_identity(info.identity))
             if view in dimensions:
-                record.note(
-                    f"info:{view}",
-                    size_matches_pagination=dimensions[view] == (info.width, info.height),
+                checks[f"info:{view}: size = pagination"] = dimensions[view] == (
+                    info.width,
+                    info.height,
                 )
-    return {"ark": ark, "artifacts": record.artifacts}
+
+        alto = record.run(f"alto:{view}", page.alto)
+        outcome = record.artifacts[f"alto:{view}"]["issue"]
+        if pagination is not None and pagination.has_content is not None and outcome != TRANSIENT:
+            checks[f"alto:{view}: served = hasContent"] = (alto is not None) == (
+                pagination.has_content
+            )
+        if alto is None:
+            continue
+        evidence = alto_identity(alto.alto_id, alto.file_name, alto.page_id, ark, view)
+        record.note(f"alto:{view}", identity=_identity(evidence), words=len(alto.words))
+        if info is not None:
+            checks[f"alto:{view}: proportions = info.json"] = same_proportions(
+                (alto.width, alto.height), (info.width, info.height)
+            )
+        if text is not None:
+            same = same_words(text, " ".join(word.text for word in alto.words))
+            if same is not None:
+                checks[f"alto:{view}: words = plain text"] = same
+    return {"ark": ark, "artifacts": record.artifacts, "checks": checks}
 
 
 def observe(gallica: Gallica, rows: list[dict[str, str]]) -> dict[str, Any]:
@@ -214,20 +290,41 @@ def observe(gallica: Gallica, rows: list[dict[str, str]]) -> dict[str, Any]:
     }
 
 
-# Check -----------------------------------------------------------------------
+# Oracle and check ------------------------------------------------------------
 
 
-def check(oracle: dict[str, Any], observation: dict[str, Any]) -> dict[str, Any]:
-    """Compare an observation with the oracle; the two § 6 rates and every difference."""
+def propose(observation: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """An oracle to review, and the artifacts left out because of a passing incident."""
+    documents: dict[str, Any] = {}
+    refused: list[str] = []
+    for ark, observed in observation["documents"].items():
+        kept = {}
+        for name, got in observed["artifacts"].items():
+            if got["issue"] == TRANSIENT:
+                refused.append(f"{ark} {name}")
+            else:
+                kept[name] = dict(got)
+        documents[ark] = {"strata": observed.get("strata", []), "artifacts": kept}
+    oracle = {"reviewed": False, "observed_at": observation["observed_at"], "documents": documents}
+    return oracle, refused
+
+
+def check(oracle: dict[str, Any] | None, observation: dict[str, Any]) -> dict[str, Any]:
+    """The rates of § 6, every difference with the oracle (when there is one), and every
+    cross-check that fails. ``undecided``: passing incidents, to observe again."""
     differences: list[str] = []
-    compared = conforming = with_identity = verified = 0
-    for ark, expected in oracle["documents"].items():
+    undecided: list[str] = []
+    compared = conforming = 0
+    for ark, expected in (oracle or {"documents": {}})["documents"].items():
         observed = observation["documents"].get(ark)
         if observed is None:
             differences.append(f"{ark}: not observed")
             continue
         for name, want in expected["artifacts"].items():
             got = observed["artifacts"].get(name)
+            if got is not None and got["issue"] == TRANSIENT:
+                undecided.append(f"{ark} {name}")
+                continue
             compared += 1
             if got is None:
                 differences.append(f"{ark} {name}: not observed")
@@ -239,17 +336,32 @@ def check(oracle: dict[str, Any], observation: dict[str, Any]) -> dict[str, Any]
                 differences.append(
                     f"{ark} {name}: expected {[want.get(k) for k in keys]}, got {[got.get(k) for k in keys]}"
                 )
+
+    identities: Counter[str] = Counter()
+    unnamed: list[str] = []
+    failed: list[str] = []
+    checks = 0
+    for ark, observed in observation["documents"].items():
         for name, got in observed["artifacts"].items():
-            if got.get("issue") != "ok" or name.split(":")[0] in NO_IDENTITY:
+            if got["issue"] != "ok" or got.get("identity") is None:
                 continue
-            with_identity += 1
-            verified += got.get("identity") == "verified"
+            identities[got["identity"]] += 1
+            if name.split(":")[0] in NAMES_THE_ARK and got["identity"] != "verified":
+                unnamed.append(f"{ark} {name}: {got['identity']}")
+        for name, holds in observed.get("checks", {}).items():
+            checks += 1
+            if not holds:
+                failed.append(f"{ark} {name}")
     return {
-        "reviewed": bool(oracle.get("reviewed")),
+        "reviewed": bool((oracle or {}).get("reviewed")),
         "issues_conforming": conforming / compared if compared else None,
-        "artifacts_verified": verified / with_identity if with_identity else None,
         "compared": compared,
-        "with_identity": with_identity,
+        "identities": dict(identities),
+        "not_verified": unnamed,
+        "cross_checks_holding": (checks - len(failed)) / checks if checks else None,
+        "cross_checks": checks,
+        "cross_checks_failed": failed,
+        "undecided": undecided,
         "differences": differences,
     }
 
@@ -276,6 +388,10 @@ def main(argv: list[str] | None = None) -> int:
     two = commands.add_parser("observe")
     two.add_argument("--documents", type=Path, default=Path("bench/documents.csv"))
     two.add_argument("--output", type=Path, required=True)
+    one.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    oracle_command = commands.add_parser("propose")
+    oracle_command.add_argument("--observation", type=Path, required=True)
+    oracle_command.add_argument("--output", type=Path, default=Path("bench/oracle.json"))
     three = commands.add_parser("check")
     three.add_argument("--oracle", type=Path, default=Path("bench/oracle.json"))
     three.add_argument("--observation", type=Path, required=True)
@@ -285,7 +401,7 @@ def main(argv: list[str] | None = None) -> int:
     application = "gallica-sdk-bench (+https://github.com/maribakulj/gallica-sdk)"
     if args.command == "select":
         strata = json.loads(args.strata.read_text(encoding="utf-8"))["strata"]
-        rows = select(Gallica(application=application), strata)
+        rows = select(Gallica(application=application), strata, seed=args.seed)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=CSV_FIELDS, lineterminator="\n")
@@ -297,14 +413,22 @@ def main(argv: list[str] | None = None) -> int:
         observation = observe(Gallica(application=application), _read_rows(args.documents))
         _write_json(args.output, observation)
         return 0
-    oracle = json.loads(args.oracle.read_text(encoding="utf-8"))
     observation = json.loads(args.observation.read_text(encoding="utf-8"))
+    if args.command == "propose":
+        proposed, refused = propose(observation)
+        _write_json(args.output, proposed)
+        for line in refused:
+            print(f"left out, to observe again: {line}", file=sys.stderr)
+        return 0
+    oracle = json.loads(args.oracle.read_text(encoding="utf-8")) if args.oracle.exists() else None
     report = check(oracle, observation)
     _write_json(args.output, report)
-    print(json.dumps({k: v for k, v in report.items() if k != "differences"}), file=sys.stderr)
-    for line in report["differences"]:
-        print(line, file=sys.stderr)
-    return 0 if not report["differences"] and report["artifacts_verified"] in (1.0, None) else 1
+    lists = ("differences", "not_verified", "cross_checks_failed", "undecided")
+    print(json.dumps({k: v for k, v in report.items() if k not in lists}), file=sys.stderr)
+    for name in lists:
+        for line in report[name]:
+            print(f"{name}: {line}", file=sys.stderr)
+    return 1 if report["differences"] else 0
 
 
 if __name__ == "__main__":
