@@ -137,10 +137,11 @@ def test_tei_toc_structure() -> None:
         "</table></div1></table></div0></body></text></TEI.2>"
     )
     toc = read_tei_toc(tei)
-    assert toc.document_number == "12" and toc.target_numbers == ("12",)
+    assert toc.document_number == "12" and toc.target_numbers == ("12", "12")
     assert [(e.title, e.view, e.level, e.page_label) for e in toc.entries] == [
         ("Partie I", None, 1, None),
         ("Chapitre", 3, 2, "ii"),
+        ("", 4, 2, "iii"),  # a link without a title is not lost
         ("Sans lien lisible", None, 2, "5"),
     ]
     with pytest.raises(TocFormatError, match="view 0"):
@@ -185,3 +186,50 @@ def test_tei_toc_edges() -> None:
         read_tei_toc(ET.fromstring(toc(row.format(title="Zéro", image="000000"))))
     untitled = '<row><cell>sans titre</cell></row><row><cell><seg n="e2"> </seg></cell></row>'
     assert read_tei_toc(ET.fromstring(toc(untitled))).entries == ()
+
+
+def test_toc_of_a_sound_recording() -> None:
+    """The table of a record used to look empty (bpt6k127780h)."""
+    from pathlib import Path
+
+    from gallica.formats.toc import read_tei_toc
+
+    body = (Path(__file__).resolve().parent / "fixtures" / "gateway" / "sound_toc.xml").read_bytes()
+    import xml.etree.ElementTree as ET
+
+    toc = read_tei_toc(ET.fromstring(body))
+    side_a = ("Bidil", "Disque 1 : Bidil", "Face A : Bidil")
+    assert [(e.title, e.section, e.level) for e in toc.entries[:2]] == [
+        ("", side_a, 3),
+        ("Plage 1 : duree= 00:01:55", side_a, 3),
+    ]
+    assert len(toc.entries) == 4 and toc.unread_links == 0
+    (track,) = toc.entries[1].targets
+    assert (track.label, track.view, track.media, track.file) == (
+        "Ecouter", None, "audio", "000001.mp3",
+    )
+
+
+def test_toc_index_entries_and_nested_lists() -> None:
+    import xml.etree.ElementTree as ET
+
+    from gallica.formats.toc import read_tei_toc
+
+    def link(view: int, label: str) -> str:
+        return f'<xref from="FOREIGN (12/{view:06d}.TIF)">{label}</xref>'
+
+    toc = read_tei_toc(
+        ET.fromstring(
+            "<TEI.2><text><body><div0><head>INDEX</head><table><row><cell><seg>Dupont (Jean)</seg>"
+            f"</cell><cell>{link(9, '1')}, {link(115, '107')}, {link(253, '245')}</cell></row></table>"
+            f"<list><item><seg>Livre I</seg>{link(3, 'I')}<list><item><seg>Chapitre 1</seg>"
+            f"{link(4, 'II')}</item></list></item></list></div0>"
+            f"<p>Voir {link(5, 'III')}</p></body></text></TEI.2>"
+        )
+    )
+    index, book, chapter = toc.entries
+    assert [target.view for target in index.targets] == [9, 115, 253]
+    assert (index.view, index.page_label, index.section) == (9, "1", ("INDEX",))
+    assert (book.title, book.level, len(book.targets)) == ("Livre I", 1, 1)
+    assert (chapter.title, chapter.level, chapter.view) == ("Chapitre 1", 2, 4)
+    assert toc.unread_links == 1  # the link of the paragraph belongs to no entry

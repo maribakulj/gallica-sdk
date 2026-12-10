@@ -3,7 +3,8 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date, datetime
 from pathlib import Path
 from types import MappingProxyType
 from typing import Literal
@@ -29,22 +30,49 @@ CATEGORY_CQL_FIELDS: dict[str, str] = {
 
 @dataclass(frozen=True, slots=True)
 class DublinCoreRecord:
-    """A Dublin Core record preserving repeated values."""
+    """A Dublin Core record preserving repeated values and their language."""
 
     fields: Mapping[str, tuple[str, ...]]
+    #: ``xml:lang`` of each value of :attr:`fields`, at the same rank (``fre``, ``eng``;
+    #: ``None`` when the notice gives none). Fields without any language are left out.
+    languages: Mapping[str, tuple[str | None, ...]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Copy into a read-only mapping of tuples: the record must not change when
         # the mapping it was built from does.
         frozen = {str(name): tuple(values) for name, values in self.fields.items()}
+        languages = {name: tuple(tags) for name, tags in self.languages.items() if any(tags)}
+        for name, tags in languages.items():
+            if len(tags) != len(frozen.get(name, ())):
+                raise ValueError(f"{name}: one language per value is required")
         object.__setattr__(self, "fields", MappingProxyType(frozen))
+        object.__setattr__(self, "languages", MappingProxyType(languages))
 
-    def values(self, name: str) -> tuple[str, ...]:
-        return self.fields.get(name, ())
+    def values(self, name: str, *, lang: str | None = None) -> tuple[str, ...]:
+        """Every value of a field, or only those in ``lang`` (``"fre"``, ``"eng"``)."""
+        values = self.fields.get(name, ())
+        if lang is None:
+            return values
+        tags = self.languages.get(name, (None,) * len(values))
+        return tuple(value for value, tag in zip(values, tags, strict=True) if tag == lang)
 
-    def first(self, name: str) -> str | None:
-        values = self.values(name)
+    def first(self, name: str, *, lang: str | None = None) -> str | None:
+        values = self.values(name, lang=lang)
         return values[0] if values else None
+
+    @property
+    def publication_years(self) -> tuple[int, int] | None:
+        """The earliest and latest year that ``dc:date`` allows, to sort or select.
+
+        ``1868`` gives ``(1868, 1868)``, ``1840-01-02`` ``(1840, 1840)``, ``1839-1840``
+        ``(1839, 1840)``, ``1915-191.`` ``(1915, 1919)`` and ``19..`` ``(1900, 1999)``.
+        ``None`` when no date is written in one of these forms: the text itself is in
+        ``values("date")``.
+        """
+        spans = [span for value in self.values("date") if (span := _year_span(value))]
+        if not spans:
+            return None
+        return min(start for start, _ in spans), max(end for _, end in spans)
 
     @property
     def title(self) -> str | None:
@@ -73,12 +101,13 @@ class DublinCoreRecord:
 
     @property
     def periodical_arks(self) -> tuple[str, ...]:
-        """The periodical titles whose list of issues (``…/date``) the record cites:
-        for a press issue in SRU results, the title it belongs to."""
+        """The periodical titles whose list of issues (``…/date``) the record cites, in
+        ``dc:identifier`` (SRU) or ``dc:relation`` (OAIRecord): for a press issue, the
+        title it belongs to."""
         return tuple(dict.fromkeys(self._date_qualified()))
 
     def _date_qualified(self) -> Iterator[str]:
-        for identifier in self.identifiers:
+        for identifier in (*self.identifiers, *self.values("relation")):
             if "ark:/12148/" in identifier and _DATE_QUALIFIER.search(identifier):
                 try:
                     yield normalize_ark(identifier)
@@ -104,7 +133,33 @@ class DublinCoreRecord:
         return {
             "ark": self.ark,
             "fields": {name: list(values) for name, values in self.fields.items()},
+            "languages": {name: list(tags) for name, tags in self.languages.items()},
         }
+
+
+_YEAR = r"(\d{4}|\d{3}\.|\d{2}\.\.)"
+#: The forms observed in ``dc:date``: a year or a range, dots standing for unknown
+#: digits, or a day or month in ISO 8601.
+_YEARS_RE = re.compile(rf"{_YEAR}(?:-{_YEAR}|-\d{{2}}(?:-\d{{2}})?)?")
+
+
+def _year_span(value: str) -> tuple[int, int] | None:
+    match = _YEARS_RE.fullmatch(value.strip())
+    if match is None:
+        return None
+    start, end = match[1], match[2] or match[1]
+    first, last = int(start.replace(".", "0")), int(end.replace(".", "9"))
+    return (first, last) if first <= last else None
+
+
+def _served_date(value: str | None) -> date | None:
+    """``first_indexation_date``: ``YYYY/MM/DD`` in SRU, ``DD/MM/YYYY`` in OAIRecord."""
+    for pattern in ("%Y/%m/%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(value or "", pattern).date()
+        except ValueError:
+            continue
+    return None
 
 
 _DATE_QUALIFIER = re.compile(r"ark:/12148/[^/?#\s]+/date(?:\d{4}(?:\d{4})?)?(?:[/.?#]|$)")
@@ -132,13 +187,19 @@ class SearchRecord:
         """The first ``dc:title``."""
         return self.dublin_core.title
 
-    def values(self, name: str) -> tuple[str, ...]:
-        """Every value of a Dublin Core field (``"creator"``, ``"date"``…)."""
-        return self.dublin_core.values(name)
+    def values(self, name: str, *, lang: str | None = None) -> tuple[str, ...]:
+        """Every value of a Dublin Core field (``"creator"``, ``"date"``…), or only those
+        in ``lang`` (``"fre"``, ``"eng"``)."""
+        return self.dublin_core.values(name, lang=lang)
 
-    def first(self, name: str) -> str | None:
+    def first(self, name: str, *, lang: str | None = None) -> str | None:
         """The first value of a Dublin Core field."""
-        return self.dublin_core.first(name)
+        return self.dublin_core.first(name, lang=lang)
+
+    @property
+    def publication_years(self) -> tuple[int, int] | None:
+        """See :attr:`DublinCoreRecord.publication_years`."""
+        return self.dublin_core.publication_years
 
     @property
     def periodical_ark(self) -> str | None:
@@ -159,8 +220,8 @@ class SearchRecord:
     def as_dict(self) -> dict[str, object]:
         return {
             "position": self.position,
+            **self.dublin_core.as_dict(),
             "ark": self.ark,
-            "fields": {name: list(items) for name, items in self.dublin_core.fields.items()},
             "extra": dict(self.extra),
         }
 
@@ -176,9 +237,10 @@ class SearchRecord:
         return float(raw) if raw else None
 
     @property
-    def first_indexation_date(self) -> str | None:
-        """``firstIndexationDate`` as served (``YYYY/MM/DD``): when it went online."""
-        return self.extra.get("firstIndexationDate") or None
+    def first_indexation_date(self) -> date | None:
+        """``firstIndexationDate``: when the document went online. ``None`` when it is
+        missing or not a date (:attr:`extra` has it as served)."""
+        return _served_date(self.extra.get("firstIndexationDate"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -283,18 +345,28 @@ class DocumentMetadata:
     datestamp: str | None = None
     #: ``header/setSpec`` values (``gallica:typedoc:monographies``, themes…).
     set_specs: tuple[str, ...] = ()
-    #: ``typedoc``: ``monographie``, ``periodique``, ``image``, ``carte``…
+    #: ``typedoc``: ``monographie``, ``periodique``, ``image``, ``carte``… The notice of
+    #: a whole press title says ``fascicule`` too (observed): its ARK starts with ``cb``.
     document_type: str | None = None
     #: ``provenance``: ``bnf.fr`` or the partner library.
     provenance: str | None = None
-    #: ``first_indexation_date`` as served (observed ``DD/MM/YYYY``): when it went online.
-    first_indexation_date: str | None = None
-    #: Number of views announced by ``dc:format`` (« Nombre total de vues : n »).
+    #: ``first_indexation_date``: when the document went online. ``None`` when it is
+    #: missing or not a date (:attr:`raw_xml` has it as served).
+    first_indexation_date: date | None = None
+    #: Number of views announced by ``dc:format`` (« Nombre total de vues : n »);
+    #: ``None`` when the notice gives none, or several that disagree.
     announced_views: int | None = None
     #: ARK of the catalogue record (``dc:relation`` « Notice du catalogue »), e.g. ``cb33539190h``.
     catalogue_ark: str | None = None
     #: ``visibility_rights`` (``all`` for documents open to everyone).
     visibility_rights: str | None = None
+
+    @property
+    def periodical_ark(self) -> str | None:
+        """For a press issue, the periodical it belongs to
+        (:meth:`Gallica.periodical`)."""
+        arks = self.record.periodical_arks
+        return arks[0] if arks else None
 
     @property
     def catalogue_url(self) -> str | None:
@@ -352,6 +424,9 @@ class TocDocument:
     entries: tuple[TocEntry, ...] = ()
     #: Whether the table names the requested document (see :mod:`gallica.identity`).
     identity: IdentityEvidence | None = None
+    #: Links of the table that are in no entry the SDK knows how to read: when not 0,
+    #: :attr:`entries` is incomplete, see :attr:`raw`.
+    unread_links: int = 0
 
 
 @dataclass(frozen=True, slots=True)

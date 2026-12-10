@@ -31,8 +31,8 @@ JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 #: The responses as received: in the JSON form only on request (``--raw``).
 RAW_FIELDS = frozenset({"raw_xml", "raw_json", "raw"})
 #: Never in the JSON form: bytes have no faithful JSON form, and ``raw_content`` is
-#: the byte-exact copy of ``raw_xml``, which the raw form gives.
-BYTES_FIELDS = frozenset({"raw_content"})
+#: the byte-exact copy of ``raw_xml``, which the raw form gives; ``xml`` is an ALTO file.
+BYTES_FIELDS = frozenset({"raw_content", "xml"})
 
 
 def _skipped(*, raw: bool) -> frozenset[str]:
@@ -65,12 +65,16 @@ def to_json(value: object, *, raw: bool = False) -> object:
 
 _DUBLIN_CORE = {
     "type": "object",
-    "required": ["ark", "fields"],
+    "required": ["ark", "fields", "languages"],
     "properties": {
         "ark": {"type": ["string", "null"]},
         "fields": {
             "type": "object",
             "additionalProperties": {"type": "array", "items": {"type": "string"}},
+        },
+        "languages": {
+            "type": "object",
+            "additionalProperties": {"type": "array", "items": {"type": ["string", "null"]}},
         },
     },
     "additionalProperties": False,

@@ -64,6 +64,7 @@ from .identity import (
 )
 from .models import DocumentMetadata, SearchRecord, SearchResults
 from .parsing import parse_oai_record, parse_pagination
+from .periodical import Issue
 from .received import Fetched
 from .search import SearchWalk
 
@@ -901,7 +902,7 @@ class Corpus:
     """
 
     def __init__(
-        self, gallica: Gallica, arks: Iterable[str | SearchRecord] | SearchResults
+        self, gallica: Gallica, arks: Iterable[str | SearchRecord | Issue] | SearchResults
     ) -> None:
         if isinstance(arks, str):
             raise TypeError("arks must be a list of ARKs, not a single string: use [ark]")
@@ -924,7 +925,7 @@ class Corpus:
                 else:
                     names[value.ark] = None
             else:
-                names[normalize_ark(value)] = None
+                names[value.ark if isinstance(value, Issue) else normalize_ark(value)] = None
         self.arks = tuple(names)
         #: Where the documents come from, recorded in ``runs.jsonl`` with each run: the
         #: query and its report, and the records left out because their document is not
@@ -983,8 +984,10 @@ class Corpus:
             for item in fields(metadata)
             if item.name not in ("record", "raw_xml", "identity")
         }
-        payload["fields"] = {key: list(values) for key, values in metadata.record.fields.items()}
-        return (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
+        notice = metadata.record.as_dict()
+        payload["fields"], payload["languages"] = notice["fields"], notice["languages"]
+        text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True, default=str)
+        return (text + "\n").encode()
 
     @staticmethod
     def _fingerprint(

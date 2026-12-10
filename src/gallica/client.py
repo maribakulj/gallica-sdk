@@ -19,6 +19,7 @@ from .ark import normalize_ark
 from .corpus import Corpus
 from .document import Document
 from .exceptions import (
+    GallicaAmbiguousIssueError,
     GallicaError,
     GallicaHTTPError,
     GallicaIdentityError,
@@ -73,7 +74,7 @@ from .parsing import (
     parse_sru,
     plain_text,
 )
-from .periodical import Periodical
+from .periodical import Issue, Periodical, date_precision
 from .quotas import IIIF_MAX_SIDE
 from .received import Fetched, fetched, now
 from .routes import GATEWAY_URL, PRECOMPUTED_SIZES, PrecomputedSize, Routes, permalink
@@ -258,7 +259,11 @@ def _validate_toc(response: httpx.Response) -> tuple[TocDocument, TeiToc | None]
     except TocFormatError as exc:
         raise GallicaResponseError(f"Toc response: {exc}") from exc
     return TocDocument(
-        format="tei", raw=_decoded_xml(content), well_formed=True, entries=toc.entries
+        format="tei",
+        raw=_decoded_xml(content),
+        well_formed=True,
+        entries=toc.entries,
+        unread_links=toc.unread_links,
     ), toc
 
 
@@ -508,7 +513,7 @@ class Gallica:
         #: does not is refused (:class:`~gallica.GallicaIdentityError`).
         self.strict = strict
         self._transport = transport or Transport(application=application)
-        self._issues_cache: ExpiringCache[tuple[str, int], tuple[tuple[date, str], ...]]
+        self._issues_cache: ExpiringCache[tuple[str, int], tuple[Issue, ...]]
         self._issues_cache = ExpiringCache(_ISSUES_CACHE_SIZE, _CACHE_LIFETIME)
         self._image_spaces: ExpiringCache[tuple[str, int], CoordinateSpace]
         self._image_spaces = ExpiringCache(_IMAGE_SPACES_CACHE_SIZE, _CACHE_LIFETIME)
@@ -537,11 +542,12 @@ class Gallica:
     def periodical(self, ark: str) -> Periodical:
         return Periodical(self, normalize_ark(ark))
 
-    def corpus(self, arks: Iterable[str | SearchRecord] | SearchResults) -> Corpus:
+    def corpus(self, arks: Iterable[str | SearchRecord | Issue] | SearchResults) -> Corpus:
         """A resumable corpus of documents.
 
-        ``arks`` is a list of ARKs, a page of results (:meth:`search`) or a walk
-        (:meth:`search_all`, which is consumed here). From a search, the query, its
+        ``arks`` is a list of ARKs, the issues of a periodical (:meth:`Periodical.issues`),
+        a page of results (:meth:`search`) or a walk (:meth:`search_all`, which is
+        consumed here). From a search, the query, its
         report and the records without a document on Gallica are kept with the corpus.
         """
         return Corpus(self, arks)
@@ -837,58 +843,72 @@ class Gallica:
         self._accept(evidence, f"Issues of {normalized}" + ("" if year is None else f" for {year}"))
         return root
 
-    def _issue_years(self, ark: str) -> tuple[int, ...]:
+    def _issue_years(self, ark: str) -> tuple[tuple[int, ...], int | None]:
+        """The years that have issues, and the total number of issues announced."""
+        root = self._issues_root(ark, None)
         years: list[int] = []
-        for element in self._issues_root(ark, None).iter():
+        for element in root.iter():
             if _local_name(element.tag) != "year":
                 continue
             try:
                 years.append(int((element.text or "").strip()))
             except ValueError as exc:
                 raise GallicaResponseError("Issues year is not an integer") from exc
-        return tuple(sorted(set(years)))
+        announced = root.attrib.get("totalIssues", "").strip()
+        if announced and not announced.isdecimal():
+            raise GallicaResponseError(f"Issues totalIssues is not a count: {announced!r}")
+        return tuple(sorted(set(years))), int(announced) if announced else None
 
-    def _issues_for_year(self, ark: str, year: int) -> tuple[tuple[date, str], ...]:
+    def _issues_for_year(self, ark: str, year: int) -> tuple[Issue, ...]:
         year = check_int("year", year, maximum=9999)
         key = (normalize_ark(ark), year)
         cached = self._issues_cache.get(key)
         if cached is not None:
             return cached
-        issues: list[tuple[date, str]] = []
-        seen: set[tuple[date, str]] = set()
+        issues: dict[tuple[str, str], Issue] = {}
         for element in self._issues_root(ark, year).iter():
             if _local_name(element.tag) != "issue":
                 continue
-            issue_ark = element.attrib.get("ark")
-            raw_day = element.attrib.get("dayOfYear")
-            if not issue_ark or not raw_day:
-                raise GallicaResponseError("Issues entry lacks ark or dayOfYear")
-            try:
-                issue_date = date(year, 1, 1) + timedelta(days=int(raw_day) - 1)
-                if issue_date.year != year:
-                    raise ValueError("dayOfYear outside the requested year")
-                normalized = normalize_ark(issue_ark)
-            except (ValueError, OverflowError) as exc:
-                raise GallicaResponseError("Issues entry has an invalid ark or dayOfYear") from exc
-            entry = (issue_date, normalized)
-            if entry not in seen:
-                issues.append(entry)
-                seen.add(entry)
-        result = tuple(issues)
+            issue = self._issue(element, year)
+            issues.setdefault((issue.ark, issue.label), issue)
+        result = tuple(issues.values())
         self._issues_cache.set(key, result)
         return result
 
-    def _issue_for_date(self, ark: str, when: date) -> str | None:
-        when = check_date("when", when)
-        matches = tuple(
-            issue_ark
-            for issue_date, issue_ark in self._issues_for_year(ark, when.year)
-            if issue_date == when
+    def _issue(self, element: ET.Element, year: int) -> Issue:
+        try:
+            ark = normalize_ark(element.attrib.get("ark", ""))
+        except ValueError as exc:
+            raise GallicaResponseError("Issues entry lacks a valid ark") from exc
+        label = " ".join((element.text or "").split())
+        raw_day = element.attrib.get("dayOfYear", "").strip()
+        # Without a label, the day is all there is.
+        precision = date_precision(label) if label else "day" if raw_day else "unknown"
+        when: date | None = None
+        if precision == "day":
+            try:
+                when = date(year, 1, 1) + timedelta(days=int(raw_day) - 1)
+            except (ValueError, OverflowError) as exc:
+                raise GallicaResponseError(f"Issues entry {ark} has an invalid dayOfYear") from exc
+            if when.year != year:
+                raise GallicaResponseError(f"Issues entry {ark}: dayOfYear outside {year}")
+        return Issue(
+            document=self.document(ark),
+            ark=ark,
+            label=label,
+            year=year,
+            date=when,
+            precision=precision,
         )
+
+    def _issue_for_date(self, ark: str, when: date) -> Issue | None:
+        when = check_date("when", when)
+        matches = [issue for issue in self._issues_for_year(ark, when.year) if issue.date == when]
         if len(matches) > 1:
-            raise GallicaError(
+            raise GallicaAmbiguousIssueError(
                 f"{len(matches)} issues were published on {when.isoformat()}; "
-                "use Periodical.issues_on() to get all of them"
+                "use Periodical.issues_on() to get all of them",
+                arks=tuple(issue.ark for issue in matches),
             )
         return matches[0] if matches else None
 

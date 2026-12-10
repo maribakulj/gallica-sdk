@@ -15,6 +15,15 @@ class GallicaError(Exception):
     retryable: bool = False
 
 
+class GallicaAmbiguousIssueError(GallicaError, LookupError):
+    """Several issues of a periodical were published on the day asked for: not a failure
+    of the service. :attr:`arks` names them."""
+
+    def __init__(self, message: str, *, arks: tuple[str, ...]) -> None:
+        super().__init__(message)
+        self.arks = arks
+
+
 class GallicaConnectionError(GallicaError):
     """The service could not be reached (DNS, TLS, connection reset, timeout)."""
 

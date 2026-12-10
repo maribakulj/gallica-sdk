@@ -21,6 +21,7 @@ from .models import (
     PaginationPage,
     SearchRecord,
     SearchResults,
+    _served_date,
 )
 
 _DC_NS = "http://purl.org/dc/elements/1.1/"
@@ -95,14 +96,22 @@ def _xml_text(xml: str | bytes) -> str:
         return fixed.decode("latin-1")  # pragma: no mutate
 
 
+_XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+
 def _dc_record(element: ET.Element) -> DublinCoreRecord:
     values: dict[str, list[str]] = defaultdict(list)
+    languages: dict[str, list[str | None]] = defaultdict(list)
     for child in element:
         if child.tag.startswith(f"{{{_DC_NS}}}") and child.text:
             text = child.text.strip()
             if text:
                 values[_local_name(child.tag)].append(text)
-    return DublinCoreRecord({name: tuple(items) for name, items in values.items()})
+                languages[_local_name(child.tag)].append(child.get(_XML_LANG) or None)
+    return DublinCoreRecord(
+        {name: tuple(items) for name, items in values.items()},
+        {name: tuple(items) for name, items in languages.items()},
+    )
 
 
 def _parse_nonnegative_count(raw: str, *, field: str) -> int:
@@ -303,7 +312,7 @@ def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
         set_specs=tuple(set_specs),
         document_type=top.get("typedoc") or None,
         provenance=top.get("provenance") or None,
-        first_indexation_date=top.get("first_indexation_date") or None,
+        first_indexation_date=_served_date(top.get("first_indexation_date")),
         announced_views=_announced_views(record),
         catalogue_ark=_catalogue_ark(record),
         visibility_rights=top.get("visibility_rights") or None,
@@ -318,11 +327,9 @@ _CATALOGUE_RE = re.compile(
 
 
 def _announced_views(record: DublinCoreRecord) -> int | None:
-    """« Nombre total de vues : n » in ``dc:format`` (two different values are refused)."""
+    """« Nombre total de vues : n » in ``dc:format``; two different values say nothing."""
     found = {int(m[1]) for value in record.values("format") if (m := _VIEWS_RE.search(value))}
-    if len(found) > 1:
-        raise GallicaResponseError(f"OAIRecord announces several view counts: {sorted(found)}")
-    return found.pop() if found else None
+    return found.pop() if len(found) == 1 else None
 
 
 def _catalogue_ark(record: DublinCoreRecord) -> str | None:

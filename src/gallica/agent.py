@@ -225,16 +225,23 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
         (_ISSUES,), (),
     ),
     (
-        "periodical_issues", "Periodical.issues", "Return every (date, issue) of one year.",
-        (_ISSUES,), ("listings are cached per client",),
+        "periodical_issues", "Periodical.issues", "Return every issue listed for one year.",
+        (_ISSUES,),
+        ("date is None when the service only knows the year or month",
+         "listings are kept ten minutes per client"),
     ),
     (
-        "periodical_issues_on", "Periodical.issues_on", "Return every issue published on one date.",
+        "periodical_all_issues", "Periodical.all_issues",
+        "Return every issue, and whether the count is the one announced.",
+        (_ISSUES,), ("one request per year",),
+    ),
+    (
+        "periodical_issues_on", "Periodical.issues_on", "Return every issue published on one day.",
         (_ISSUES,), (),
     ),
     (
-        "periodical_issue", "Periodical.issue", "Return the issue published on one date, or None.",
-        (_ISSUES,), ("raises GallicaError when several issues share the date; use issues_on",),
+        "periodical_issue", "Periodical.issue", "Return the issue published on one day, or None.",
+        (_ISSUES,), ("raises GallicaAmbiguousIssueError when several issues share the day; use issues_on",),
     ),
     (
         "corpus_fetch", "Corpus.fetch", "Download documents' artifacts into a directory, resumably.",

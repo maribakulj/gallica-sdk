@@ -44,14 +44,20 @@ Au-delà du Dublin Core, la notice dit :
 | `document_type` | `typedoc` | `monographie` |
 | `provenance` | `provenance` | `bnf.fr` (ou la bibliothèque partenaire) |
 | `datestamp` | `header/datestamp` : dernière modification de la notice | `2018-04-26` |
-| `first_indexation_date` | `first_indexation_date` : mise en ligne, telle que servie | `03/05/2010` |
+| `first_indexation_date` | `first_indexation_date` : mise en ligne | `date(2010, 5, 3)` |
 | `set_specs` | `header/setSpec` | `gallica:typedoc:monographies` |
 | `announced_views` | `dc:format` « Nombre total de vues : n » | `374` |
 | `catalogue_ark`, `catalogue_url` | `dc:relation` « Notice du catalogue » | `cb33539190h` |
 | `visibility_rights` | `visibility_rights` | `all` |
 | `indexing_mode`, `ocr_quality` | `mode_indexation`, `nqamoyen` (contrôlé entre 0 et 100) | `text`, `92.57` |
 
-Ces dates ne se confondent pas : `record.first("date")` est la date de publication (`dc:date`, telle que cataloguée), `first_indexation_date` la mise en ligne, `datestamp` la dernière modification de la notice. Le format de `first_indexation_date` diffère selon le service (`DD/MM/YYYY` observé dans OAIRecord, `YYYY/MM/DD` dans le SRU) : le SDK le rend tel quel, sans l'interpréter.
+Ces dates ne se confondent pas : `record.first("date")` est la date de publication (`dc:date`, telle que cataloguée), `first_indexation_date` la mise en ligne, `datestamp` la dernière modification de la notice. Le format de `first_indexation_date` diffère selon le service (`DD/MM/YYYY` observé dans OAIRecord, `YYYY/MM/DD` dans le SRU) : le SDK rend une `date` dans les deux cas.
+
+**Langue des valeurs.** Une notice répète certains champs dans plusieurs langues. `record.values("rights")` rend toutes les valeurs, `record.values("rights", lang="fre")` celles marquées `xml:lang="fre"`. `record.languages` donne la langue de chaque valeur, au même rang que `record.fields`. Ces marques viennent de la notice et sont parfois fausses (`dc:type` « monographie imprimée » y est aussi marqué `eng`).
+
+**Années de publication.** `dc:date` est un texte : `1868`, `1840-01-02`, `1839-1840`, `1915-191.`, `19..`. `record.publication_years` en tire la première et la dernière année possibles (`19..` : 1900 et 1999), ou `None` quand la forme n'est pas reconnue. Ne triez pas sur le texte, et ne prenez pas une année possible pour une année attestée.
+
+**Fascicules.** `metadata.periodical_ark` donne le titre de presse auquel appartient un numéro. La notice d'un titre entier porte elle aussi `document_type` `fascicule` : c'est son ARK (`cb…`) qui le distingue.
 
 ## Structure et pagination
 
@@ -124,7 +130,11 @@ for entry in toc.entries:
 # 1 UNE HISTOIRE DE PIANO 245 258
 ```
 
+Une entrée d'index peut avoir plusieurs renvois : `entry.targets` les donne tous (`label`, `view`, `media`, `file`) ; `entry.page_label` et `entry.view` sont ceux du premier. `entry.section` donne les titres des parties où se trouve l'entrée.
+
 `page_label` est le numéro de page imprimé (le texte du renvoi) ; `view` la vue visée, lue dans le nom de l'image du renvoi (`FOREIGN (5738219/000014.TIF)` : vue 14). Les deux ne se confondent pas. `level` est la profondeur (`div0` : 1). L'identité est contrôlée : `text/@id` (`tdm.5738219`) et les renvois portent le numéro de l'ARK ; une table d'un autre document lève `GallicaIdentityError`.
+
+La table d'un disque est lue de la même façon : une entrée par étiquette et par plage, avec sa face dans `section`. Ses renvois nomment un fichier (`000001.mp3`, `media="audio"`), pas une vue : `view` y vaut `None`. `toc.unread_links` compte les renvois que le SDK n'a rattachés à aucune entrée : s'il n'est pas nul, `entries` est incomplet et `toc.raw` fait foi.
 
 `pagination.has_toc` et `pagination.toc_location` permettent de savoir si le service Pagination signale une table des matières et à quelle vue elle est associée, sans télécharger le TOC lui-même.
 

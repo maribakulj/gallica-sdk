@@ -68,7 +68,7 @@ with Gallica() as gallica:
 | `search_all` ou `search_text_all` interrompu avant le total annoncé, total qui change, pages qui se chevauchent ou se répètent | `GallicaIncompleteResultsError` |
 | requête en échec pendant `search_all` | l'erreur du service ; redemander la notice suivante reprend le parcours à la même page (voir [`search.md`](search.md)) |
 | pause de plus de `max_pause` demandée par la passerelle pendant `Corpus.fetch` | `GallicaRateLimitError` : l'exécution s'arrête sans rien marquer en échec, la même commande reprend plus tard |
-| plusieurs numéros d'un périodique le même jour avec `issue()` | `GallicaError` : utiliser `issues_on()` |
+| plusieurs numéros d'un périodique le même jour avec `issue()` | `GallicaAmbiguousIssueError` (`arks` les nomme) : utiliser `issues_on()` |
 
 ## Valeurs absentes normales
 

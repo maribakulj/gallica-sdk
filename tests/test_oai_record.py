@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
 
-from gallica import GallicaIdentityError, GallicaResponseError
+from gallica import DublinCoreRecord, GallicaIdentityError, GallicaResponseError
 from gallica.parsing import parse_oai_record
 
 OAI = (Path(__file__).resolve().parent / "fixtures" / "gateway" / "oairecord.xml").read_bytes()
@@ -18,7 +19,7 @@ def test_real_record() -> None:
     assert metadata.datestamp == "2018-04-26"
     assert metadata.set_specs == ("gallica:theme:8:84", "gallica:typedoc:monographies")
     assert (metadata.document_type, metadata.provenance) == ("monographie", "bnf.fr")
-    assert metadata.first_indexation_date == "03/05/2010"
+    assert metadata.first_indexation_date == date(2010, 5, 3)
     assert metadata.announced_views == 374
     assert metadata.catalogue_ark == "cb33539190h"
     assert metadata.catalogue_url == "https://catalogue.bnf.fr/ark:/12148/cb33539190h"
@@ -59,12 +60,53 @@ def test_absent_fields_are_none() -> None:
     assert (metadata.catalogue_url, metadata.visibility_rights) == (None, None)
 
 
-def test_two_view_counts_are_refused() -> None:
+def test_two_view_counts_say_nothing() -> None:
+    """A slightly inconsistent notice stays readable."""
     body = OAI.replace(
         b"<dc:format>In-18</dc:format>", b"<dc:format>Nombre total de vues : 12</dc:format>"
     )
-    with pytest.raises(GallicaResponseError, match=r"several view counts: \[12, 374\]"):
-        parse_oai_record(body, ark="bpt6k5738219s")
+    assert parse_oai_record(body, ark="bpt6k5738219s").announced_views is None
+
+
+def test_values_keep_their_language() -> None:
+    record = parse_oai_record(OAI, ark="bpt6k5738219s").record
+    assert record.values("rights") == ("domaine public", "public domain")
+    assert record.values("rights", lang="fre") == ("domaine public",)
+    assert record.first("type", lang="eng") == "text"
+    assert record.languages["type"] == ("eng", "fre", "eng")
+    assert "title" not in record.languages and record.values("title", lang="fre") == ()
+    with pytest.raises(ValueError, match="one language per value"):
+        DublinCoreRecord({"title": ("a", "b")}, {"title": ("fre",)})
+
+
+@pytest.mark.parametrize(
+    ("dates", "years"),
+    [
+        (("1868",), (1868, 1868)),
+        (("1840-01-02",), (1840, 1840)),
+        (("1839-1840",), (1839, 1840)),
+        (("1915-191.",), (1915, 1919)),
+        (("19..",), (1900, 1999)),
+        (("1912-19..",), (1912, 1999)),
+        (("1868", "1900"), (1868, 1900)),
+        (("[ca 1900]",), None),
+        (("1900-1850",), None),
+        ((), None),
+    ],
+)
+def test_publication_years(dates: tuple[str, ...], years: tuple[int, int] | None) -> None:
+    assert DublinCoreRecord({"date": dates}).publication_years == years
+
+
+def test_the_periodical_of_an_issue() -> None:
+    """``dc:relation`` of bpt6k269235v, as observed."""
+    body = OAI.replace(
+        b"<dc:format>In-18</dc:format>",
+        b"<dc:relation>http://gallica.bnf.fr/ark:/12148/cb344551004/date</dc:relation>",
+    )
+    metadata = parse_oai_record(body, ark="bpt6k5738219s")
+    assert metadata.periodical_ark == "cb344551004"
+    assert parse_oai_record(OAI, ark="bpt6k5738219s").periodical_ark is None
 
 
 def test_ocr_quality_must_be_a_number() -> None:
