@@ -229,7 +229,7 @@ CSV_COLUMNS = (
 @dataclass(frozen=True, slots=True)
 class _DocumentInfo:
     title: str | None = None
-    #: ``dc:rights`` and ``dc:source`` of the notice: free text.
+    #: ``dc:rights`` and ``dc:source`` of the notice: free text, with its language.
     dc_rights: tuple[str, ...] = ()
     dc_source: tuple[str, ...] = ()
     #: ``rights`` and ``requiredStatement`` of the IIIF manifest.
@@ -242,6 +242,7 @@ def _document_info(
     """Title, rights and source of each document, from its stored notice and manifest
     when they are intact (same SHA-256 as recorded)."""
     notices: dict[str, dict[str, object]] = {}
+    languages: dict[str, dict[str, object]] = {}
     rights: dict[str, Rights] = {}
     for record in records:
         if record.kind not in ("metadata", "iiif-manifest"):
@@ -255,6 +256,7 @@ def _document_info(
                 rights[record.ark] = read_rights(payload)
             elif isinstance(payload["fields"], dict):
                 notices[record.ark] = payload["fields"]
+                languages[record.ark] = dict(payload.get("languages") or {})
         except (OSError, ValueError, KeyError, TypeError, AttributeError, IIIFFormatError):
             continue
 
@@ -262,11 +264,21 @@ def _document_info(
         raw = notices.get(ark, {}).get(name) or []
         return tuple(str(value) for value in raw) if isinstance(raw, list) else ()
 
+    def tagged(ark: str, name: str) -> tuple[str, ...]:
+        """The values followed by their language: ``domaine public [fre]``."""
+        tags = languages.get(ark, {}).get(name)
+        found = values(ark, name)
+        if not isinstance(tags, list) or len(tags) != len(found):
+            return found
+        return tuple(
+            f"{value} [{tag}]" if tag else value for value, tag in zip(found, tags, strict=True)
+        )
+
     return {
         ark: _DocumentInfo(
             title=next(iter(values(ark, "title")), None),
-            dc_rights=values(ark, "rights"),
-            dc_source=values(ark, "source"),
+            dc_rights=tagged(ark, "rights"),
+            dc_source=tagged(ark, "source"),
             rights=rights.get(ark),
         )
         for ark in notices.keys() | rights.keys()

@@ -17,6 +17,7 @@ from .corpus import (
 from .document import Document, Page
 from .exceptions import (
     GallicaAccessError,
+    GallicaAmbiguousIssueError,
     GallicaBlockedError,
     GallicaConnectionError,
     GallicaError,
@@ -34,6 +35,7 @@ from .exceptions import (
 )
 from .formats.alto import AltoBlock, AltoBox, AltoLine, AltoPage, AltoWord
 from .formats.iiif import IIIFCanvas, Rights
+from .formats.toc import TocEntry, TocTarget
 from .geometry import CoordinateSpace, Evidence, GeometryError, Region
 from .identity import IdentityEvidence, IdentityScope, IdentityStatus
 from .ids import ResourceRef
@@ -54,7 +56,7 @@ from .models import (
     SearchResults,
     TocDocument,
 )
-from .periodical import Periodical
+from .periodical import Issue, IssueList, Periodical
 from .received import Fetched
 from .search import SearchReport, SearchStatus, SearchWalk
 from .transport import DEFAULT_INTERVALS, RateLimiter, Transport, shared_rate_limiter
@@ -92,6 +94,7 @@ __all__ = [
     "Fetched",
     "Gallica",
     "GallicaAccessError",
+    "GallicaAmbiguousIssueError",
     "GallicaBlockedError",
     "GallicaConnectionError",
     "GallicaError",
@@ -113,6 +116,8 @@ __all__ = [
     "IdentityEvidence",
     "IdentityScope",
     "IdentityStatus",
+    "Issue",
+    "IssueList",
     "Page",
     "Pagination",
     "PaginationPage",
@@ -127,6 +132,8 @@ __all__ = [
     "SearchStatus",
     "SearchWalk",
     "TocDocument",
+    "TocEntry",
+    "TocTarget",
     "Transport",
     "__version__",
     "capabilities",

@@ -127,9 +127,10 @@ Page.tiles() -> tuple[Region, ...]
 Page.precomputed_image(size='thumbnail') -> bytes
 SearchResults.write_jsonl(path) -> Path
 Periodical.years() -> tuple[int, ...]
-Periodical.issues(year) -> tuple[tuple[date, Document], ...]
-Periodical.issues_on(when) -> tuple[Document, ...]
-Periodical.issue(when) -> Document | None
+Periodical.issues(year) -> tuple[Issue, ...]
+Periodical.all_issues() -> IssueList
+Periodical.issues_on(when) -> tuple[Issue, ...]
+Periodical.issue(when) -> Issue | None
 Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, iiif_manifest=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never', max_pause=1:00:00) -> CorpusReport
 Corpus.fetch_iter(output, *, metadata=True, text=False, alto=False, images=False, iiif_manifest=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never', max_pause=1:00:00) -> CorpusRun
 Corpus.status(output, *, verify=False) -> CorpusStatusReport

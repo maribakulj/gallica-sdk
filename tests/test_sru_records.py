@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -28,7 +29,7 @@ def test_real_page() -> None:
     assert page.records[0].ark == "btv1b8442486p"
     assert page.records[0].document_type == "cartes"
     assert page.records[0].ocr_quality == 0.0
-    assert page.records[0].first_indexation_date == "2011/07/11"
+    assert page.records[0].first_indexation_date == date(2011, 7, 11)
     assert page.records[0].extra["provenance"] == "Gallica"
     assert page.arks == tuple(record.ark for record in page)
     assert (page.total, page.total_uncollapsed, page.next_record_position) == (311, 377, 4)

@@ -86,7 +86,7 @@ def test_view_commands(run: Any) -> None:
     _, info = run("iiif-info", "bpt6k5738219s", "10")
     assert info["identity"]["status"] == "verified"
     _, toc = run("toc", "bpt6k5738219s")
-    assert toc["data"]["entries"][0]["view"] == 14
+    assert toc["data"]["entries"][0]["targets"][0]["view"] == 14
 
 
 def test_evidence_command(run: Any) -> None:
@@ -101,7 +101,12 @@ def test_periodical_commands(run: Any) -> None:
     _, years = run("years", "cb344551004")
     assert 1840 in years["data"]["years"]
     _, issues = run("issues", "cb344551004", "1840")
-    assert issues["data"]["issues"][0] == {"date": "1840-01-02", "ark": "bpt6k269235v"}
+    assert issues["data"]["issues"][0] == {
+        "ark": "bpt6k269235v",
+        "label": "02 janvier 1840",
+        "date": "1840-01-02",
+        "precision": "day",
+    }
 
 
 def test_deprecation_warnings_are_reported(run: Any, monkeypatch: pytest.MonkeyPatch) -> None:

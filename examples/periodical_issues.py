@@ -9,8 +9,9 @@ with Gallica() as gallica:
 
     issues = periodical.issues(1840)
     print(f"{len(issues)} issues in 1840")
-    first_day, first_issue = issues[0]
-    print(first_day, first_issue.ark)
+    first = issues[0]
+    print(first.label, first.date, first.ark)
 
-    for document in periodical.issues_on(first_day):
-        print("published that day:", document.ark)
+    if first.date is not None:  # None for an issue dated only by its year
+        for issue in periodical.issues_on(first.date):
+            print("published that day:", issue.ark)

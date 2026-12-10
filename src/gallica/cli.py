@@ -9,7 +9,7 @@ import traceback
 import warnings
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
-from typing import NoReturn
+from typing import NoReturn, get_args
 
 from ._version import __version__
 from .agent import capabilities
@@ -28,6 +28,7 @@ from .models import (
     SearchResults,
     TocDocument,
 )
+from .periodical import DatePrecision
 from .schema import JSON_SCHEMA_DIALECT, to_json, type_schema
 
 #: Exit codes, documented in docs/cli.md.
@@ -80,6 +81,7 @@ NOT_IN_CLI: dict[str, str] = {
     "page_image": "bytes: the Python API or the corpus store them",
     "page_precomputed_image": "bytes: the Python API stores them",
     "search_results_write_jsonl": "writes a file from Python results",
+    "periodical_all_issues": "a walk over every year: the Python API",
     "periodical_issues_on": "issues gives every issue of a year",
     "periodical_issue": "issues gives every issue of a year",
     "corpus_fetch": "a long download: the Python API reports per document",
@@ -318,8 +320,13 @@ def _run(gallica: Gallica, args: argparse.Namespace) -> object:
             "ark": periodical.ark,
             "year": args.year,
             "issues": [
-                {"date": when.isoformat(), "ark": issue.ark}
-                for when, issue in periodical.issues(args.year)
+                {
+                    "ark": issue.ark,
+                    "label": issue.label,
+                    "date": issue.date.isoformat() if issue.date else None,
+                    "precision": issue.precision,
+                }
+                for issue in periodical.issues(args.year)
             ],
         }
     document = gallica.document(args.ark)
@@ -393,7 +400,12 @@ def _data_schemas(defs: dict[str, object]) -> dict[str, dict[str, object]]:
             year=integer,
             issues={
                 "type": "array",
-                "items": _object(date={"type": "string", "format": "date"}, ark=_ARK),
+                "items": _object(
+                    ark=_ARK,
+                    label={"type": "string"},
+                    date={"type": ["string", "null"], "format": "date"},
+                    precision={"enum": list(get_args(DatePrecision))},
+                ),
             },
         ),
         "export": type_schema(ExportReport, defs),

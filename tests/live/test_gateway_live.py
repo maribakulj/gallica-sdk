@@ -144,9 +144,10 @@ def test_periodical_issues(gallica: Gallica) -> None:
     issues = periodical.issues(1840)
 
     assert 1840 in years
+    assert periodical.all_issues().complete is True
     assert issues
-    first_day, first_issue = issues[0]
-    assert first_day.year == 1840
+    first_issue, first_day = issues[0], issues[0].date
+    assert first_day is not None and first_day.year == 1840
     assert first_issue.ark.startswith("bpt6k")
     editions = periodical.issues_on(first_day)
     assert first_issue.ark in [document.ark for document in editions]

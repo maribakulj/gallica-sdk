@@ -180,7 +180,7 @@ def test_rights_and_source_of_each_document(corpus: Path, tmp_path: Path) -> Non
     document = graph["https://gallica.bnf.fr/ark:/12148/bpt6k5738219s"]
     assert document["name"].startswith("La plage d'Etretat")
     # The notice's words under Dublin Core terms: no legal statement is drawn from them.
-    assert document["dcRights"] == ["domaine public", "public domain"]
+    assert document["dcRights"] == ["domaine public [fre]", "public domain [eng]"]
     assert document["dcSource"][0].startswith("Bibliothèque nationale de France")
     assert "license" not in document and "copyrightNotice" not in document
     assert graph["artifacts.csv"]["encodingFormat"] == "text/csv"
@@ -192,7 +192,7 @@ def test_rights_and_source_of_each_document(corpus: Path, tmp_path: Path) -> Non
     assert (alto["view"], alto["width"], alto["dc_rights"]) == (
         "10",
         "",
-        "domaine public | public domain",
+        "domaine public [fre] | public domain [eng]",
     )
     assert alto["sha256"] == hashlib.sha256(
         (corpus / "documents/bpt6k5738219s/pages/10/alto.xml").read_bytes()

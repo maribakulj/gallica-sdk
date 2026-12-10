@@ -298,6 +298,7 @@
         "first_indexation_date": {
           "anyOf": [
             {
+              "format": "date",
               "type": "string"
             },
             {
@@ -402,11 +403,24 @@
             "type": "array"
           },
           "type": "object"
+        },
+        "languages": {
+          "additionalProperties": {
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "type": "object"
         }
       },
       "required": [
         "ark",
-        "fields"
+        "fields",
+        "languages"
       ],
       "type": "object"
     },
@@ -1138,6 +1152,9 @@
         "raw": {
           "type": "string"
         },
+        "unread_links": {
+          "type": "integer"
+        },
         "well_formed": {
           "anyOf": [
             {
@@ -1153,7 +1170,8 @@
         "format",
         "well_formed",
         "entries",
-        "identity"
+        "identity",
+        "unread_links"
       ],
       "type": "object"
     },
@@ -1173,7 +1191,36 @@
         "level": {
           "type": "integer"
         },
-        "page_label": {
+        "section": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/TocTarget"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "targets",
+        "level",
+        "section",
+        "entry_id"
+      ],
+      "type": "object"
+    },
+    "TocTarget": {
+      "additionalProperties": false,
+      "description": "One link of an entry.",
+      "properties": {
+        "file": {
           "anyOf": [
             {
               "type": "string"
@@ -1183,8 +1230,25 @@
             }
           ]
         },
-        "title": {
-          "type": "string"
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "media": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "view": {
           "anyOf": [
@@ -1198,11 +1262,10 @@
         }
       },
       "required": [
-        "title",
-        "page_label",
+        "label",
         "view",
-        "level",
-        "entry_id"
+        "media",
+        "file"
       ],
       "type": "object"
     },
@@ -1558,12 +1621,28 @@
                         },
                         "date": {
                           "format": "date",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "label": {
                           "type": "string"
+                        },
+                        "precision": {
+                          "enum": [
+                            "day",
+                            "month",
+                            "year",
+                            "unknown"
+                          ]
                         }
                       },
                       "required": [
+                        "ark",
+                        "label",
                         "date",
-                        "ark"
+                        "precision"
                       ],
                       "type": "object"
                     },

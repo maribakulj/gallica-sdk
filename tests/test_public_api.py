@@ -69,6 +69,7 @@ EXPECTED_ROOT_EXPORTS = (
     "Fetched",
     "Gallica",
     "GallicaAccessError",
+    "GallicaAmbiguousIssueError",
     "GallicaBlockedError",
     "GallicaConnectionError",
     "GallicaError",
@@ -90,6 +91,8 @@ EXPECTED_ROOT_EXPORTS = (
     "IdentityEvidence",
     "IdentityScope",
     "IdentityStatus",
+    "Issue",
+    "IssueList",
     "Page",
     "Pagination",
     "PaginationPage",
@@ -104,6 +107,8 @@ EXPECTED_ROOT_EXPORTS = (
     "SearchStatus",
     "SearchWalk",
     "TocDocument",
+    "TocEntry",
+    "TocTarget",
     "Transport",
     "__version__",
     "capabilities",
@@ -111,7 +116,7 @@ EXPECTED_ROOT_EXPORTS = (
 )
 
 EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
-    (DublinCoreRecord, ("fields",)),
+    (DublinCoreRecord, ("fields", "languages")),
     (SearchRecord, ("position", "ark", "dublin_core", "extra")),
     (
         SearchResults,
@@ -163,7 +168,7 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "raw_content",
         ),
     ),
-    (TocDocument, ("format", "raw", "well_formed", "entries", "identity")),
+    (TocDocument, ("format", "raw", "well_formed", "entries", "identity", "unread_links")),
     (
         IIIFPresentationManifest,
         ("version", "identifier", "context", "canvas_count", "raw_json", "identity", "canvases", "rights"),
@@ -355,9 +360,11 @@ def test_document_and_page_shapes_are_stable() -> None:
 def test_result_helper_shapes_are_stable() -> None:
     assert _parameter_shape(DublinCoreRecord.values) == (
         ("name", "POSITIONAL_OR_KEYWORD", "<required>"),
+        ("lang", "KEYWORD_ONLY", None),
     )
     assert _parameter_shape(DublinCoreRecord.first) == (
         ("name", "POSITIONAL_OR_KEYWORD", "<required>"),
+        ("lang", "KEYWORD_ONLY", None),
     )
     assert _parameter_shape(DublinCoreRecord.as_dict) == ()
     assert _parameter_shape(SearchResults.write_jsonl) == (
