@@ -1,0 +1,5 @@
+{
+ "bpt6k426164t alto:1: served = hasContent": "hasContent vaut false alors que l'ALTO et le texte sont servis (incohérence du service, observée le 10 décembre 2026) ; le SDK ne conclut plus à l'absence d'OCR sur ce seul indice",
+ "bpt6k426164t alto:212: served = hasContent": "hasContent vaut false alors que l'ALTO et le texte sont servis (incohérence du service, observée le 10 décembre 2026) ; le SDK ne conclut plus à l'absence d'OCR sur ce seul indice",
+ "bpt6k426164t alto:290: served = hasContent": "hasContent vaut false alors que l'ALTO et le texte sont servis (incohérence du service, observée le 10 décembre 2026) ; le SDK ne conclut plus à l'absence d'OCR sur ce seul indice"
+}

@@ -51,7 +51,14 @@ from typing import TYPE_CHECKING, Any, Literal
 from ._checks import check_int
 from ._version import __version__
 from .ark import normalize_ark
-from .exceptions import GallicaError, GallicaHTTPError, GallicaRateLimitError
+from .exceptions import (
+    GallicaAccessError,
+    GallicaBlockedError,
+    GallicaError,
+    GallicaHTTPError,
+    GallicaNoOcrError,
+    GallicaRateLimitError,
+)
 from .formats._json import load_json
 from .formats.alto import AltoFormatError, AltoPage, read_alto
 from .formats.image import ImageFormatError, read_image_header
@@ -88,12 +95,13 @@ LOCK_NAME = ".corpus.lock"
 #: SQLite index of the journal: a cache rebuilt from ``artifacts.jsonl`` when missing,
 #: damaged or out of step; never exported, safe to delete.
 INDEX_NAME = ".artifacts-index.sqlite"
-_INDEX_SCHEMA = 1
+# 2: absences.
+_INDEX_SCHEMA = 2
 _INDEX_HEAD = 4096
 _INDEX_BATCH = 10_000
 # 4: the response as received is stored beside what is derived from it.
 _ARTIFACT_CONTRACT_VERSION = 4
-# 5: absences, outcome and received files.
+# 5: absences, outcome, received files, OCR date and software.
 _MANIFEST_VERSION = 5
 # 2: strict mode and IIIF manifest.
 _PLAN_VERSION = 2
@@ -174,18 +182,22 @@ class CorpusArtifactFailure:
 class CorpusAbsence:
     """Artifacts that do not exist at the BnF, as opposed to a failure to get them.
 
-    Nothing was requested: the evidence is in a response already stored.
+    Two services must agree: the pagination says that the document has no OCR, and the
+    gateway does not serve the ALTO of a view. The pagination alone is not enough: it
+    says so of some documents whose OCR is served (observed, December 2026).
     """
 
     ark: str
     kind: ArtifactKind
     #: ``no-ocr``: the document has no OCR, so neither text nor ALTO.
     reason: Literal["no-ocr"]
-    #: What says so, e.g. ``"Pagination hasContent=false"``.
+    #: What says so, e.g. ``"Pagination hasContent=false; ALTO of view 1: HTTP 500"``.
     evidence: str
     #: Number of requested views concerned.
     views: int
     run_id: str | None = None
+    #: When the gateway was asked (UTC, ISO 8601).
+    checked_at: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -509,6 +521,23 @@ def _stored_record(raw_line: bytes | str) -> CorpusArtifactRecord | None:
     return _artifact_record(raw) if isinstance(raw, dict) else None
 
 
+def _absence_key(ark: object, kind: object) -> str:
+    """Key of an absence in the index; no artifact path looks like it."""
+    return f"absent:{ark}/{kind}"
+
+
+def _stored_absence(raw_line: bytes | str) -> dict[str, Any] | None:
+    """The absence of one ``absent`` journal line; ``None`` for anything else."""
+    try:
+        payload = json.loads(raw_line)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(payload, dict) or payload.get("event") != "absent":
+        return None
+    raw = payload.get("absence")
+    return raw if isinstance(raw, dict) and raw.get("checked_at") and raw.get("evidence") else None
+
+
 def _artifact_record(raw: dict[str, Any]) -> CorpusArtifactRecord | None:
     try:
         parameters = raw["parameters"]
@@ -626,9 +655,15 @@ class _JournalIndex:
                 self._reset(self._db)
                 offset = 0
             stream.seek(offset)
+            absent = {
+                str(path)
+                for (path,) in self._db.execute(
+                    "SELECT path FROM records WHERE path >= 'absent:' AND path < 'absent;'"
+                )
+            }
             self._db.execute("BEGIN")
             try:
-                rows: list[tuple[str, str]] = []
+                rows: list[tuple[str, str | None]] = []
                 for raw_line in stream:
                     if not raw_line.endswith(b"\n"):
                         break  # a line still being written, or torn: read again next time
@@ -636,6 +671,14 @@ class _JournalIndex:
                     record = _stored_record(raw_line)
                     if record is not None:
                         rows.append((record.path, json.dumps(asdict(record), sort_keys=True)))
+                        key = _absence_key(record.ark, record.kind)
+                        if key in absent:  # it exists after all
+                            absent.discard(key)
+                            rows.append((key, None))
+                    elif b'"absent"' in raw_line and (absence := _stored_absence(raw_line)):
+                        key = _absence_key(absence.get("ark"), absence.get("kind"))
+                        absent.add(key)
+                        rows.append((key, json.dumps(absence, sort_keys=True)))
                     if len(rows) >= _INDEX_BATCH:
                         self._db.executemany("INSERT OR REPLACE INTO records VALUES (?, ?)", rows)
                         rows.clear()
@@ -656,6 +699,15 @@ class _JournalIndex:
             return None
         return _artifact_record(json.loads(row[0]))
 
+    def absence(self, ark: str, kind: str) -> dict[str, Any] | None:
+        row = self._db.execute(
+            "SELECT record FROM records WHERE path = ?", (_absence_key(ark, kind),)
+        ).fetchone()
+        if row is None or row[0] is None:
+            return None
+        found: dict[str, Any] = json.loads(row[0])
+        return found
+
     def close(self) -> None:
         self._db.close()
 
@@ -672,8 +724,8 @@ class CorpusArtifactState:
     kind: ArtifactKind
     path: str
     #: ``stored`` (files present, sizes as recorded), ``empty`` (the same, with nothing in
-    #: it: a view without OCR text), ``absent`` (the document has no OCR, says its
-    #: pagination: nothing to ask for), ``failed`` (last attempt failed),
+    #: it: a view without OCR text), ``absent`` (the document has no OCR, as a run
+    #: found: see :class:`CorpusAbsence`), ``failed`` (last attempt failed),
     #: ``damaged`` (recorded, but the file is absent or altered) or ``missing``
     #: (never attempted, or attempted by an interrupted run).
     state: ArtifactState
@@ -744,6 +796,8 @@ def _read_lines(path: Path) -> Iterator[dict[str, Any]]:
 
 #: Times an artifact is asked for again after a pause the gateway asked for.
 _ATTEMPTS_AFTER_PAUSE = 3
+#: Views whose ALTO is asked for, at most, to know whether a document has OCR.
+_OCR_PROBES = 3
 
 
 class _LongPause(Exception):
@@ -781,9 +835,13 @@ def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusRe
         return CorpusStatusReport(None, None, tuple(runs), ())
 
     last: dict[str, tuple[str, dict[str, Any]]] = {}
+    absent: set[tuple[str, str]] = set()
     for line in _read_lines(root / JOURNAL_NAME):
         if line.get("event") == "stored" and isinstance(line.get("artifact"), dict):
             last[str(line["artifact"].get("path"))] = ("stored", line["artifact"])
+            absent.discard((str(line.get("ark")), str(line["artifact"].get("kind"))))
+        elif line.get("event") == "absent" and isinstance(line.get("absence"), dict):
+            absent.add((str(line.get("ark")), str(line["absence"].get("kind"))))
         elif line.get("event") == "failed" and isinstance(line.get("failure"), dict):
             last[str(line["failure"].get("path"))] = ("failed", line["failure"])
 
@@ -837,11 +895,10 @@ def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusRe
             artifacts.append(pagination)
             views: list[int] = []
             count = 0
-            has_ocr = True
             if pagination.state == "stored":
                 try:
                     pages = parse_pagination((root / pagination.path).read_bytes())
-                    count, has_ocr = pages.image_views, pages.has_content is not False
+                    count = pages.image_views
                 except GallicaError:
                     pass
                 requested = plan.get("views")
@@ -853,7 +910,7 @@ def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusRe
             for kind in kinds:
                 for view in views:
                     path = _relative_path(ark, kind, view, width)
-                    if has_ocr or kind == "image" or view > count:
+                    if (ark, kind) not in absent or view > count:
                         artifacts.append(state(kind, path))
                     else:
                         artifacts.append(CorpusArtifactState(kind, path, "absent"))
@@ -1198,8 +1255,8 @@ class Corpus:
         ``ViewNotFound`` failure without a request; if the pagination itself fails, no
         page-level artifact of that document is requested and only that failure is
         recorded (resume retries both). When the pagination says that the document has no
-        OCR, its text and ALTO are recorded as absent (:class:`CorpusAbsence`), without a
-        request. Images are stored per width (``image-<width>.jpg``), so changing
+        OCR, its text and ALTO are recorded as absent (:class:`CorpusAbsence`), after one
+        ALTO request. Images are stored per width (``image-<width>.jpg``), so changing
         ``image_width`` keeps earlier files. ``iiif_manifest`` stores the manifest, the only
         response with the rights URI and the required statement (5 requests per minute).
 
@@ -1456,6 +1513,40 @@ class Corpus:
                 return None
             return record
 
+        # An ALTO asked for to know whether the document has OCR, kept for ``obtain``.
+        probed: dict[str, tuple[bytes, Fetched[Any]]] = {}
+
+        def without_ocr(views: tuple[int, ...], wanted: list[str]) -> tuple[str, str] | None:
+            """What shows that the document has no OCR, and when it was seen; ``None``
+            when an ALTO is served, or when nothing can be concluded. The pagination
+            already says that there is none: it takes the ALTO service to agree."""
+            for kind in wanted if reuse else ():
+                stored_first = index.get(_relative_path(ark, kind, views[0], image_width))
+                if stored_first is not None and stored_first.outcome == "stored":
+                    return None
+                known = index.absence(ark, kind)
+                if known is not None and (
+                    oldest is None or _parse_time(str(known["checked_at"])) >= oldest
+                ):
+                    return str(known["evidence"]), str(known["checked_at"])
+            for view in views[:_OCR_PROBES]:
+                request = self._page_request(root, ark, "alto", view, image_width)
+                try:
+                    found = self._download_after_pauses(request, document, max_pause)
+                except _LongPause as exc:
+                    raise exc.error from None
+                except (GallicaNoOcrError, GallicaAccessError) as exc:
+                    if isinstance(exc, GallicaBlockedError):
+                        return None
+                    said = f"ALTO of view {view}: HTTP {exc.status_code}"
+                    return f"Pagination hasContent=false; {said}", _now()
+                except GallicaError:
+                    continue  # a passing incident says nothing
+                if "alto" in wanted:
+                    probed[request.relative_path] = found
+                return None
+            return None
+
         def obtain(
             request: _ArtifactRequest, *, fresh: bool = False
         ) -> CorpusArtifactRecord | None:
@@ -1466,7 +1557,10 @@ class Corpus:
                 stored[request.relative_path] = reused
                 return reused
             try:
-                content, source = self._download_after_pauses(request, document, max_pause)
+                if request.relative_path in probed:
+                    content, source = probed.pop(request.relative_path)
+                else:
+                    content, source = self._download_after_pauses(request, document, max_pause)
             except _LongPause as exc:
                 raise exc.error from None
             except GallicaError as exc:
@@ -1545,21 +1639,28 @@ class Corpus:
                             )
                             failures.append(failure)
 
-                if pages.has_content is False and document_views:
-                    for kind in ("text", "alto"):
-                        if kind in kinds:
+                wanted = [kind for kind in ("text", "alto") if kind in kinds]
+                if pages.has_content is False and document_views and wanted:
+                    evidence = without_ocr(document_views, wanted)
+                    if evidence is not None:
+                        for kind in wanted:
                             absence = CorpusAbsence(
                                 ark=ark,
                                 kind="text" if kind == "text" else "alto",
                                 reason="no-ocr",
-                                evidence="Pagination hasContent=false",
+                                evidence=evidence[0],
                                 views=len(document_views),
                                 run_id=run_id,
-                            )
-                            _append_line(
-                                journal, {"event": "absent", "ark": ark, "absence": asdict(absence)}
+                                checked_at=evidence[1],
                             )
                             absences.append(absence)
+                            known = index.absence(ark, kind)
+                            if known is None or known["checked_at"] != absence.checked_at:
+                                _append_line(
+                                    journal,
+                                    {"event": "absent", "ark": ark, "absence": asdict(absence)},
+                                )
+                                index.catch_up()
 
         without = {absence.kind for absence in absences}
         for kind in kinds:

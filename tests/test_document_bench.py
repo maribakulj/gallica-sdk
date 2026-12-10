@@ -211,6 +211,32 @@ def test_an_incident_is_neither_expected_nor_a_difference() -> None:
     assert report["issues_conforming"] is None
 
 
+def test_a_document_with_an_incident_is_observed_again() -> None:
+    replay = Replay()
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/info.json"):
+            asked.append(request.url.path)
+            if len(asked) <= 3:  # the views of the first pass
+                return httpx.Response(502)
+        return replay(request)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    gallica = Gallica(transport=Transport(client=client, intervals={}, retries=0))
+    first = bench._incidents(bench.observe_document(gallica, "bpt6k5738219s", views=(10, 10, 10)))
+    assert first == 1  # one artifact, asked for three times
+    asked.clear()
+    seen = bench.observe(gallica, [{"ark": "bpt6k5738219s", "stratum": "s"}])
+    (observed,) = seen["documents"].values()
+    assert len(asked) == 6 and observed["strata"] == ["s"]
+    assert not [
+        name
+        for name, got in observed["artifacts"].items()
+        if name.startswith("info") and got.get("status") == 502
+    ]
+
+
 def test_check_rates_and_differences() -> None:
     observation = _observation(
         metadata={"issue": "ok", "identity": "verified"},
@@ -229,6 +255,9 @@ def test_check_rates_and_differences() -> None:
     assert report["identities"] == {"verified": 1, "partial": 2}
     assert report["not_verified"] == ["x pagination: partial"]
     assert report["cross_checks_holding"] == 0.5 and report["cross_checks_failed"] == ["x two"]
+    known = bench.check(oracle, observation, {"x two": "why"})
+    assert known["cross_checks_failed"] == [] and known["cross_checks_holding"] == 0.5
+    assert known["cross_checks_explained"] == {"x two": "why"}
     oracle["documents"]["x"]["artifacts"]["toc"]["issue"] = "ok"
     oracle["documents"]["y"] = {"artifacts": {}}
     report = bench.check(oracle, observation)

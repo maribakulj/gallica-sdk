@@ -71,7 +71,7 @@ Quand le SDK change ce qu'il a reçu (sauts de ligne du texte brut, déclaration
 
 ### Absent, vide ou en échec
 
-- **Document sans OCR** : sa pagination le dit (`hasContent=false`). Le texte et l'ALTO sont notés absents (`item.absences`, `CorpusAbsence`), sans requête, et le document est complet.
+- **Document sans OCR** : sa pagination le dit (`hasContent=false`) **et** la passerelle ne sert pas l'ALTO d'une de ses vues. Le texte et l'ALTO sont alors notés absents (`item.absences`, `CorpusAbsence`, avec la preuve et sa date), et le document est complet. La pagination seule ne suffit pas : en décembre 2026, elle annonce `false` pour `bpt6k426164t`, dont l'ALTO et le texte sont pourtant servis. Cette vérification coûte une requête ALTO par document ; la reprise ne la refait pas, sauf avec `resume=False`, `max_age` dépassé ou une notice changée.
 - **Vue sans texte** dans un document océrisé (page blanche, planche) : `text.txt` est un fichier vide, d'issue `empty`.
 - **Échec** : la réponse n'a pas pu être obtenue ou a été refusée (`item.failure_details`). Le type d'erreur distingue un document inexistant (`GallicaNotFoundError`), retiré (`GallicaGoneError`), à accès restreint (`GallicaAccessError`) ou une panne (`GallicaServerError`). Une erreur 500 sur l'ALTO d'un document océrisé est une panne : `retryable`.
 

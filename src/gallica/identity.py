@@ -177,7 +177,9 @@ def alto_identity(
     number = ark_number(ark)
     match = re.fullmatch(r"alto\.(\d+)", alto_id or "")  # pragma: no mutate
     if match and number is not None:
-        found.append((f"@ID={alto_id}", match[1] == number, IdentityScope.DOCUMENT_NUMBER))
+        # Sometimes padded with zeros: alto.081426 for bpt6k81426n (observed).
+        same = match[1].lstrip("0") == number.lstrip("0")
+        found.append((f"@ID={alto_id}", same, IdentityScope.DOCUMENT_NUMBER))
     match = re.fullmatch(r"0*(\d+)\.[A-Za-z0-9]+", (file_name or "").strip())  # pragma: no mutate
     if match:
         found.append((f"fileName={file_name}", int(match[1]) == view, IdentityScope.PART))

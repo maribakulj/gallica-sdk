@@ -6,6 +6,7 @@ Une soixantaine de documents publics de Gallica, répartis selon les strates de 
 |---|---|
 | `strata.json` | les strates, avec une requête CQL du SRU public ou des ARK choisis à la main ; une strate sans l'un ni l'autre porte une indication pour qui la complétera |
 | `documents.csv` | les documents tirés (`select`), avec la requête d'origine ; versionné |
+| `explained.json` | les contrôles croisés qui ne tiennent pas pour une raison connue, avec cette raison |
 | `oracle.json` | les issues attendues : une observation relue (`"reviewed": true` une fois relue par une personne qui connaît les collections) |
 
 Le script `scripts/document_bench.py` et le workflow `banc` (à la main, ou chaque mois) travaillent depuis GitHub Actions, sur le réseau public :
@@ -28,7 +29,9 @@ Comparer le SDK à sa propre observation ne prouve pas qu'il a raison. Ces contr
 | proportions de la page ALTO = proportions de l'image | ALTO et IIIF Image |
 | 95 % des mots en commun entre l'ALTO et le texte brut (à partir de 20 mots) | les deux services d'OCR |
 
-Un contrôle qui ne tient pas désigne un défaut du SDK **ou** une incohérence du service : il est listé dans `cross_checks_failed`, et à examiner dans les deux cas.
+Un contrôle qui ne tient pas désigne un défaut du SDK **ou** une incohérence du service : il est listé dans `cross_checks_failed`, et à examiner dans les deux cas. Une fois la cause établie du côté du service, elle est écrite dans `explained.json`.
+
+**Première exécution du tirage au hasard (10 décembre 2026)** : 326 contrôles sur 336 tenaient. Les dix autres venaient de trois causes : deux documents dont l'ALTO écrit son numéro avec des zéros (`alto.081426`), refusés à tort par le SDK (corrigé) ; un document dont la pagination annonce `hasContent=false` alors que son OCR est servi (le SDK ne s'y fie plus seul) ; un fascicule dont l'ALTO d'une vue est refusé (403), ce qui ne dit rien de l'existence de l'OCR : le contrôle ne s'applique plus à un refus. Un document où un incident est survenu est désormais observé une seconde fois en fin de passage : 30 `info.json` avaient répondu 502, et répondaient quelques minutes plus tard.
 
 ## Ce que le banc ne dit pas
 

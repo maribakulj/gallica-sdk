@@ -99,6 +99,11 @@ def test_alto_never_uses_physical_image_number() -> None:
     assert page.scopes == (IdentityScope.DOCUMENT_NUMBER, IdentityScope.PART)
     assert alto_identity("alto.5738219", "00000011.tif", None, "bpt6k5738219s", 10).status is C
     assert alto_identity("alto.1", None, None, "bpt6k5738219s", 10).status is C
+    # Numbers padded with zeros, seen in December 2026 in two documents of the bench.
+    padded = alto_identity("alto.081426", "00000028.tif", "PAG_28", "bpt6k81426n", 28)
+    assert padded.status is P and IdentityScope.DOCUMENT_NUMBER in padded.scopes
+    assert alto_identity("alto.0264267", None, None, "bpt6k2642678", 2).status is P
+    assert alto_identity("alto.0814260", None, None, "bpt6k81426n", 28).status is C
     assert alto_identity(None, None, None, "bpt6k5738219s", 10).status is U
     # An ARK whose numeric part cannot be read: the document part is not compared.
     assert alto_identity("alto.1", "00000010.tif", None, "cb344551004", 10).status is P

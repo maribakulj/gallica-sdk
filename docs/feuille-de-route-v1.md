@@ -513,7 +513,7 @@ Une relecture complète du code, des concepts et de la documentation, menée ava
 | Un résultat de recherche ne gardait pas l'ARK du fascicule | `SearchRecord` | `tests/test_sru_records.py` |
 | « Vérifié » disait trop | la preuve dit sa portée : document, numéro, vue | `tests/test_identity.py` |
 | Réponses transformées avant d'être stockées | réponse reçue gardée à côté du dérivé | `tests/test_corpus_format.py::test_every_response_is_kept_as_received` |
-| L'absence d'OCR passait pour une panne | absence typée | `tests/test_corpus_format.py::test_a_document_without_ocr_is_complete_without_asking_for_it` |
+| L'absence d'OCR passait pour une panne | absence typée | `tests/test_corpus_format.py::test_a_document_without_ocr_is_complete_after_one_alto_request` |
 | Un export incomplet ne le disait pas | phrase de complétude, échecs et absences exportés | `tests/test_export.py::test_the_bag_says_what_is_not_in_it` |
 | `dc:rights` exporté comme mention de droits | droits du manifeste, séparés de la notice | `tests/test_export.py::test_rights_of_the_manifest` |
 | Césures coupées dans le texte de l'ALTO | `AltoPage.text()` | `tests/test_alto_format.py` |

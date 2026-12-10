@@ -294,7 +294,7 @@ open("f10.xml", "wb").write(alto.xml)
 - **Ordre de lecture.** Celui du fichier. Sur une page de presse, l'ordre des colonnes choisi par l'océrisation peut être faux ; les boîtes (`box`) permettent d'en reconstruire un autre.
 - **Confiance.** `confidence` (`WC`, de 0 à 1) et `mean_confidence` viennent du logiciel d'océrisation. Ce ne sont pas des taux d'exactitude, et deux logiciels ne les calculent pas de la même façon : ne comparez pas deux documents océrisés à des dates différentes sur cette base. La même réserve vaut pour `nqamoyen`, dont la BnF ne publie pas la définition.
 
-Un document sans OCR lève `GallicaNoOcrError`. `document.pagination().has_content` le dit d'avance : dans le banc documentaire de décembre 2026 (16 types de documents), il vaut `False` exactement pour ceux dont aucune vue n'a d'ALTO (images, cartes, manuscrits, partitions, microfilms, disques, imprimés non océrisés). Dans un document avec OCR, une vue sans texte (page blanche) a un ALTO valide, sans mot.
+Un document sans OCR lève `GallicaNoOcrError`. `document.pagination().has_content` l'annonce presque toujours : dans le banc documentaire de décembre 2026, il vaut `False` pour tous les documents sans ALTO (images, cartes, manuscrits, partitions, disques, microfilms et imprimés non océrisés), mais aussi pour un document dont l'ALTO est servi (`bpt6k426164t`). Un `False` ne prouve donc pas l'absence d'OCR ; demandez l'ALTO d'une vue pour en être sûr. Pour certains documents (enregistrements sonores, presse sous conditions d'utilisation particulières), la passerelle refuse l'ALTO : `GallicaAccessError` (403), parfois pour certaines vues seulement. Dans un document avec OCR, une vue sans texte (page blanche) a un ALTO valide, sans mot.
 
 ### IIIF info.json
 
