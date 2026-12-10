@@ -18,7 +18,6 @@ prints a JSON line with the duration and the peak resident memory.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import resource
 import sys
@@ -29,9 +28,11 @@ from pathlib import Path
 import httpx
 
 from gallica import Gallica, Transport
-from gallica.corpus import JOURNAL_NAME, Corpus, CorpusArtifactRecord, _relative_path
+from gallica.corpus import JOURNAL_NAME, Corpus, _relative_path
+from gallica.identity import IdentityEvidence, IdentityStatus
 from gallica.ids import noid_check_character
 from gallica.parsing import parse_oai_record
+from gallica.received import Fetched
 
 
 def _arks(count: int) -> list[str]:
@@ -52,9 +53,9 @@ def _pagination(views: int) -> bytes:
     ).encode()
 
 
-def _metadata(ark: str) -> bytes:
-    """``metadata.json`` as the SDK writes it, from a valid OAIRecord response."""
-    xml = (
+def _notice(ark: str) -> bytes:
+    """A valid OAIRecord response."""
+    return (
         "<results><notice><record><header>"
         f"<identifier>oai:bnf.fr:gallica/ark:/12148/{ark}</identifier>"
         "<datestamp>2018-04-26</datestamp></header><metadata>"
@@ -62,8 +63,19 @@ def _metadata(ark: str) -> bytes:
         'xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/">'
         f"<dc:identifier>https://gallica.bnf.fr/ark:/12148/{ark}</dc:identifier>"
         "</oai_dc:dc></metadata></record></notice></results>"
+    ).encode()
+
+
+def _fetched(content: bytes) -> Fetched[None]:
+    return Fetched(
+        value=None,
+        content=content,
+        url="https://openapi.bnf.fr/bench",
+        retrieved_at="2026-01-01T00:00:00Z",
+        headers={},
+        identity=IdentityEvidence(IdentityStatus.UNVERIFIABLE),
+        transformation="bench",
     )
-    return Corpus._metadata_json(parse_oai_record(xml, ark=ark))
 
 
 def _offline_gallica() -> Gallica:
@@ -80,38 +92,38 @@ def generate(root: Path, documents: int, views: int) -> None:
     with (root / JOURNAL_NAME).open("w", encoding="utf-8") as journal:
         root.mkdir(parents=True, exist_ok=True)
         for ark in corpus.arks:
-            requests = [
+            notice = _notice(ark)
+            metadata = Corpus._metadata_json(parse_oai_record(notice, ark=ark))
+            # Request, artifact, response as received.
+            stored = [
                 (
                     corpus._request(root, _relative_path(ark, "metadata"), ark=ark, kind="metadata"),
-                    _metadata(ark),
+                    metadata,
+                    notice,
                 ),
                 (
                     corpus._request(
                         root, _relative_path(ark, "pagination"), ark=ark, kind="pagination"
                     ),
                     pagination,
+                    pagination,
                 ),
             ]
-            requests += [
-                (corpus._page_request(root, ark, "text", view, 1000), f"vue {view}".encode())
+            stored += [
+                (
+                    corpus._page_request(root, ark, "text", view, 1000),
+                    f"vue {view}".encode(),
+                    f"vue {view}<br/>".encode(),
+                )
                 for view in range(1, views + 1)
             ]
-            for request, content in requests:
+            for request, content, received in stored:
+                record = Corpus._record(
+                    request, content, _fetched(received), run_id="bench", version="2018-04-26"
+                )
                 request.path.parent.mkdir(parents=True, exist_ok=True)
                 request.path.write_bytes(content)
-                record = CorpusArtifactRecord(
-                    kind=request.kind,
-                    path=request.relative_path,
-                    fingerprint=request.fingerprint,
-                    sha256=hashlib.sha256(content).hexdigest(),
-                    size=len(content),
-                    parameters=request.parameters,
-                    sdk_version="bench",
-                    ark=ark,
-                    source_url="https://openapi.bnf.fr/bench",
-                    media_type="text/plain",
-                    retrieved_at="2026-01-01T00:00:00Z",
-                )
+                (root / str(record.received_path)).write_bytes(received)
                 line = {"event": "stored", "ark": ark, "artifact": asdict(record)}
                 journal.write(json.dumps(line, sort_keys=True) + "\n")
 

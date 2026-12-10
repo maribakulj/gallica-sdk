@@ -22,16 +22,16 @@ def _requests(gallica: FakeGallica) -> list[str]:
 
 
 def test_revalidate_content_per_kind() -> None:
-    metadata = json.dumps({"raw_xml": oai_record("bpt6k1")}).encode()
+    metadata = oai_record("bpt6k1").encode()
     assert revalidate_content("metadata", metadata, "bpt6k1") is None
     assert revalidate_content("metadata", b"{}", "bpt6k1") is not None
-    other = json.dumps({"raw_xml": oai_record("bpt6k2")}).encode()
+    other = oai_record("bpt6k2").encode()
     assert str(revalidate_content("metadata", other, "bpt6k1")).startswith("GallicaIdentityError")
     assert revalidate_content("text", "é".encode(), "bpt6k1") is None
     assert revalidate_content("text", b"\xff\xfe", "bpt6k1") is not None
     assert revalidate_content("alto", fake_alto(2), "bpt6k1", 2) is None
     assert revalidate_content("alto", fake_alto(3), "bpt6k1", 2) == (
-        "the ALTO names another document or view"
+        "it names another document or view (fileName=00000003.tif, Page/@ID=PAG_00000003)"
     )
     assert revalidate_content("alto", b"<alto/>", "bpt6k1", 2) is not None
     assert revalidate_content("image", image_bytes(1, 500), "bpt6k1", 1) is None
@@ -39,9 +39,13 @@ def test_revalidate_content_per_kind() -> None:
     pagination = b"<livre><structure><nbVueImages>1</nbVueImages><idUPN>bpt6k2</idUPN></structure>"
     pagination += b"<pages><page><ordre>1</ordre></page></pages></livre>"
     assert revalidate_content("pagination", pagination, "bpt6k1") == (
-        "the pagination names another document"
+        "it names another document or view (idUPN=bpt6k2)"
     )
     assert revalidate_content("pagination", pagination, "bpt6k2") is None
+    manifest = b'{"id": "https://openapi.bnf.fr/ark:/12148/bpt6k2/manifest.json"}'
+    assert revalidate_content("iiif-manifest", manifest, "bpt6k2") is None
+    assert "bpt6k2" in str(revalidate_content("iiif-manifest", manifest, "bpt6k1"))
+    assert revalidate_content("iiif-manifest", b"[]", "bpt6k1") is not None
 
 
 def test_a_stored_file_the_validators_now_refuse_is_fetched_again(tmp_path: Path) -> None:
@@ -59,6 +63,8 @@ def test_a_stored_file_the_validators_now_refuse_is_fetched_again(tmp_path: Path
         if event.get("artifact", {}).get("path") == "documents/bpt6k1/pages/1/alto.xml":
             event["artifact"]["sha256"] = hashlib.sha256(refused).hexdigest()
             event["artifact"]["size"] = len(refused)
+            event["artifact"]["received_sha256"] = event["artifact"]["sha256"]
+            event["artifact"]["received_size"] = len(refused)
         patched.append(json.dumps(event))
     (tmp_path / JOURNAL_NAME).write_text("\n".join(patched) + "\n", encoding="utf-8")
     _requests(gallica)
@@ -92,7 +98,7 @@ def test_if_changed_reads_the_notice_and_fetches_a_changed_document_again(
         tmp_path, text=True, views=[1, 2], revalidate="if-changed"
     )
     assert _requests(gallica) == ["bpt6k1:metadata"]  # the notice only
-    assert same.items[0].temporal == "consistent"
+    assert same.items[0].temporal == "same-notice"
 
     gallica.datestamp = "2024-01-31"
     changed = _corpus(gallica, "bpt6k1").fetch(
@@ -104,15 +110,15 @@ def test_if_changed_reads_the_notice_and_fetches_a_changed_document_again(
         "bpt6k1:text:1",
         "bpt6k1:text:2",
     ]
-    assert changed.items[0].temporal == "consistent"
+    assert changed.items[0].temporal == "one-run"
     assert {record.version for record in changed.items[0].artifacts} == {"2024-01-31"}
-    assert corpus_status(tmp_path).documents[0].temporal == "consistent"
+    assert corpus_status(tmp_path).documents[0].temporal == "one-run"
 
 
 def test_temporal_status_across_runs(tmp_path: Path) -> None:
     gallica = FakeGallica()
     first = _corpus(gallica, "bpt6k1").fetch(tmp_path, text=True, views=[1])
-    assert first.items[0].temporal == "consistent"
+    assert first.items[0].temporal == "one-run"
     assert {record.version for record in first.items[0].artifacts} == {"2018-04-26"}
 
     # A later run that reuses the notice cannot tell which state view 2 belongs to.
@@ -126,10 +132,10 @@ def test_temporal_status_across_runs(tmp_path: Path) -> None:
     mixed = _corpus(gallica, "bpt6k1").fetch(tmp_path, metadata=True)
     assert mixed.items[0].artifacts[0].version == "2024-01-31"
     _corpus(gallica, "bpt6k1").fetch(tmp_path, text=True, views=[3])
-    assert temporal_status([("a", "x"), ("b", "y")]) == "mixed"
-    assert temporal_status([("a", "x"), ("b", "x")]) == "consistent"
+    assert temporal_status([("a", "x"), ("b", "y")]) == "notice-changed"
+    assert temporal_status([("a", "x"), ("b", "x")]) == "same-notice"
     assert temporal_status([("a", None), ("b", "x")]) == "unknown"
-    assert temporal_status([("a", None), ("a", None)]) == "consistent"
+    assert temporal_status([("a", None), ("a", None)]) == "one-run"
 
 
 def test_freshness_arguments_are_checked(tmp_path: Path) -> None:

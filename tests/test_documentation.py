@@ -77,3 +77,16 @@ def test_notebooks_are_linked_from_readme() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     for relative_path in EXPECTED_NOTEBOOKS:
         assert relative_path in readme, relative_path
+
+
+def test_public_api_page_names_every_public_name() -> None:
+    import gallica
+
+    page = (ROOT / "docs" / "public-api.md").read_text(encoding="utf-8")
+    missing = [
+        name
+        for name in gallica.__all__
+        if f"`{name}`" not in page
+        and not (isinstance(getattr(gallica, name), type) and issubclass(getattr(gallica, name), Exception))
+    ]
+    assert missing == []

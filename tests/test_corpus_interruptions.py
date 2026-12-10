@@ -86,12 +86,12 @@ def _faulty(
             path.with_name(f".{path.name}.dead.tmp").write_bytes(content[: int(len(content) * cut)])
         raise Killed
 
-    def append(path: Path, payload: dict[str, object]) -> None:
+    def append(path: Path, payload: dict[str, object], *, sync: bool = True) -> None:
         if not due():
-            REAL_APPEND(path, payload)
+            REAL_APPEND(path, payload, sync=sync)
             return
         if mode == "after":
-            REAL_APPEND(path, payload)
+            REAL_APPEND(path, payload, sync=sync)
         elif mode == "during":
             with tempfile.TemporaryDirectory() as scratch:
                 full = Path(scratch) / "line"
@@ -106,10 +106,10 @@ def _faulty(
 
 @settings(max_examples=500, deadline=None)
 @given(
-    crash_at=st.integers(min_value=0, max_value=16),
+    crash_at=st.integers(min_value=0, max_value=20),
     mode=st.sampled_from(["before", "during", "after"]),
     cut=st.floats(min_value=0.0, max_value=1.0, allow_nan=False),
-    second_crash=st.integers(min_value=0, max_value=16) | st.none(),
+    second_crash=st.integers(min_value=0, max_value=20) | st.none(),
 )
 def test_resume_after_any_crash(
     crash_at: int, mode: str, cut: float, second_crash: int | None
@@ -164,14 +164,14 @@ def test_crash_points_cover_every_primitive_call() -> None:
         calls.append("write")
         REAL_WRITE(path, content)
 
-    def append(path: Path, payload: dict[str, object]) -> None:
+    def append(path: Path, payload: dict[str, object], *, sync: bool = True) -> None:
         calls.append("append")
-        REAL_APPEND(path, payload)
+        REAL_APPEND(path, payload, sync=sync)
 
     with tempfile.TemporaryDirectory() as directory, pytest.MonkeyPatch.context() as patch:
         patch.setattr(corpus_module, "_write_atomic", write)
         patch.setattr(corpus_module, "_append_line", append)
         _gallica(Replay()).corpus([ARK]).fetch(Path(directory) / "corpus", **FETCH)
-    # The strategy draws crash points 0..16: every call of a run is a possible crash point.
-    assert len(calls) <= 17, calls
+    # The strategy draws crash points 0..20: every call of a run is a possible crash point.
+    assert len(calls) <= 21, calls
     assert {"write", "append"} == set(calls)

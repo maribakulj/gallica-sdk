@@ -14,7 +14,10 @@ from fake_images import jpeg
 from gallica import Gallica, Transport
 from gallica.corpus import JOURNAL_NAME, MANIFEST_NAME, Corpus, CorpusLockedError, _directory_lock
 from gallica.exceptions import GallicaNotFoundError, GallicaResponseError, GallicaServerError
-from gallica.models import DocumentMetadata, DublinCoreRecord, Pagination
+from gallica.identity import IdentityEvidence, IdentityStatus
+from gallica.models import DocumentMetadata, Pagination
+from gallica.parsing import parse_oai_record, parse_pagination
+from gallica.received import Fetched
 from gallica.routes import Routes
 
 T = TypeVar("T")
@@ -54,16 +57,17 @@ class FakePage:
         self.document = document
         self.number = number
 
-    def text(self) -> str:
-        return self.document.serve(f"text:{self.number}", f"Texte de la vue {self.number}")
+    def fetch_text(self) -> Fetched[str]:
+        text = f"Texte de la vue {self.number}"
+        return self.document.serve(f"text:{self.number}", text, f"{text}<br/>".encode())
 
-    def alto(self) -> bytes:
-        return self.document.serve(f"alto:{self.number}", fake_alto(self.number))
+    def fetch_alto(self) -> Fetched[bytes]:
+        content = fake_alto(self.number)
+        return self.document.serve(f"alto:{self.number}", content, content)
 
-    def image(self, *, width: int = 1000, fmt: str = "jpg") -> bytes:
-        return self.document.serve(
-            f"image:{self.number}:{width}", image_bytes(self.number, width)
-        )
+    def fetch_image(self, *, width: int = 1000, fmt: str = "jpg") -> Fetched[bytes]:
+        content = image_bytes(self.number, width)
+        return self.document.serve(f"image:{self.number}:{width}", content, content)
 
 
 class FakeDocument:
@@ -71,30 +75,34 @@ class FakeDocument:
         self.gallica = gallica
         self.ark = ark
 
-    def serve(self, what: str, value: T) -> T:
+    def serve(self, what: str, value: T, content: bytes) -> Fetched[T]:
         key = f"{self.ark}:{what}"
         self.gallica.calls.append(key)
         failure = self.gallica.failures.get(key)
         if failure is not None:
             raise failure
-        return value
-
-    def metadata(self) -> DocumentMetadata:
-        return self.serve(
-            "metadata",
-            DocumentMetadata(
-                ark=self.ark,
-                record=DublinCoreRecord(fields={"title": (f"Titre {self.ark}",)}),
-                indexing_mode="OCR",
-                ocr_quality=95.0,
-                raw_xml=oai_record(self.ark, self.gallica.datestamp),
-            ),
+        return Fetched(
+            value=value,
+            content=content,
+            url=f"https://openapi.bnf.fr/{key}",
+            retrieved_at="2026-12-10T10:00:00Z",
+            headers={},
+            identity=IdentityEvidence(IdentityStatus.UNVERIFIABLE),
+            transformation="plain-text" if what.startswith("text") else None,
         )
 
-    def pagination(self) -> Pagination:
-        from gallica.parsing import parse_pagination
+    def fetch_metadata(self) -> Fetched[DocumentMetadata]:
+        xml = oai_record(self.ark, self.gallica.datestamp)
+        return self.serve("metadata", parse_oai_record(xml, ark=self.ark), xml.encode())
 
-        return self.serve("pagination", parse_pagination(PAGINATION_XML))
+    def fetch_iiif_manifest(self) -> Fetched[None]:
+        manifest = {"id": f"https://openapi.bnf.fr/ark:/12148/{self.ark}/manifest.json"}
+        return self.serve("iiif-manifest", None, json.dumps(manifest).encode())
+
+    def fetch_pagination(self) -> Fetched[Pagination]:
+        return self.serve(
+            "pagination", parse_pagination(PAGINATION_XML), PAGINATION_XML.encode()
+        )
 
     def page(self, number: int) -> FakePage:
         return FakePage(self, number)
@@ -102,6 +110,7 @@ class FakeDocument:
 
 class FakeGallica:
     routes = Routes()
+    strict = False
 
     def __init__(self) -> None:
         self.calls: list[str] = []
@@ -110,6 +119,9 @@ class FakeGallica:
 
     def document(self, ark: str) -> FakeDocument:
         return FakeDocument(self, ark)
+
+    def _policy(self) -> dict[str, object]:
+        return {"intervals": {}}
 
 
 def _corpus(gallica: FakeGallica, *arks: str) -> Corpus:
@@ -139,7 +151,8 @@ def test_fetch_writes_files_journal_and_manifest(tmp_path: Path) -> None:
     document = tmp_path / "documents" / "bpt6k1"
     assert item.status == "success"
     assert json.loads((document / "metadata.json").read_text(encoding="utf-8"))["fields"] == {
-        "title": ["Titre bpt6k1"]
+        "identifier": ["https://gallica.bnf.fr/ark:/12148/bpt6k1"],
+        "title": ["Titre bpt6k1"],
     }
     assert (document / "pages" / "2" / "text.txt").read_text(encoding="utf-8") == "Texte de la vue 2"
     assert (document / "pages" / "2" / "alto.xml").read_bytes() == fake_alto(2)
@@ -148,7 +161,7 @@ def test_fetch_writes_files_journal_and_manifest(tmp_path: Path) -> None:
     summary = json.loads((tmp_path / MANIFEST_NAME).read_text(encoding="utf-8"))
     assert summary["text_paths"] == ["documents/bpt6k1/pages/2/text.txt"]
     assert summary["metadata_path"] == "documents/bpt6k1/metadata.json"
-    assert summary["_manifest_version"] == 4
+    assert summary["_manifest_version"] == 5
     assert summary["status"] == "success"
     assert report.journal_path == str(tmp_path / JOURNAL_NAME)
     # Every line of the run carries its identifiers.
@@ -163,11 +176,8 @@ def test_records_describe_provenance(tmp_path: Path) -> None:
     )
 
     _pagination, text, image = report.items[0].artifacts
-    assert text.source_url == (
-        "https://openapi.bnf.fr/texte/brut/gallica/1.0.0/ark:/12148/bpt6k1/f3.texteBrut"
-    )
+    assert text.source_url == "https://openapi.bnf.fr/bpt6k1:text:3"
     assert text.media_type == "text/plain; charset=utf-8"
-    assert image.source_url.endswith("/ark:/12148/bpt6k1/f3/full/600,/0/default.jpg")
     assert image.media_type == "image/jpeg"
     assert image.retrieved_at.endswith("Z")
     assert image.ark == "bpt6k1"

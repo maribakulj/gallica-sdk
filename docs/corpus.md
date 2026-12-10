@@ -16,13 +16,27 @@ with Gallica() as g:
 
 Les ARK sont normalisés et dédupliqués ; l'ordre de première apparition est conservé.
 
+Un corpus peut aussi partir d'une recherche, et garde alors la trace de la façon dont la liste a été obtenue :
+
+```python
+with Gallica() as g:
+    walk = g.search_all('dc.title all "Etretat"', collapsing=False)
+    corpus = g.corpus(walk)          # lit toute la recherche
+    corpus.selection["search"]       # requête, dates, totaux, statut du parcours
+    corpus.selection["without_ark"]  # notices de partenaires, laissées de côté
+```
+
+`g.corpus(results)` prend de même une page de `g.search()`. Cette sélection est inscrite dans `runs.jsonl` à chaque exécution et relue par `Corpus.status(…).selection`.
+
 ## Métadonnées
 
 ```python
 report = corpus.fetch("./corpus")  # metadata=True par défaut
 ```
 
-`documents/<ark>/metadata.json` contient les champs Dublin Core, `indexing_mode`, `ocr_quality` et la réponse XML d'origine (`raw_xml`).
+`documents/<ark>/metadata.json` contient les champs Dublin Core et les autres données de la notice (`datestamp`, `document_type`, `ocr_quality`…). La réponse d'origine est à côté, dans `oai_record.xml`.
+
+**Droits.** La notice ne donne qu'un texte libre (`dc:rights`, « domaine public »). La déclaration de droits normalisée et la mention à afficher sont dans le manifeste IIIF : demandez-le avec `iiif_manifest=True` (`documents/<ark>/iiif_manifest.json`) pour tout corpus destiné à être redistribué. Ce service n'accepte que 5 requêtes par minute : compter environ 13 s par document.
 
 ## Texte, ALTO et images
 
@@ -40,15 +54,28 @@ report = corpus.fetch(
 ```
 
 ```text
-documents/<ark>/metadata.json
-documents/<ark>/pagination.xml
-documents/<ark>/pages/1/text.txt
-documents/<ark>/pages/1/alto.xml
-documents/<ark>/pages/1/image-1000.jpg
+documents/<ark>/oai_record.xml              la notice, telle que reçue
+documents/<ark>/metadata.json               ce que le SDK y lit
+documents/<ark>/pagination.xml              telle que reçue
+documents/<ark>/pages/1/text.txt            texte simple UTF-8
+documents/<ark>/pages/1/text.received.txt   la réponse du service
+documents/<ark>/pages/1/alto.xml            déclaration d'encodage corrigée
+documents/<ark>/pages/1/alto.received.xml   la réponse du service, si elle diffère
+documents/<ark>/pages/1/image-1000.jpg      telle que reçue
 ...
 ```
 
-- Le texte est récupéré vue par vue (service texte brut par vue), en texte simple UTF-8. Une vue sans texte donne un fichier vide.
+### La réponse d'origine
+
+Quand le SDK change ce qu'il a reçu (sauts de ligne du texte brut, déclaration d'encodage fausse de l'ALTO, lecture de la notice), il garde la réponse à côté du résultat, octet pour octet, avec sa propre empreinte. Quand il ne change rien, le fichier est la réponse elle-même. Le journal dit pour chaque artefact où est la réponse (`received_path`, `received_sha256`), ce qui a été fait (`transformation`), quelle adresse a répondu (`source_url`), quand (`retrieved_at`) et ce que la réponse nomme (`identity`, `identity_scopes`, voir [`identite.md`](identite.md)). On peut donc prouver ce que Gallica servait, ou refaire la transformation avec une autre version du SDK.
+
+### Absent, vide ou en échec
+
+- **Document sans OCR** : sa pagination le dit (`hasContent=false`). Le texte et l'ALTO sont notés absents (`item.absences`, `CorpusAbsence`), sans requête, et le document est complet.
+- **Vue sans texte** dans un document océrisé (page blanche, planche) : `text.txt` est un fichier vide, d'issue `empty`.
+- **Échec** : la réponse n'a pas pu être obtenue ou a été refusée (`item.failure_details`). Le type d'erreur distingue un document inexistant (`GallicaNotFoundError`), retiré (`GallicaGoneError`), à accès restreint (`GallicaAccessError`) ou une panne (`GallicaServerError`). Une erreur 500 sur l'ALTO d'un document océrisé est une panne : `retryable`.
+
+- Le texte est récupéré vue par vue (service texte brut par vue).
 - Avant les pages d'un document, sa pagination est téléchargée et conservée (`documents/<ark>/pagination.xml`, une requête par document). Une vue demandée qui n'y figure pas est enregistrée comme échec `ViewNotFound`, sans requête : le service renverrait sinon un texte vide, comme pour une vue sans texte. Si la pagination elle-même échoue, aucune page de ce document n'est demandée : seul l'échec de la pagination figure dans le rapport (avec son `retryable`), et une reprise refait la pagination puis les pages.
 - Les images sont rangées par largeur (`image-<largeur>.jpg`) : demander une autre largeur ajoute un fichier sans écraser le précédent.
 - Coût d'une première exécution, par document : 1 requête pour la notice (`metadata=True`), 1 pour la pagination (dès que texte, ALTO ou images sont demandés), puis 1 par vue existante et par type d'artefact. Par exemple, l'ALTO et l'image de 2 vues : 1 + 1 + 2 × 2 = 6 requêtes. Une reprise qui trouve tout sur le disque n'en fait aucune (`report.skipped`).
@@ -60,7 +87,7 @@ documents/<ark>/pages/1/image-1000.jpg
 Avec `resume=True` (par défaut), un fichier déjà présent est réutilisé sans requête seulement si :
 
 - son enregistrement dans le journal porte le même type, le même ARK et les mêmes paramètres ;
-- sa taille et son SHA-256 n'ont pas changé ;
+- sa taille et son SHA-256 n'ont pas changé, ni ceux de la réponse d'origine ;
 - les validateurs de la version courante du SDK l'acceptent encore : notice OAI de cet ARK, pagination qui ne nomme pas un autre document, texte en UTF-8, ALTO de ce document et de cette vue, JPEG complet. Un fichier qu'ils refusent (par exemple après la correction d'un validateur) est téléchargé à nouveau, et le journal le dit (`"event": "rejected"`, avec la raison).
 
 Un fichier absent, modifié ou tronqué est téléchargé à nouveau. `resume=False` télécharge tout.
@@ -72,15 +99,16 @@ Une copie peut être intègre et dépassée : Gallica peut ré-océriser un docu
 - `max_age=timedelta(days=30)` refuse les fichiers récupérés il y a plus longtemps ;
 - `revalidate="if-changed"` relit la notice de chaque document (une requête par document) et compare son `datestamp` OAI à celui de la notice stockée : s'il a changé, tout le document est téléchargé à nouveau ; sinon, les autres fichiers sont réutilisés.
 
-### Cohérence temporelle
+### Ce que prouvent les dates
 
 Chaque artefact stocké garde le `datestamp` de la notice lue par son exécution (`version`, `None` si l'exécution n'a pas lu la notice). Chaque document reçoit un statut `temporal` dans le rapport, le manifest et `Corpus.status` :
 
-- `consistent` : tous ses artefacts viennent d'une seule exécution, ou d'exécutions qui ont lu le même `datestamp` (toujours le cas avec `revalidate="if-changed"`) ;
-- `mixed` : ils viennent d'exécutions qui ont lu des `datestamp` différents : le document a changé entre-temps, et le corpus mêle deux états ;
+- `one-run` : tous ses artefacts viennent d'une seule exécution ;
+- `same-notice` : ils viennent de plusieurs exécutions qui ont lu le même `datestamp` (toujours le cas, au moins, avec `revalidate="if-changed"`) ;
+- `notice-changed` : ils viennent d'exécutions qui ont lu des `datestamp` différents : la notice a changé entre-temps, et le corpus mêle deux états ;
 - `unknown` : ils viennent de plusieurs exécutions dont l'une n'a pas lu la notice.
 
-Le `datestamp` dit quand la notice a changé ; la BnF ne publie pas d'indice plus fin (la pagination ne porte ni `ETag` ni `Last-Modified`, voir quotas.md). Une ré-océrisation sans changement de notice n'est donc pas détectée.
+Le `datestamp` dit quand la notice a changé ; la BnF ne publie pas d'indice plus fin (la pagination ne porte ni `ETag` ni `Last-Modified`, voir quotas.md). Aucun de ces statuts ne prouve donc que l'OCR ou les images n'ont pas changé : une ré-océrisation sans changement de notice n'est pas détectée.
 
 Chaque fichier est écrit dans un fichier temporaire du même dossier, synchronisé sur le disque (`fsync`), puis renommé : un fichier final n'est jamais partiel. Il est inscrit au journal avant que la requête suivante parte. Une interruption (coupure, `Ctrl-C`, erreur locale) ne fait donc perdre que l'artefact en cours ; l'exécution suivante reprend là où la précédente s'est arrêtée.
 
@@ -106,7 +134,7 @@ La reprise est éprouvée par un test de propriétés (`tests/test_corpus_interr
 
 ## Journal
 
-`artifacts.jsonl` est le journal sur lequel repose la reprise. Chaque ligne décrit un artefact stocké (`"event": "stored"`) ou un échec (`"event": "failed"`) :
+`artifacts.jsonl` est le journal sur lequel repose la reprise. Chaque ligne décrit un artefact stocké (`"event": "stored"`), ce que le document n'a pas (`"event": "absent"`) ou un échec (`"event": "failed"`) :
 
 ```json
 {
@@ -124,18 +152,29 @@ La reprise est éprouvée par un test de propriétés (`tests/test_corpus_interr
     "retrieved_at": "2026-12-05T10:00:00Z",
     "ark": "bpt6k5738219s",
     "sdk_version": "1.0.0",
-    "run_id": "0193a6f0-5c1e-7d2a-9b41-6c3e8f0a2d17"
+    "run_id": "0193a6f0-5c1e-7d2a-9b41-6c3e8f0a2d17",
+    "version": "2018-04-26",
+    "outcome": "stored",
+    "received_path": "documents/bpt6k5738219s/pages/1/image-1000.jpg",
+    "received_sha256": "…",
+    "received_size": 123456,
+    "transformation": null,
+    "identity": "unverifiable",
+    "identity_scopes": [],
+    "encoding": null,
+    "encoding_declared": null,
+    "headers": {"content-type": "image/jpeg"}
   }
 }
 ```
 
-Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse exacte interrogée.
+Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse qui a répondu.
 
 ## Exécutions et plan
 
-Chaque appel de `fetch` (ou de `fetch_iter`) est une **exécution** : elle reçoit un `run_id` (UUID version 7, donc classé par date) que portent toutes les lignes qu'elle écrit, dans le journal comme dans le manifest. Elle exécute un **plan** : la passerelle, les documents, les artefacts, les vues et la largeur des images demandés. `plan_id` est le SHA-256 du plan en JSON canonique : deux exécutions de même `plan_id` ont demandé la même chose, par exemple une reprise.
+Chaque appel de `fetch` (ou de `fetch_iter`) est une **exécution** : elle reçoit un `run_id` (UUID version 7, donc classé par date) que portent toutes les lignes qu'elle écrit, dans le journal comme dans le manifest. Elle exécute un **plan** : la passerelle, les documents, les artefacts, les vues, la largeur des images et le mode strict demandés. `plan_id` est le SHA-256 du plan en JSON canonique : deux exécutions de même `plan_id` ont demandé la même chose, par exemple une reprise.
 
-`runs.jsonl` reçoit une ligne au début de chaque exécution (`"event": "started"`, avec le plan entier et la version du SDK) et une ligne à sa fin (`"event": "finished"`, avec le nombre de documents traités). Une exécution sans ligne de fin a été interrompue.
+`runs.jsonl` reçoit une ligne au début de chaque exécution (`"event": "started"`, avec le plan entier, la sélection, l'espacement des requêtes appliqué et la version du SDK) et une ligne à sa fin (`"event": "finished"`, avec le nombre de documents traités). Une exécution sans ligne de fin a été interrompue.
 
 ```python
 run = corpus.fetch_iter("corpus", text=True, views="all")
@@ -150,14 +189,15 @@ for item in run:
 
 ```python
 status = Corpus.status("corpus", verify=True)
-status.complete                  # tout ce qui est attendu est stocké
+status.complete                  # tout ce qui existe est stocké
+status.count("absent")           # ce que les documents n'ont pas
 status.count("failed")           # derniers essais en échec
 for document in status.documents:
     for artifact in document.artifacts:
         artifact.path, artifact.state, artifact.error_type, artifact.retryable
 ```
 
-Chaque artefact attendu est dans l'un de quatre états : `stored` (fichier présent, de la taille enregistrée ; avec `verify=True`, de la même empreinte SHA-256), `failed` (le dernier essai a échoué ; `error_type` et `retryable` disent pourquoi), `damaged` (enregistré, mais le fichier manque ou a changé) ou `missing` (jamais tenté, par exemple après une interruption). Les artefacts de page sont attendus pour les vues que contient la pagination stockée ; une vue demandée qui n'existe pas apparaît en `failed` (`ViewNotFound`). En ligne de commande : `gallica corpus-status corpus --verify`.
+Chaque artefact attendu est dans l'un de six états : `stored` (fichier et réponse d'origine présents, de la taille enregistrée ; avec `verify=True`, de la même empreinte SHA-256), `empty` (de même, mais sans contenu), `absent` (le document n'a pas d'OCR), `failed` (le dernier essai a échoué ; `error_type` et `retryable` disent pourquoi), `damaged` (enregistré, mais le fichier manque ou a changé) ou `missing` (jamais tenté, par exemple après une interruption). Les artefacts de page sont attendus pour les vues que contient la pagination stockée ; une vue demandée qui n'existe pas apparaît en `failed` (`ViewNotFound`). En ligne de commande : `gallica corpus-status corpus --verify`.
 
 ## Manifest
 
@@ -183,7 +223,7 @@ report.run_id      # l'exécution, et le plan qu'elle a suivi
 report.plan_id
 ```
 
-`CorpusItemResult` : `ark`, `status`, `metadata_path`, `text_paths`, `alto_paths`, `image_paths`, `artifacts` (des `CorpusArtifactRecord`), `failure_details` (des `CorpusArtifactFailure`), `error`.
+`CorpusItemResult` : `ark`, `status`, `metadata_path`, `iiif_manifest_path`, `text_paths`, `alto_paths`, `image_paths`, `artifacts` (des `CorpusArtifactRecord`), `absences` (des `CorpusAbsence`), `failure_details` (des `CorpusArtifactFailure`), `error`.
 
 ## Exports : BagIt et RO-Crate, CSV
 

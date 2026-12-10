@@ -26,9 +26,11 @@ Adding things is compatible: new methods, new optional keyword arguments, new da
 | Group | Names |
 |---|---|
 | Client and handles | `Gallica`, `Document`, `Page`, `Periodical`, `Corpus` |
-| Search models | `SearchResults`, `DublinCoreRecord`, `Categories`, `CategoryValue`, `CATEGORY_CQL_FIELDS` |
-| Document models | `DocumentMetadata`, `Pagination`, `PaginationPage`, `TocDocument`, `ContentSearchResults`, `ContentSearchItem`, `ContentSearchMatch`, `IIIFPresentationManifest`, `IIIFImageInfo` |
-| Corpus | `CorpusReport`, `CorpusItemResult`, `CorpusArtifactRecord`, `CorpusArtifactFailure`, `CorpusLockedError` |
+| Search models | `SearchResults`, `SearchRecord`, `SearchWalk`, `SearchReport`, `SearchStatus`, `DublinCoreRecord`, `Categories`, `CategoryValue`, `CATEGORY_CQL_FIELDS` |
+| Document models | `DocumentMetadata`, `Pagination`, `PaginationPage`, `TocDocument`, `ContentSearchResults`, `ContentSearchItem`, `ContentSearchMatch`, `IIIFPresentationManifest`, `IIIFCanvas`, `Rights`, `IIIFImageInfo`, `ResourceRef` |
+| Responses and identity | `Fetched`, `IdentityEvidence`, `IdentityStatus`, `IdentityScope` |
+| Geometry and citation | `Evidence`, `Region`, `CoordinateSpace` |
+| Corpus | `CorpusRun`, `CorpusReport`, `CorpusItemResult`, `CorpusArtifactRecord`, `CorpusAbsence`, `CorpusArtifactFailure`, `CorpusStatusReport`, `CorpusDocumentStatus`, `CorpusArtifactState`, `CorpusLockedError` |
 | Errors | `GallicaError` and its subclasses listed in [`errors.md`](errors.md) |
 | Network | `Transport`, `RateLimiter`, `shared_rate_limiter`, `DEFAULT_INTERVALS` |
 | Description | `capabilities`, `CapabilitySpec`, `__version__` |
@@ -37,7 +39,7 @@ Adding things is compatible: new methods, new optional keyword arguments, new da
 
 ## Design rules kept stable
 
-- Network work happens only when a data method is called; `Gallica.document()`, `Document.page()`, `Gallica.periodical()` and `Gallica.corpus()` make no request.
+- Network work happens only when a data method is called; `Gallica.document()`, `Document.page()`, `Gallica.periodical()` and `Gallica.corpus()` make no request, except `Gallica.corpus(search_all(...))`, which reads the whole search.
 - Options after the first argument are keyword-only (`search(query, maximum_records=...)`, `page.image(width=...)`, `corpus.fetch(output, text=True, ...)`).
 - View numbers start at 1.
 - Results are frozen dataclasses; XML-based models keep `raw_xml`, JSON-based models keep `raw_json`, and `TocDocument` keeps `raw` because its payload may be HTML or TEI.
