@@ -89,7 +89,7 @@ def decode_text(content: bytes, content_type: str | None) -> DecodedText:
             raise TextFormatError(f"unknown charset {charset!r}") from exc
         except UnicodeDecodeError as exc:
             raise TextFormatError(f"text is not valid {charset}") from exc
-    for encoding in ("utf-8", "cp1252", "iso-8859-1"):
+    for encoding in ("utf-8", "windows-1252", "iso-8859-1"):
         try:
             return DecodedText(content.decode(encoding), encoding, False)
         except UnicodeDecodeError:

@@ -258,7 +258,9 @@ alto_xml = page.alto()        # service OCR (RequestDigitalElement)
 iiif_alto = page.iiif_alto()  # ALTO publié avec le manifeste IIIF
 ```
 
-Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue sans ALTO, ou qui n'existe pas, lève `GallicaServerError` (HTTP 500, non `retryable`) ; vérifiez le numéro avec `page_count()`. La passerelle ne distingue pas ce cas d'une panne : le corps est le message générique avec une `reference`. C'est le cas de toutes les vues des documents sans OCR (images, cartes, manuscrits, partitions, microfilms) observés par le banc documentaire en décembre 2026.
+Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue qui n'existe pas lève `GallicaNotFoundError`.
+
+Un document sans OCR lève `GallicaNoOcrError`. `document.pagination().has_content` le dit d'avance : dans le banc documentaire de décembre 2026 (16 types de documents), il vaut `False` exactement pour ceux dont aucune vue n'a d'ALTO (images, cartes, manuscrits, partitions, microfilms, disques, imprimés non océrisés). Dans un document avec OCR, une vue sans texte (page blanche) a un ALTO valide, sans mot.
 
 ### IIIF info.json
 

@@ -93,7 +93,7 @@ Après une erreur de connexion (DNS, TLS, coupure, délai dépassé) ou une rép
 - `Corpus.fetch()` travaille pendant des heures : il attend la fin d'une pause, jusqu'à `max_pause` (une heure par défaut), puis redemande le même fichier. Au-delà, il s'arrête avec `GallicaRateLimitError` sans marquer le reste en échec ; le même appel reprend plus tard.
 - Une pause dure au plus un jour, même si `Retry-After` en demande davantage ; une valeur illisible est ignorée.
 - Une redirection n'est suivie que vers la même ressource sur la même passerelle, et compte comme une requête pour l'espacement.
-- Une réponse 500 de la passerelle n'est pas réessayée : elle signale une vue absente ou une requête invalide, et ne change pas en réessayant.
+- Une réponse 500 de la passerelle n'est pas réessayée : elle signale une requête invalide ou un document sans OCR, et ne change pas en réessayant.
 
 ```python
 transport = Transport(timeout=30, retries=5, max_retry_wait=120)

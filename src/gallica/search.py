@@ -88,7 +88,6 @@ class SearchWalk(Iterator[SearchRecord]):
         collapsing: bool | None,
         limit: int | None,
         page_size: int,
-        strict: bool = False,
         start_record: int = 1,
     ) -> None:
         self._fetch = fetch
@@ -96,7 +95,6 @@ class SearchWalk(Iterator[SearchRecord]):
         self._collapsing = collapsing
         self._limit = limit
         self._page_size = page_size
-        self._strict = strict
         self._first = start_record
         self._start_record = start_record
         self._started_at: str | None = None
@@ -226,9 +224,4 @@ class SearchWalk(Iterator[SearchRecord]):
             self._finish(SearchStatus.COMPLETE, total, ())
             return
         anomaly = f"total changed from {announced} to {total} by the end of the walk"
-        if self._strict:
-            self._finish(SearchStatus.INCOMPLETE, total, (anomaly,))
-            raise GallicaIncompleteResultsError(
-                f"SRU {anomaly} (strict mode)", expected=total, received=self._received
-            )
         self._finish(SearchStatus.COMPLETE_WITH_DRIFT, total, (anomaly,))

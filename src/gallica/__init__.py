@@ -23,6 +23,7 @@ from .exceptions import (
     GallicaHTTPError,
     GallicaIdentityError,
     GallicaIncompleteResultsError,
+    GallicaNoOcrError,
     GallicaNotFoundError,
     GallicaQueryError,
     GallicaRateLimitError,
@@ -32,6 +33,7 @@ from .exceptions import (
 )
 from .formats.iiif import IIIFCanvas, Rights
 from .geometry import CoordinateSpace, Evidence, GeometryError, Region
+from .identity import IdentityEvidence, IdentityScope, IdentityStatus
 from .ids import ResourceRef
 from .models import (
     CATEGORY_CQL_FIELDS,
@@ -51,6 +53,7 @@ from .models import (
     TocDocument,
 )
 from .periodical import Periodical
+from .received import Fetched
 from .search import SearchReport, SearchStatus, SearchWalk
 from .transport import DEFAULT_INTERVALS, RateLimiter, Transport, shared_rate_limiter
 
@@ -78,6 +81,7 @@ __all__ = [
     "DocumentMetadata",
     "DublinCoreRecord",
     "Evidence",
+    "Fetched",
     "Gallica",
     "GallicaAccessError",
     "GallicaBlockedError",
@@ -87,6 +91,7 @@ __all__ = [
     "GallicaHTTPError",
     "GallicaIdentityError",
     "GallicaIncompleteResultsError",
+    "GallicaNoOcrError",
     "GallicaNotFoundError",
     "GallicaQueryError",
     "GallicaRateLimitError",
@@ -97,6 +102,9 @@ __all__ = [
     "IIIFCanvas",
     "IIIFImageInfo",
     "IIIFPresentationManifest",
+    "IdentityEvidence",
+    "IdentityScope",
+    "IdentityStatus",
     "Page",
     "Pagination",
     "PaginationPage",

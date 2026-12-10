@@ -118,7 +118,7 @@ def test_observe_a_document_on_real_responses() -> None:
     assert artifacts["pagination"]["identity"] == "verified"
     assert artifacts["toc"]["issue"] == "ok" and artifacts["toc"]["format"] == "tei"
     assert artifacts["text:10"] == {"issue": "ok", "identity": None}
-    assert artifacts["alto:10"]["identity"] == "verified" and artifacts["alto:10"]["words"] > 0
+    assert artifacts["alto:10"]["identity"] == "partial" and artifacts["alto:10"]["words"] > 0
     assert artifacts["info:10"]["identity"] == "verified"
     assert artifacts["info:10"]["size_matches_pagination"] is True
     # No manifest of this document was captured: the replay answers 599.

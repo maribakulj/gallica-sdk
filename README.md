@@ -105,6 +105,9 @@ Gallica.categories(query) -> Categories
 Document.page(number) -> Page
 Document.metadata() -> DocumentMetadata
 Document.pagination() -> Pagination
+Document.fetch_metadata() -> Fetched[DocumentMetadata]
+Document.fetch_pagination() -> Fetched[Pagination]
+Document.fetch_iiif_manifest() -> Fetched[IIIFPresentationManifest]
 Document.page_count() -> int
 Document.toc() -> TocDocument
 Document.text() -> str
@@ -113,6 +116,9 @@ Document.search_text_all(query, *, page=None, limit=None) -> Iterator[ContentSea
 Document.iiif_manifest() -> IIIFPresentationManifest
 Page.text() -> str
 Page.alto() -> bytes
+Page.fetch_text() -> Fetched[str]
+Page.fetch_alto() -> Fetched[bytes]
+Page.fetch_image(*, width=1000, fmt='jpg') -> Fetched[bytes]
 Page.iiif_alto() -> bytes
 Page.evidence(query) -> tuple[Evidence, ...]
 Page.iiif_info() -> IIIFImageInfo

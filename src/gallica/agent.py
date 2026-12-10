@@ -96,6 +96,22 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
         (_PAGINATION,), ("view numbers start at 1",),
     ),
     (
+        "document_fetch_metadata", "Document.fetch_metadata",
+        "Document.metadata with the response it comes from.", (_OAI_RECORD,),
+        ("returns a Fetched: value, content as received, url, retrieved_at, identity",),
+    ),
+    (
+        "document_fetch_pagination", "Document.fetch_pagination",
+        "Document.pagination with the response it comes from.", (_PAGINATION,),
+        ("returns a Fetched: value, content as received, url, retrieved_at, identity",),
+    ),
+    (
+        "document_fetch_iiif_manifest", "Document.fetch_iiif_manifest",
+        "Document.iiif_manifest with the response it comes from.",
+        (f"{_PRESENTATION}/manifest.json",),
+        ("returns a Fetched: value, content as received, url, retrieved_at, identity",),
+    ),
+    (
         "document_page_count", "Document.page_count", "Return the number of image views.",
         (_PAGINATION,), (),
     ),
@@ -146,7 +162,22 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "page_alto", "Page.alto", "Return the ALTO XML of one view, as bytes.",
         (_ALTO,),
-        ("a mislabelled ISO-8859-1 declaration is corrected", "the gateway answers a view without ALTO, or one that does not exist, with HTTP 500 (GallicaServerError, not retryable)"),
+        ("a mislabelled ISO-8859-1 declaration is corrected", "a document without OCR raises GallicaNoOcrError", "a view that does not exist raises GallicaNotFoundError"),
+    ),
+    (
+        "page_fetch_text", "Page.fetch_text", "Page.text with the response it comes from.",
+        (_TEXT_VIEW,),
+        ("returns a Fetched, with the encoding used and whether the response declared it",),
+    ),
+    (
+        "page_fetch_alto", "Page.fetch_alto", "Page.alto with the response it comes from.",
+        (_ALTO,),
+        ("returns a Fetched; identity is partial: ALTO gives the ARK's number, not the ARK",),
+    ),
+    (
+        "page_fetch_image", "Page.fetch_image", "Page.image with the response it comes from.",
+        (f"{_IIIF_IMAGE}/full/{{width}},/0/default.{{fmt}}",),
+        ("returns a Fetched; url gives the width obtained",),
     ),
     (
         "page_iiif_alto", "Page.iiif_alto", "Return the ALTO published with the IIIF manifest, as bytes.",

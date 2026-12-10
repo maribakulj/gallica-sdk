@@ -232,15 +232,6 @@ def test_total_changed_at_the_end_is_drift() -> None:
     assert walk.report.anomalies == ("total changed from 7 to 8 by the end of the walk",)
 
 
-def test_drift_is_an_error_in_strict_mode() -> None:
-    index = Index(ARKS)
-    index.after_requests[4] = ARKS[:-1]
-    walk = _gallica(index, strict=True).search_all("q", page_size=3)
-    with pytest.raises(GallicaIncompleteResultsError, match="strict mode"):
-        list(walk)
-    assert walk.report is not None and walk.report.status is SearchStatus.INCOMPLETE
-
-
 def test_non_adjacent_repetition_is_incomplete() -> None:
     index = Index(ARKS)
     # Between the second and third page, the index reorders: a first-page record returns.

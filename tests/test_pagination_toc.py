@@ -116,7 +116,7 @@ def test_tei_toc_entries_point_to_views() -> None:
         ("LA PLAGE D'ETRETAT", "1", 14, 1, "int.000001"),
         ("UNE HISTOIRE DE PIANO", "245", 258, 1, "int.000002"),
     ]
-    assert toc.identity is not None and toc.identity.status is IdentityStatus.VERIFIED
+    assert toc.identity is not None and toc.identity.status is IdentityStatus.PARTIAL
     other = Gallica(transport=StaticTransport({"/document/tdm/gallica/1.0.0/Toc": _response(body)}))  # type: ignore[arg-type]
     with pytest.raises(GallicaIdentityError):
         other.document("bpt6k1234567x").toc()
@@ -152,7 +152,7 @@ def test_tei_toc_structure() -> None:
 def test_toc_identity() -> None:
     from gallica.identity import IdentityStatus, toc_identity
 
-    assert toc_identity("5738219", ("5738219",), "bpt6k5738219s").status is IdentityStatus.VERIFIED
+    assert toc_identity("5738219", ("5738219",), "bpt6k5738219s").status is IdentityStatus.PARTIAL
     assert toc_identity("5738219", ("1",), "bpt6k5738219s").signals == (
         "text/@id=tdm.5738219",
         "xref=1",

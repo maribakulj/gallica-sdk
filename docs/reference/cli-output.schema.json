@@ -417,6 +417,7 @@
         "identity": {
           "enum": [
             "verified",
+            "partial",
             "unverifiable",
             "contradicted"
           ]
@@ -705,6 +706,16 @@
       "additionalProperties": false,
       "description": "Outcome of an identity check, with the signals it relied on.",
       "properties": {
+        "scopes": {
+          "items": {
+            "enum": [
+              "document",
+              "document-number",
+              "part"
+            ]
+          },
+          "type": "array"
+        },
         "signals": {
           "items": {
             "type": "string"
@@ -714,6 +725,7 @@
         "status": {
           "enum": [
             "verified",
+            "partial",
             "unverifiable",
             "contradicted"
           ]
@@ -721,7 +733,8 @@
       },
       "required": [
         "status",
-        "signals"
+        "signals",
+        "scopes"
       ],
       "type": "object"
     },
