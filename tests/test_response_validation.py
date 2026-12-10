@@ -7,7 +7,7 @@ import httpx
 import pytest
 from fake_images import jpeg, png
 
-from gallica import Gallica, GallicaResponseError
+from gallica import Gallica, GallicaHTTPError, GallicaResponseError, Transport
 
 
 class StaticTransport:
@@ -88,6 +88,40 @@ def test_image_scaled_down_to_the_published_limit_is_accepted() -> None:
     payload = jpeg(893, 1500)  # 1252 px requested; the gateway caps each side at 1500 px
     gallica = Gallica(transport=StaticTransport(_response(payload, content_type="image/jpeg")))  # type: ignore[arg-type]
     assert gallica.document("bpt6k1").page(1).image(width=1252) == payload
+
+
+def _narrow_view(request: httpx.Request) -> httpx.Response:
+    """A view 800 px wide, as the gateway answers for it (bodies observed)."""
+    if request.url.path.endswith("info.json"):
+        base = str(request.url).removesuffix("/info.json")
+        info = {
+            "@context": "http://iiif.io/api/image/3/context.json",
+            "id": base,
+            "type": "ImageService3",
+            "protocol": "http://iiif.io/api/image",
+            "profile": "level2",
+            "width": 800,
+            "height": 1200,
+        }
+        return httpx.Response(200, json=info)
+    width = int(request.url.path.split("/full/")[1].split(",")[0])
+    if width > 800:
+        message = (
+            "Bad Size parameter value: w must not be greater than the width of the extracted region."
+        )
+        return httpx.Response(400, json={"status": 400, "message": message, "reference": "r"})
+    if width == 13:
+        return httpx.Response(400, json={"status": 400, "message": "other", "reference": "r"})
+    return httpx.Response(200, content=jpeg(width, width * 3 // 2))
+
+
+def test_a_view_narrower_than_the_width_comes_at_its_own_width() -> None:
+    client = httpx.Client(transport=httpx.MockTransport(_narrow_view))
+    page = Gallica(transport=Transport(client=client, intervals={})).document("bpt6k1").page(1)
+    assert page.image() == jpeg(800, 1200)  # the default width used to fail with HTTP 400
+    assert page.image(width=600) == jpeg(600, 900)
+    with pytest.raises(GallicaHTTPError, match="other"):
+        page.image(width=13)
 
 
 def test_image_format_must_be_supported() -> None:

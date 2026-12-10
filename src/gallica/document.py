@@ -203,5 +203,9 @@ class Page:
         return self._gallica._iiif_info(self.ark, self.number)
 
     def image(self, *, width: int = 1000, fmt: str = "jpg") -> bytes:
-        """Return an IIIF image; 1000 px is the conservative default width."""
+        """Return the whole view as an image ``width`` pixels wide (1000 by default).
+
+        The gateway never enlarges: a view narrower than ``width`` comes at its own
+        width, at the cost of one more request for its ``info.json``.
+        """
         return self._gallica._image(self.ark, self.number, width=width, fmt=fmt)

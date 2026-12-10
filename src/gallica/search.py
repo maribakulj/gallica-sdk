@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 
 from .exceptions import GallicaError, GallicaIncompleteResultsError
-from .models import DublinCoreRecord, SearchRecord, SearchResults
+from .models import SearchRecord, SearchResults
 
 
 class SearchStatus(StrEnum):
@@ -71,7 +71,7 @@ def _record_key(item: SearchRecord) -> str:
 Fetch = Callable[[int, int], SearchResults]
 
 
-class SearchWalk(Iterator[DublinCoreRecord]):
+class SearchWalk(Iterator[SearchRecord]):
     """Iterator over every record of an SRU query; ``report`` says how it went.
 
     A failed request (connection, 5xx, long pause) raises and leaves the walk where
@@ -113,11 +113,7 @@ class SearchWalk(Iterator[DublinCoreRecord]):
     def __iter__(self) -> SearchWalk:
         return self
 
-    def __next__(self) -> DublinCoreRecord:
-        return self.next_item().dublin_core
-
-    def next_item(self) -> SearchRecord:
-        """The next record with its position, ARK and extra data."""
+    def __next__(self) -> SearchRecord:
         if self._started_at is None:
             self._started_at = _now()
         if self._fatal is not None:
@@ -135,14 +131,6 @@ class SearchWalk(Iterator[DublinCoreRecord]):
             if self.report is None or self.report.status is not SearchStatus.INCOMPLETE:
                 self._finish(SearchStatus.INCOMPLETE, None, (f"{type(error).__name__}: {error}",))
             raise
-
-    def items(self) -> Iterator[SearchRecord]:
-        """Iterate over the remaining records as :class:`SearchRecord`."""
-        while True:
-            try:
-                yield self.next_item()
-            except StopIteration:
-                return
 
     def _finish(
         self, status: SearchStatus, total_at_end: int | None, anomalies: tuple[str, ...]
@@ -207,16 +195,16 @@ class SearchWalk(Iterator[DublinCoreRecord]):
         # index changed during the walk: results would be duplicated or missing.
         # Identical records within one page are kept: the service returned them
         # for distinct positions.
-        keys = {_record_key(item) for item in page.items}
+        keys = {_record_key(item) for item in page.records}
         if keys & self._seen:
             raise self._incomplete(
                 f"SRU returned a record of an earlier page (startRecord={self._start_record}); "
                 "pages overlap, so results would be duplicated or missing"
             )
         self._seen |= keys
-        self._page.extend(page.items)
-        self._start_record += len(page.items)
-        self._last_page_read = not page.items or self._start_record > announced
+        self._page.extend(page.records)
+        self._start_record += len(page.records)
+        self._last_page_read = not page.records or self._start_record > announced
 
     def _end(self) -> None:
         """The last record has been given: check the counts and write the report."""

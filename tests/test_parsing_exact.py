@@ -79,7 +79,7 @@ def test_sru_extra_record_data() -> None:
     extra = "<uri>https://gallica.bnf.fr/ark:/12148/bpt6k1</uri><nqamoyen>100</nqamoyen><typedoc/>"
     (item,) = parse_sru(
         _sru(f"<srw:records>{_record(_dc('bpt6k1'), extra)}</srw:records>"), fallback_query="q"
-    ).items
+    ).records
     assert item.extra == {
         "uri": "https://gallica.bnf.fr/ark:/12148/bpt6k1",
         "nqamoyen": "100",
@@ -89,7 +89,7 @@ def test_sru_extra_record_data() -> None:
     zero = _record(_dc("bpt6k1"), "<nqamoyen>0</nqamoyen>")
     assert (
         parse_sru(_sru(f"<srw:records>{zero}</srw:records>"), fallback_query="q")
-        .items[0]
+        .records[0]
         .ocr_quality
         == 0.0
     )

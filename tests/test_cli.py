@@ -71,13 +71,13 @@ def test_raw_includes_the_response(run: Any) -> None:
     assert len(payload["data"]["pages"]) == payload["data"]["image_views"]
 
 
-def test_search_items_carry_position_and_ark(run: Any) -> None:
+def test_search_records_carry_position_and_ark(run: Any) -> None:
     code, payload = run("search", 'dc.title all "Etretat"', "--limit", "3")
     assert code == 0
-    items = payload["data"]["items"]
-    assert [item["position"] for item in items] == [1, 2, 3]
-    assert all(item["ark"] for item in items)
-    assert "records" not in payload["data"]
+    records = payload["data"]["records"]
+    assert [record["position"] for record in records] == [1, 2, 3]
+    assert all(record["ark"] for record in records)
+    assert "items" not in payload["data"]
 
 
 def test_view_commands(run: Any) -> None:

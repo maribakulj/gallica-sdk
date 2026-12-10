@@ -277,7 +277,7 @@ jpeg = page.image(width=1000)          # largeur en pixels, hauteur proportionne
 png = page.image(width=600, fmt="png")
 ```
 
-1000 px est la largeur par défaut. Les images IIIF partagent un budget de 13,5 Mo par minute (90 % des 15 Mo publiés) : une série d'images en haute résolution ralentit d'elle-même (voir [`quotas.md`](quotas.md)).
+1000 px est la largeur par défaut. La passerelle n'agrandit jamais : pour une vue plus étroite que la largeur demandée, le SDK lit son `info.json` (une requête de plus) et rend l'image à sa largeur d'origine. Les images IIIF partagent un budget de 13,5 Mo par minute (90 % des 15 Mo publiés) : une série d'images en haute résolution ralentit d'elle-même (voir [`quotas.md`](quotas.md)).
 
 ### Images précalculées
 

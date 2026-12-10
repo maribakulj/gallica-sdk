@@ -53,6 +53,10 @@ Nouveaux cas d'erreur, qui passaient auparavant pour des résultats :
 
 Le transport ne réessaie plus les réponses 500 (déterministes sur la passerelle) ; il réessaie 429, 502, 503, 504 et les erreurs de connexion.
 
+## Résultats de recherche
+
+En 0.2, un résultat de recherche était un `DublinCoreRecord`. En 1.0, `results`, `results.records` et `search_all()` donnent des `SearchRecord` : `record.ark`, `record.title`, `record.values()` et `record.first()` s'écrivent comme avant ; le reste de la notice passe par `record.dublin_core` (`record.fields` devient `record.dublin_core.fields`). `record.ark` est désormais juste pour les fascicules de presse.
+
 ## Espacement des requêtes
 
 En 0.2, seuls le texte brut et les images de plus de 1000 px étaient espacés (12,5 s, compartiments `text` et `iiif_hd`) ; les autres services ne l'étaient pas. En 1.0, chaque service a son intervalle, toutes les requêtes passent par un intervalle global, et un limiteur unique est partagé par tout le processus (voir [`quotas.md`](quotas.md)). Un script qui enchaînait des centaines de notices ou d'ALTO sans pause sera plus lent : c'est voulu.

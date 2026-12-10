@@ -25,7 +25,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import PurePath
 from typing import Any
 
-from .models import DublinCoreRecord, SearchResults
+from .models import DublinCoreRecord
 
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 #: The responses as received: in the JSON form only on request (``--raw``).
@@ -33,15 +33,10 @@ RAW_FIELDS = frozenset({"raw_xml", "raw_json", "raw"})
 #: Never in the JSON form: bytes have no faithful JSON form, and ``raw_content`` is
 #: the byte-exact copy of ``raw_xml``, which the raw form gives.
 BYTES_FIELDS = frozenset({"raw_content"})
-#: Fields that repeat another field of the same result.
-DUPLICATES: Mapping[type, frozenset[str]] = types.MappingProxyType(
-    {SearchResults: frozenset({"records"})}
-)
 
 
-def _skipped(cls: type, *, raw: bool) -> frozenset[str]:
-    skipped = DUPLICATES.get(cls, frozenset()) | BYTES_FIELDS
-    return skipped if raw else skipped | RAW_FIELDS
+def _skipped(*, raw: bool) -> frozenset[str]:
+    return BYTES_FIELDS if raw else BYTES_FIELDS | RAW_FIELDS
 
 
 def to_json(value: object, *, raw: bool = False) -> object:
@@ -49,7 +44,7 @@ def to_json(value: object, *, raw: bool = False) -> object:
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         if isinstance(value, DublinCoreRecord):
             return value.as_dict()
-        skipped = _skipped(type(value), raw=raw)
+        skipped = _skipped(raw=raw)
         return {
             item.name: to_json(getattr(value, item.name), raw=raw)
             for item in dataclasses.fields(value)
@@ -139,7 +134,7 @@ def _dataclass_schema(cls: type, defs: dict[str, Any]) -> dict[str, Any]:
     properties: dict[str, Any] = {}
     required: list[str] = []
     for item in dataclasses.fields(cls):
-        if item.name in _skipped(cls, raw=True):
+        if item.name in _skipped(raw=True):
             continue
         properties[item.name] = type_schema(hints[item.name], defs)
         if item.name not in RAW_FIELDS:
