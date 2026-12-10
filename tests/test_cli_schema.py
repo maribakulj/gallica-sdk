@@ -152,8 +152,8 @@ def test_mcp_tools_follow_the_parser() -> None:
 
 
 def test_generated_files_are_committed() -> None:
-    schema = json.loads((ROOT / "docs/reference/cli-output.schema.json").read_text())
-    tools = json.loads((ROOT / "agent/mcp-tools.json").read_text())
+    schema = json.loads((ROOT / "docs/reference/cli-output.schema.json").read_text(encoding="utf-8"))
+    tools = json.loads((ROOT / "agent/mcp-tools.json").read_text(encoding="utf-8"))
     assert schema == json.loads(json.dumps(cli.output_schema()))
     assert tools == json.loads(json.dumps(cli.mcp_tools()))
 

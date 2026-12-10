@@ -75,9 +75,9 @@ def test_a_pause_too_long_stops_the_run_without_failures(tmp_path: Path) -> None
         corpus.fetch(tmp_path, text=True, alto=True, views=[10])
     assert caught.value.retry_after == 7200
     assert len(gateway.requests) == 3
-    events = [json.loads(line) for line in (tmp_path / JOURNAL_NAME).read_text().splitlines()]
+    events = [json.loads(line) for line in (tmp_path / JOURNAL_NAME).read_text(encoding="utf-8").splitlines()]
     assert [event["event"] for event in events] == ["stored", "stored"]
-    runs = [json.loads(line) for line in (tmp_path / RUNS_NAME).read_text().splitlines()]
+    runs = [json.loads(line) for line in (tmp_path / RUNS_NAME).read_text(encoding="utf-8").splitlines()]
     assert [event["event"] for event in runs] == ["started"]  # not finished
 
     # The same call resumes later, and keeps what was stored.

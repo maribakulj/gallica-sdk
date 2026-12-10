@@ -41,16 +41,16 @@ def _export(corpus: Path, tmp_path: Path, name: str = "bag", **extra: str) -> Pa
 def test_a_title_is_never_a_formula(corpus: Path, tmp_path: Path) -> None:
     journal = corpus / JOURNAL_NAME
     metadata = corpus / "documents" / "bpt6k5738219s" / "metadata.json"
-    payload = json.loads(metadata.read_text())
+    payload = json.loads(metadata.read_text(encoding="utf-8"))
     payload["fields"]["title"] = ['=HYPERLINK("http://example.org";"clic")']
     payload["fields"]["source"] = ["-1+1"]
     old = hashlib.sha256(metadata.read_bytes()).hexdigest()
     size = metadata.stat().st_size
     metadata.write_text(json.dumps(payload))
-    text = journal.read_text().replace(old, hashlib.sha256(metadata.read_bytes()).hexdigest())
+    text = journal.read_text(encoding="utf-8").replace(old, hashlib.sha256(metadata.read_bytes()).hexdigest())
     journal.write_text(text.replace(f'"size": {size}', f'"size": {metadata.stat().st_size}'))
     export_csv(corpus, tmp_path / "corpus.csv")
-    rows = list(csv.DictReader(io.StringIO((tmp_path / "corpus.csv").read_text())))
+    rows = list(csv.DictReader(io.StringIO((tmp_path / "corpus.csv").read_text(encoding="utf-8"))))
     assert {row["title"] for row in rows} == {'\'=HYPERLINK("http://example.org";"clic")'}
     assert {row["dc_source"] for row in rows} == {"'-1+1"}
 
@@ -59,7 +59,7 @@ def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
     bag = _export(corpus, tmp_path, author="Équipe", publisher="Laboratoire")
     assert (
         bag / "bagit.txt"
-    ).read_text() == "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n"
+    ).read_text(encoding="utf-8") == "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n"
     payload = sorted(
         p.relative_to(bag).as_posix() for p in (bag / "data").rglob("*") if p.is_file()
     )
@@ -78,13 +78,13 @@ def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
     ]
     for name in (*payload[2:-2], payload[-1]):
         assert (bag / name).read_bytes() == (corpus / name.removeprefix("data/")).read_bytes()
-    info = (bag / "bag-info.txt").read_text()
+    info = (bag / "bag-info.txt").read_text(encoding="utf-8")
     size = sum((bag / name).stat().st_size for name in payload)
     assert f"Payload-Oxum: {size}.{len(payload)}\n" in info
     assert "Internal-Sender-Description: Complete against plan " in info
     graph = {
         entity["@id"]: entity
-        for entity in json.loads((bag / "data" / "ro-crate-metadata.json").read_text())["@graph"]
+        for entity in json.loads((bag / "data" / "ro-crate-metadata.json").read_text(encoding="utf-8"))["@graph"]
     }
     root = graph["./"]
     assert root["license"] == {"@id": LICENSE} and graph[LICENSE]["@type"] == "CreativeWork"
@@ -96,7 +96,7 @@ def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
     assert alto["encodingFormat"] == "application/xml"
     assert graph["documents/bpt6k5738219s/pages/10/text.txt"]["encodingFormat"] == "text/plain"
     assert graph["#author"]["@type"] == "Person" and graph["#publisher"]["@type"] == "Organization"
-    journal = [json.loads(line) for line in (bag / "data" / JOURNAL_NAME).read_text().splitlines()]
+    journal = [json.loads(line) for line in (bag / "data" / JOURNAL_NAME).read_text(encoding="utf-8").splitlines()]
     assert [line["artifact"]["path"] for line in journal] == [
         "documents/bpt6k5738219s/metadata.json",
         "documents/bpt6k5738219s/pages/10/alto.xml",
@@ -147,7 +147,7 @@ def test_missing_file_is_refused(corpus: Path, tmp_path: Path) -> None:
 
 def test_unsafe_journal_path_is_refused(corpus: Path, tmp_path: Path) -> None:
     journal = corpus / JOURNAL_NAME
-    lines = journal.read_text().splitlines()
+    lines = journal.read_text(encoding="utf-8").splitlines()
     first = json.loads(lines[0])
     first["artifact"]["path"] = "../outside.txt"
     journal.write_text("\n".join([json.dumps(first), *lines[1:]]) + "\n")
@@ -175,7 +175,7 @@ def test_rights_and_source_of_each_document(corpus: Path, tmp_path: Path) -> Non
     bag = _export(corpus, tmp_path)
     graph = {
         entity["@id"]: entity
-        for entity in json.loads((bag / "data" / "ro-crate-metadata.json").read_text())["@graph"]
+        for entity in json.loads((bag / "data" / "ro-crate-metadata.json").read_text(encoding="utf-8"))["@graph"]
     }
     document = graph["https://gallica.bnf.fr/ark:/12148/bpt6k5738219s"]
     assert document["name"].startswith("La plage d'Etretat")
@@ -185,7 +185,7 @@ def test_rights_and_source_of_each_document(corpus: Path, tmp_path: Path) -> Non
     assert "license" not in document and "copyrightNotice" not in document
     assert graph["artifacts.csv"]["encodingFormat"] == "text/csv"
 
-    rows = list(csv.DictReader(io.StringIO((bag / "data" / "artifacts.csv").read_text())))
+    rows = list(csv.DictReader(io.StringIO((bag / "data" / "artifacts.csv").read_text(encoding="utf-8"))))
     assert tuple(rows[0]) == CSV_COLUMNS
     assert [row["kind"] for row in rows] == ["metadata", "alto", "text", "pagination"]
     alto = rows[1]
@@ -253,7 +253,7 @@ def test_the_bag_says_what_is_not_in_it(tmp_path: Path) -> None:
     assert "Internal-Sender-Description: Incomplete against plan " in info and "3 failed" in info
     # The payload stays a corpus directory: the same question has the same answer.
     assert corpus_status(bag / "data", verify=True) == corpus_status(root, verify=True)
-    rows = list(csv.DictReader(io.StringIO((bag / "data" / CSV_NAME).read_text())))
+    rows = list(csv.DictReader(io.StringIO((bag / "data" / CSV_NAME).read_text(encoding="utf-8"))))
     failed = [(row["kind"], row["view"]) for row in rows if row["outcome"] == "failed"]
     assert failed == [("alto", "10"), ("alto", "99999"), ("text", "99999")]
     assert "Incomplete" in str(_graph(bag)["#completeness"]["value"])
@@ -272,7 +272,7 @@ def test_absences_are_exported(tmp_path: Path) -> None:
     root = _with(tmp_path, handler, ["bpt6k5738219s"], alto=True, views=[10])
     report = export_csv(root, tmp_path / "corpus.csv")
     assert report.complete is True and report.failed == 0
-    rows = list(csv.DictReader(io.StringIO((tmp_path / "corpus.csv").read_text())))
+    rows = list(csv.DictReader(io.StringIO((tmp_path / "corpus.csv").read_text(encoding="utf-8"))))
     (absent,) = [row for row in rows if row["outcome"] == "absent"]
     assert (absent["kind"], absent["error"], absent["path"]) == (
         "alto",
