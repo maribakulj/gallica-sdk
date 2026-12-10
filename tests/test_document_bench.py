@@ -9,16 +9,15 @@ import json
 import re
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
-from gateway_replay import FIXTURES, Replay
+from gateway_replay import Replay
 
 from gallica import Gallica, Transport
 from gallica.ids import noid_check_character
-from gallica.parsing import parse_sru
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,40 +74,63 @@ def test_pick_rules() -> None:
 def test_sample_views() -> None:
     assert bench.sample_views(0) == ()
     assert bench.sample_views(1) == (1,)
-    assert bench.sample_views(2) == (1,)
-    assert bench.sample_views(3) == (1, 2)
-    assert bench.sample_views(300) == (1, 150)
+    views = bench.sample_views(300)
+    assert {1, 150} <= set(views) <= set(range(1, 301)) and len(views) == 3
+    assert views == bench.sample_views(300) and views == tuple(sorted(views))
 
 
-def test_select_draws_from_the_sru_and_keeps_hand_picked_arks() -> None:
-    results = parse_sru((FIXTURES / "sru_search.xml").read_bytes(), fallback_query="q")
+class _Index:
+    """A search service over ``total`` documents, in a fixed order."""
 
-    class Search:
-        def __init__(self) -> None:
-            self.queries: list[str] = []
+    def __init__(self, total: int, *, without_ark: int = 0) -> None:
+        self.total, self.without_ark = total, without_ark
+        self.starts: list[int] = []
 
-        def search(self, query: str, **_: Any) -> Any:
-            self.queries.append(query)
-            return results
+    def search(
+        self, query: str, *, start_record: int = 1, maximum_records: int, collapsing: bool
+    ) -> Any:
+        assert collapsing is False  # documents, not groups
+        if maximum_records > 1:
+            self.starts.append(start_record)
+        ranks = range(start_record, min(self.total, start_record + maximum_records - 1) + 1)
+        records = [
+            SimpleNamespace(
+                ark=None if rank <= self.without_ark else f"bpt6k{query}{rank}",
+                position=rank,
+                title=f"{query} {rank}",
+                ocr_quality=95.0,
+            )
+            for rank in ranks
+        ]
+        return SimpleNamespace(total=self.total, records=records)
 
+
+def test_select_draws_at_random_with_its_seed() -> None:
     strata = [
-        {"id": "a", "query": "q1", "count": 2, "arks": ["bpt6k5738219s"]},
+        {"id": "a", "query": "1", "count": 4, "arks": ["bpt6k5738219s"]},
         {"id": "b", "query": None, "count": 1, "hint": "rare"},
-        {"id": "c", "query": "q2", "count": 1},
+        {"id": "c", "query": "2", "count": 2},
     ]
-    search = Search()
-    rows = bench.select(search, strata)
-    assert rows[0] == {
-        "ark": "bpt6k5738219s",
-        "stratum": "a",
-        "title": "",
-        "source": "manuel",
-        "query": "",
-    }
-    drawn = [row for row in rows if row["source"] == "sru"]
-    assert [row["stratum"] for row in drawn] == ["a", "c"]
-    assert len({row["ark"] for row in rows}) == len(rows)  # a document is drawn once
-    assert search.queries == ["q1", "q2"]
+    index = _Index(10_000)
+    rows = bench.select(index, strata, seed=1)
+    assert rows[0]["ark"] == "bpt6k5738219s" and rows[0]["source"] == "manuel"
+    assert [row["stratum"] for row in rows[1:]] == ["a"] * 3 + ["c"] * 2
+    assert len({row["ark"] for row in rows}) == len(rows)
+    # Not the first results: the ranks go through the whole index, and are written down.
+    assert min(index.starts) > 50 and max(index.starts) > 5_000
+    assert rows[1]["drawn"] == f"1:{index.starts[0]}/10000"
+    # Same seed, same documents; completing a stratum does not redraw the others.
+    assert bench.select(_Index(10_000), strata, seed=1) == rows
+    more = [{**strata[0], "count": 6}, *strata[1:]]
+    assert bench.select(_Index(10_000), more, seed=1)[-2:] == rows[-2:]
+    assert bench.select(_Index(10_000), strata, seed=2) != rows
+
+
+def test_select_says_what_it_does_not_find(capsys: pytest.CaptureFixture[str]) -> None:
+    rows = bench.select(_Index(5, without_ark=4), [{"id": "a", "query": "1", "count": 3}], seed=1)
+    assert [row["ark"] for row in rows] == ["bpt6k15"]
+    assert "a: 1 of 3 found" in capsys.readouterr().err
+    assert bench.select(_Index(0), [{"id": "a", "query": "1", "count": 1}], seed=1) == []
 
 
 def test_observe_a_document_on_real_responses() -> None:
@@ -120,34 +142,100 @@ def test_observe_a_document_on_real_responses() -> None:
     assert artifacts["text:10"] == {"issue": "ok", "identity": None}
     assert artifacts["alto:10"]["identity"] == "partial" and artifacts["alto:10"]["words"] > 0
     assert artifacts["info:10"]["identity"] == "verified"
-    assert artifacts["info:10"]["size_matches_pagination"] is True
     # No manifest of this document was captured: the replay answers 599.
     assert artifacts["manifest"]["issue"] != "ok"
+    # Services that know nothing of each other agree on view 10 (two words: too few to
+    # compare the text with the ALTO).
+    assert observed["checks"] == {
+        "pagination: pages read = <ordre> in the response": True,
+        "info:10: size = pagination": True,
+        "alto:10: served = hasContent": True,
+        "alto:10: proportions = info.json": True,
+    }
+
+
+def test_cross_checks_see_a_response_about_something_else() -> None:
+    """The ALTO of view 10 with the text and the image of another page."""
+    replay = Replay()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(".texteBrut"):
+            return httpx.Response(
+                200, text="un tout autre texte " * 30, headers={"Content-Type": "text/plain"}
+            )
+        answer = replay(request)
+        if request.url.path.endswith("/info.json"):
+            payload = json.loads(answer.content)
+            payload["width"], payload["height"] = payload["height"], payload["width"]
+            return httpx.Response(200, json=payload)
+        return answer
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    gallica = Gallica(transport=Transport(client=client, intervals={}, sleeper=lambda _: None))
+    checks = bench.observe_document(gallica, "bpt6k5738219s", views=(10,))["checks"]
+    assert [name for name, holds in checks.items() if not holds] == [
+        "info:10: size = pagination",
+        "alto:10: proportions = info.json",
+        "alto:10: words = plain text",
+    ]
+
+
+def test_same_words() -> None:
+    page = " ".join(f"mot{n}" for n in range(100))
+    assert bench.same_words(page, " ".join(reversed(page.split()))) is True
+    assert bench.same_words(page, page.replace("mot1", "autre")) is False
+    assert bench.same_words("trois mots seulement", "") is None
+
+
+def _observation(**artifacts: dict[str, Any]) -> dict[str, Any]:
+    return {"observed_at": "2026-12-10", "documents": {"x": {"artifacts": artifacts}}}
+
+
+def test_an_incident_is_neither_expected_nor_a_difference() -> None:
+    def unavailable(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(503)
+
+    client = httpx.Client(transport=httpx.MockTransport(unavailable))
+    transport = Transport(client=client, intervals={}, retries=0)
+    seen = bench.observe_document(Gallica(transport=transport), "bpt6k5738219s", views=(1,))
+    assert {got["issue"] for got in seen["artifacts"].values()} == {"transient"}
+    assert seen["checks"] == {}
+
+    ok = {"issue": "ok", "identity": "verified"}
+    incident = {"issue": "transient", "status": 504}
+    oracle, refused = bench.propose(_observation(metadata=ok, toc=incident))
+    assert refused == ["x toc"] and set(oracle["documents"]["x"]["artifacts"]) == {"metadata"}
+    assert oracle["reviewed"] is False
+    report = bench.check(oracle, _observation(metadata=incident))
+    assert report["undecided"] == ["x metadata"] and report["differences"] == []
+    assert report["issues_conforming"] is None
 
 
 def test_check_rates_and_differences() -> None:
-    observation = {
-        "documents": {
-            "x": {
-                "artifacts": {
-                    "metadata": {"issue": "ok", "identity": "verified"},
-                    "pagination": {"issue": "ok", "identity": "unverifiable"},
-                    "text:1": {"issue": "empty", "identity": None},
-                    "toc": {"issue": "GallicaNotFoundError", "status": 404},
-                }
-            }
-        }
-    }
-    oracle = json.loads(json.dumps(observation))
+    observation = _observation(
+        metadata={"issue": "ok", "identity": "verified"},
+        pagination={"issue": "ok", "identity": "partial"},
+        **{
+            "alto:1": {"issue": "ok", "identity": "partial"},
+            "text:1": {"issue": "empty", "identity": None},
+        },
+        toc={"issue": "GallicaNotFoundError", "status": 404},
+    )
+    observation["documents"]["x"]["checks"] = {"one": True, "two": False}
+    oracle, _ = bench.propose(observation)
     report = bench.check(oracle, observation)
     assert report["issues_conforming"] == 1.0 and report["differences"] == []
-    assert report["artifacts_verified"] == 0.5  # text has no identity signal
+    # The ALTO can only give the number of the document; the pagination gives its ARK.
+    assert report["identities"] == {"verified": 1, "partial": 2}
+    assert report["not_verified"] == ["x pagination: partial"]
+    assert report["cross_checks_holding"] == 0.5 and report["cross_checks_failed"] == ["x two"]
     oracle["documents"]["x"]["artifacts"]["toc"]["issue"] = "ok"
     oracle["documents"]["y"] = {"artifacts": {}}
     report = bench.check(oracle, observation)
-    assert report["issues_conforming"] == 0.75
+    assert report["issues_conforming"] == 0.8
     assert any(line.startswith("x toc: expected") for line in report["differences"])
     assert "y: not observed" in report["differences"]
+    assert bench.check(None, observation)["issues_conforming"] is None
 
 
 def test_documents_csv_when_present() -> None:
@@ -158,5 +246,5 @@ def test_documents_csv_when_present() -> None:
         rows = list(csv.DictReader(stream))
     ids = {s["id"] for s in STRATA}
     for row in rows:
-        assert tuple(row) == bench.CSV_FIELDS
+        assert tuple(row) in (bench.CSV_FIELDS, bench.CSV_FIELDS[:-1])  # drawn: since the seed
         assert row["stratum"] in ids and re.fullmatch(r"[a-z0-9]+", row["ark"])
