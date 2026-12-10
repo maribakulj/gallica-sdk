@@ -40,7 +40,7 @@ import sqlite3
 import sys
 import time
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import UTC, datetime, timedelta
@@ -1516,7 +1516,7 @@ class Corpus:
         # An ALTO asked for to know whether the document has OCR, kept for ``obtain``.
         probed: dict[str, tuple[bytes, Fetched[Any]]] = {}
 
-        def without_ocr(views: tuple[int, ...], wanted: list[str]) -> tuple[str, str] | None:
+        def without_ocr(views: tuple[int, ...], wanted: Sequence[str]) -> tuple[str, str] | None:
             """What shows that the document has no OCR, and when it was seen; ``None``
             when an ALTO is served, or when nothing can be concluded. The pagination
             already says that there is none: it takes the ALTO service to agree."""
