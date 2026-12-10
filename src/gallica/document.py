@@ -21,6 +21,7 @@ from .models import (
 if TYPE_CHECKING:
     from .client import Gallica
     from .formats.alto import AltoPage
+    from .geometry import Region
     from .received import Fetched
     from .routes import PrecomputedSize
 
@@ -185,9 +186,19 @@ class Page:
         """:meth:`alto` with the response it comes from and what it identifies."""
         return self._gallica._fetch_alto(self.ark, self.number)
 
-    def fetch_image(self, *, width: int = 1000, fmt: str = "jpg") -> Fetched[bytes]:
-        """:meth:`image` with the response it comes from; ``url`` gives the size obtained."""
-        return self._gallica._fetch_image(self.ark, self.number, width=width, fmt=fmt)
+    def fetch_image(
+        self,
+        *,
+        region: Region | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        fmt: str = "jpg",
+    ) -> Fetched[bytes]:
+        """:meth:`image` with the response it comes from; ``url`` gives the region and the
+        size obtained."""
+        return self._gallica._fetch_image(
+            self.ark, self.number, region=region, width=width, height=height, fmt=fmt
+        )
 
     def text(self) -> str:
         """Return the OCR text of this view as plain text (``""`` when it has none).
@@ -234,10 +245,31 @@ class Page:
         """Return typed IIIF Image API info.json metadata for this view."""
         return self._gallica._iiif_info(self.ark, self.number)
 
-    def image(self, *, width: int = 1000, fmt: str = "jpg") -> bytes:
-        """Return the whole view as an image ``width`` pixels wide (1000 by default).
+    def image(
+        self,
+        *,
+        region: Region | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        fmt: str = "jpg",
+    ) -> bytes:
+        """Return the view, or one region of it, as a ``jpg``, ``png`` or ``webp`` image.
 
-        The gateway never enlarges: a view narrower than ``width`` comes at its own
-        width, at the cost of one more request for its ``info.json``.
+        Give ``width`` or ``height`` in pixels; the other side follows. Without either, a
+        whole view is 1000 pixels wide, and a region comes at full resolution, up to the
+        1500 pixels per side that the gateway serves (:meth:`tiles` goes beyond).
+
+        ``region`` may come from :meth:`evidence`, from :meth:`Region.from_alto` or be
+        your own, in the pixels of any rendition of the page: it is scaled to the full
+        image, whose size costs one request, kept for the next regions of the view.
+
+        The gateway never enlarges: an image narrower than ``width`` comes at its own
+        width (for a whole view, at the cost of one more request for its ``info.json``).
         """
-        return self._gallica._image(self.ark, self.number, width=width, fmt=fmt)
+        return self.fetch_image(region=region, width=width, height=height, fmt=fmt).value
+
+    def tiles(self) -> tuple[Region, ...]:
+        """Regions that cover the view at full resolution, row by row, each within what
+        the gateway serves: pass each one to :meth:`image`, and place it at its ``x`` and
+        ``y``. One request, for the size of the image."""
+        return self._gallica._tiles(self.ark, self.number)

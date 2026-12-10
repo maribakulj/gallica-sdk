@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from .formats.alto import AltoBox, AltoPage
 from .identity import IdentityStatus
 from .quotas import IIIF_MAX_SIDE
 
@@ -56,6 +57,26 @@ class Region:
             raise GeometryError("region values must be non-negative")
         if self.x + self.width > self.space.width or self.y + self.height > self.space.height:
             raise GeometryError("region lies outside its coordinate space")
+
+    @classmethod
+    def from_alto(cls, page: AltoPage, box: AltoBox) -> Region:
+        """The region of a block, line or word, in the space of its ALTO page.
+
+        A box may exceed the page by a rounding error (1 % at most, checked when the
+        ALTO is read): it is cut at the edge.
+        """
+        space = CoordinateSpace(page.width, page.height, page.measurement_unit or "pixel")
+        x, y = min(box.x, space.width), min(box.y, space.height)
+        return cls(x, y, min(box.width, space.width - x), min(box.height, space.height - y), space)
+
+    def padded(self, margin: float) -> Region:
+        """The region with ``margin`` more on each side, cut at the edges of the page."""
+        if not (math.isfinite(margin) and margin >= 0):
+            raise GeometryError("margin must be finite and non-negative")
+        x, y = max(self.x - margin, 0), max(self.y - margin, 0)
+        right = min(self.x + self.width + margin, self.space.width)
+        bottom = min(self.y + self.height + margin, self.space.height)
+        return Region(x, y, right - x, bottom - y, self.space)
 
     def scaled_to(self, space: CoordinateSpace, *, tolerance: float = ASPECT_TOLERANCE) -> Region:
         """The same region in another space of the same page (another resolution).
@@ -103,6 +124,17 @@ class Region:
     def fragment(self) -> str:
         """Media fragment ``xywh=x,y,w,h`` (W3C), for a canvas target."""
         return "xywh=" + self.iiif_region
+
+
+def tiles(space: CoordinateSpace, side: int = IIIF_MAX_SIDE) -> tuple[Region, ...]:
+    """Regions of at most ``side`` pixels per side that cover an image exactly once,
+    row by row."""
+    width, height = math.floor(space.width), math.floor(space.height)
+    return tuple(
+        Region(x, y, min(side, width - x), min(side, height - y), space)
+        for y in range(0, height, side)
+        for x in range(0, width, side)
+    )
 
 
 @dataclass(frozen=True, slots=True)

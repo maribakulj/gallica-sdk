@@ -76,6 +76,7 @@ NOT_IN_CLI: dict[str, str] = {
     "page_fetch_text": "bytes as received: the Python API gives them",
     "page_fetch_alto": "bytes as received: the Python API gives them",
     "page_fetch_image": "bytes as received: the Python API gives them",
+    "page_tiles": "regions for Page.image, which gives bytes: the Python API",
     "page_image": "bytes: the Python API or the corpus store them",
     "page_precomputed_image": "bytes: the Python API stores them",
     "search_results_write_jsonl": "writes a file from Python results",
