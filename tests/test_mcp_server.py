@@ -33,7 +33,7 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> None:
         transport = Transport(client=client, intervals={}, sleeper=lambda _: None)
         return Gallica(transport=transport, strict=strict)
 
-    monkeypatch.setattr(cli, "Gallica", factory)
+    monkeypatch.setattr(cli, "_open", factory)
 
 
 def _session(*messages: dict[str, Any]) -> list[dict[str, Any]]:

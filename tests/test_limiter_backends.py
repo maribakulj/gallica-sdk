@@ -190,6 +190,106 @@ def test_byte_budget_waits_for_the_window(name: str) -> None:
     _with_backend(name, check)
 
 
+SIZES = st.lists(st.integers(1, 5_000_000), min_size=1, max_size=40)
+
+
+@pytest.mark.parametrize("name", sorted(BACKENDS))
+@settings(max_examples=60, deadline=None)
+@given(sizes=SIZES, threads=st.integers(1, 6), duration=st.floats(0.1, 20))
+def test_transfers_under_way_count_against_the_byte_budget(
+    name: str, sizes: list[int], threads: int, duration: float
+) -> None:
+    """With the size known in advance, no minute exceeds the budget, however many
+    transfers run at once: they are counted when reserved, not when finished."""
+
+    def check(backend: LimiterBackend, clock: Clock) -> None:
+        running: list[tuple[float, str, int]] = []  # (end, transfer, size)
+        starts: list[tuple[float, int]] = []
+        for size in sizes:
+            if len(running) == threads:
+                end, transfer, done = running.pop(0)
+                clock.now = max(clock.now, end)
+                backend.record_transfer(done, transfer)
+            reservation = backend.reserve(("global", "iiif_image"), INTERVALS, BUDGET, size)
+            start = clock.now + reservation.wait
+            assert reservation.transfer is not None
+            starts.append((start, size))
+            running.append((start + duration, reservation.transfer, size))
+            running.sort()
+        for start, _ in starts:
+            window = [size for moment, size in starts if start - 60 + 1e-5 < moment <= start]
+            assert sum(window) <= BUDGET
+
+    _with_backend(name, check)
+
+
+@pytest.mark.parametrize("name", sorted(BACKENDS))
+def test_the_real_size_replaces_the_expected_one(name: str) -> None:
+    def check(backend: LimiterBackend, clock: Clock) -> None:
+        first = backend.reserve(("global",), {}, 1000, 900)
+        assert first.wait == 0
+        assert backend.reserve(("global",), {}, 1000, 200).wait == pytest.approx(60)
+        _with_backend(name, replaced)
+
+    def replaced(backend: LimiterBackend, clock: Clock) -> None:
+        for size in (0, 100):  # 0: nothing was received (no connection, or a pause)
+            transfer = backend.reserve(("global",), {}, 1000, 900).transfer
+            backend.record_transfer(size, transfer)
+        assert backend.reserve(("global",), {}, 1000, 900).wait == 0
+        assert backend.reserve(("global",), {}, 1000, 1).wait == pytest.approx(60)
+
+    _with_backend(name, check)
+
+
+def test_one_reader_of_large_images_stays_under_the_published_budget() -> None:
+    """Without knowing the sizes: 4 MB images, then smaller and larger ones."""
+    clock = Clock()
+    backend = MemoryLimiterBackend(clock=clock)
+
+    def sleep(seconds: float) -> None:
+        clock.now += seconds
+
+    limiter = RateLimiter(backend=backend, sleeper=sleep)
+    sent: list[tuple[float, int]] = []
+    for size in [4_000_000] * 12 + [300_000] * 60 + [3_000_000] * 12:
+        transfer = limiter.acquire("iiif_image")
+        clock.now += 1
+        limiter.record_transfer("iiif_image", size, transfer)
+        sent.append((clock.now, size))
+    for end, _ in sent:
+        assert sum(size for moment, size in sent if end - 60 < moment <= end) <= BUDGET
+
+
+def test_a_request_refused_by_a_pause_gives_its_bytes_back() -> None:
+    clock = Clock()
+    backend = MemoryLimiterBackend(clock=clock)
+    pauses = iter([5.0, 5.0, 5.0])
+
+    def sleep(seconds: float) -> None:
+        clock.now += seconds
+        for pause in itertools.islice(pauses, 1):
+            backend.cooldown(pause)
+
+    limiter = RateLimiter({"global": 1.0}, image_bytes_per_minute=1000, backend=backend)
+    limiter._sleep = sleep
+    limiter.reserve("global")
+    limiter.record_transfer("iiif_image", 400, limiter.acquire("iiif_image"))
+    assert [size for _, size in backend._transfers.values()] == [400]
+
+
+def test_a_wall_clock_set_back_does_not_stop_the_requests(tmp_path: Path) -> None:
+    clock = Clock()
+    backend = SQLiteLimiterBackend(tmp_path / "limiter.sqlite", clock=clock)
+    backend.reserve(("global",), {"global": 2.0}, None)
+    backend.cooldown(30)
+    clock.now -= 3600
+    assert backend.pause_remaining() == pytest.approx(30)
+    assert backend.reserve(("global",), {"global": 2.0}, None).wait == pytest.approx(30)
+    clock.now += 31
+    assert backend.reserve(("global",), {"global": 2.0}, None).wait == pytest.approx(1)
+    backend.close()
+
+
 class _Recording:
     """Backend wrapper that records the slot of every reservation: the moment the
     backend read (its clock) plus the wait it returned. Unlike the time a process
@@ -199,9 +299,13 @@ class _Recording:
         self.inner, self.moments, self.slots = inner, moments, slots
 
     def reserve(
-        self, keys: tuple[str, ...], intervals: dict[str, float], byte_budget: int | None
+        self,
+        keys: tuple[str, ...],
+        intervals: dict[str, float],
+        byte_budget: int | None,
+        expected: int = 0,
     ) -> Reservation:
-        reservation = self.inner.reserve(keys, intervals, byte_budget)
+        reservation = self.inner.reserve(keys, intervals, byte_budget, expected)
         self.slots.append(self.moments[-1] + reservation.wait)
         return reservation
 
@@ -214,8 +318,8 @@ class _Recording:
     def pause_remaining(self) -> float:
         return self.inner.pause_remaining()
 
-    def record_transfer(self, size: int) -> None:
-        self.inner.record_transfer(size)
+    def record_transfer(self, size: int, transfer: str | None = None) -> None:
+        self.inner.record_transfer(size, transfer)
 
 
 def _worker(kind: str, where: str, rounds: int, queue: multiprocessing.Queue) -> None:  # type: ignore[type-arg]

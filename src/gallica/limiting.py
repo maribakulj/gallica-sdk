@@ -17,10 +17,10 @@ Every operation is atomic, so the same properties hold for all three
 
 from __future__ import annotations
 
+import itertools
 import sqlite3
 import threading
 import time
-from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -37,14 +37,24 @@ class Reservation:
     wait: float
     #: Pause epoch when the slot was reserved; a later pause invalidates the slot.
     epoch: int
+    #: Name of the transfer whose expected bytes were counted, for ``record_transfer``.
+    transfer: str | None = None
 
 
 class LimiterBackend(Protocol):
     def reserve(
-        self, keys: tuple[str, ...], intervals: Mapping[str, float], byte_budget: int | None
+        self,
+        keys: tuple[str, ...],
+        intervals: Mapping[str, float],
+        byte_budget: int | None,
+        expected: int = 0,
     ) -> Reservation:
-        """Reserve the next slot free for every key (and, with ``byte_budget``, when
-        the bytes of the last minute fall under it); advance each key by its interval."""
+        """Reserve the next slot free for every key and advance each key by its interval.
+
+        With ``byte_budget``, the slot also waits until ``expected`` more bytes fit in
+        the budget of the minute before it; they are counted at once, so transfers under
+        way are known to the other threads or processes, and
+        :meth:`record_transfer` puts the real size in their place."""
 
     def admitted(self, epoch: int) -> bool:
         """Whether a request reserved under ``epoch`` may leave now: no pause started
@@ -56,18 +66,22 @@ class LimiterBackend(Protocol):
     def pause_remaining(self) -> float:
         """Seconds left in the current pause, 0 when there is none."""
 
-    def record_transfer(self, size: int) -> None:
-        """Count ``size`` transferred bytes against the image budget."""
+    def record_transfer(self, size: int, transfer: str | None = None) -> None:
+        """Count ``size`` transferred bytes against the image budget, now, in place of the
+        bytes expected by the reservation of that ``transfer``."""
 
 
-def byte_budget_ready(transfers: Iterable[tuple[float, int]], now: float, budget: int) -> float:
-    """When the bytes transferred during the minute before that moment fall under
-    ``budget``, given ``(moment, size)`` transfers of the last minute, oldest first."""
-    recent = [(moment, size) for moment, size in transfers if moment > now - BYTE_WINDOW_SECONDS]
+def byte_budget_ready(
+    transfers: Iterable[tuple[float, int]], slot: float, budget: int, expected: int = 0
+) -> float:
+    """The first moment from ``slot`` on when ``expected`` more bytes (at least one) fit
+    in ``budget`` with the ``(moment, size)`` transfers of the minute before it. A
+    transfer larger than the whole budget waits for an empty minute."""
+    recent = sorted(item for item in transfers if item[0] > slot - BYTE_WINDOW_SECONDS)
     total = sum(size for _, size in recent)
-    ready = now
+    ready = slot
     for moment, size in recent:
-        if total < budget:
+        if total + max(1, expected) <= budget:
             break
         total -= size
         ready = moment + BYTE_WINDOW_SECONDS
@@ -92,23 +106,36 @@ class MemoryLimiterBackend:
         self._next_free: dict[str, float] = {}
         self._pause_until = 0.0
         self._epoch = 0
-        self._transfers: deque[tuple[float, int]] = deque()
+        self._transfers: dict[str, tuple[float, int]] = {}
+        self._names = itertools.count(1)
 
     def reserve(
-        self, keys: tuple[str, ...], intervals: Mapping[str, float], byte_budget: int | None
+        self,
+        keys: tuple[str, ...],
+        intervals: Mapping[str, float],
+        byte_budget: int | None,
+        expected: int = 0,
     ) -> Reservation:
         with self._lock:
             now = self._clock()
             slot = _slot(now, self._pause_until, self._next_free, keys)
+            transfer = None
             if byte_budget is not None:
-                while self._transfers and self._transfers[0][0] <= now - BYTE_WINDOW_SECONDS:
-                    self._transfers.popleft()
-                slot = max(slot, byte_budget_ready(self._transfers, now, byte_budget))
+                self._forget(now)
+                slot = byte_budget_ready(self._transfers.values(), slot, byte_budget, expected)
+                if expected > 0:
+                    transfer = str(next(self._names))
+                    self._transfers[transfer] = (slot, expected)
             for key in keys:
                 interval = intervals.get(key, 0.0)
                 if interval > 0:
                     self._next_free[key] = slot + interval
-            return Reservation(slot - now, self._epoch)
+            return Reservation(slot - now, self._epoch, transfer)
+
+    def _forget(self, now: float) -> None:
+        for name, (moment, _) in list(self._transfers.items()):
+            if moment <= now - BYTE_WINDOW_SECONDS:
+                del self._transfers[name]
 
     def admitted(self, epoch: int) -> bool:
         with self._lock:
@@ -125,9 +152,16 @@ class MemoryLimiterBackend:
         with self._lock:
             return max(0.0, self._pause_until - self._clock())
 
-    def record_transfer(self, size: int) -> None:
+    def record_transfer(self, size: int, transfer: str | None = None) -> None:
         with self._lock:
-            self._transfers.append((self._clock(), size))
+            if transfer is not None:
+                self._transfers.pop(transfer, None)
+            if size > 0:
+                self._transfers[str(next(self._names))] = (self._clock(), size)
+
+
+#: A wall clock that went back by more than this was set back; less is jitter.
+_CLOCK_SET_BACK = 5.0
 
 
 class SQLiteLimiterBackend:
@@ -135,7 +169,8 @@ class SQLiteLimiterBackend:
 
     Each operation is one ``BEGIN IMMEDIATE`` transaction, so processes are
     serialized by SQLite's file lock. The clock is the wall clock (``time.time``):
-    unlike the monotonic clock it means the same after a restart. Put the file on a
+    unlike the monotonic clock it means the same after a restart. An error of SQLite
+    (a full disk, a file that is not a database) is raised as it is. Put the file on a
     local disk (file locks are unreliable on some network file systems), and open
     the backend in each process rather than inheriting it through ``fork``.
     """
@@ -165,6 +200,11 @@ class SQLiteLimiterBackend:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS transfers (moment REAL NOT NULL, size INTEGER NOT NULL)"
             )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS seen "
+                "(id INTEGER PRIMARY KEY CHECK (id = 0), moment REAL NOT NULL)"
+            )
+            db.execute("INSERT OR IGNORE INTO seen VALUES (0, 0)")
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
@@ -177,57 +217,88 @@ class SQLiteLimiterBackend:
                 raise
             self._db.execute("COMMIT")
 
+    def _now(self, db: sqlite3.Connection) -> float:
+        """The wall clock; when it was set back, what is stored moves back with it, or
+        every request would wait until the clock catches up."""
+        now = self._clock()
+        (seen,) = db.execute("SELECT moment FROM seen WHERE id = 0").fetchone()
+        back = seen - now
+        if back > _CLOCK_SET_BACK:
+            db.execute("UPDATE slots SET next_free = next_free - ?", (back,))
+            db.execute("UPDATE pause SET until = until - ?", (back,))
+            db.execute("UPDATE transfers SET moment = moment - ?", (back,))
+        if now > seen or back > _CLOCK_SET_BACK:
+            db.execute("UPDATE seen SET moment = ? WHERE id = 0", (now,))
+        return now
+
     @staticmethod
     def _pause(db: sqlite3.Connection) -> tuple[float, int]:
         until, epoch = db.execute("SELECT until, epoch FROM pause WHERE id = 0").fetchone()
         return float(until), int(epoch)
 
     def reserve(
-        self, keys: tuple[str, ...], intervals: Mapping[str, float], byte_budget: int | None
+        self,
+        keys: tuple[str, ...],
+        intervals: Mapping[str, float],
+        byte_budget: int | None,
+        expected: int = 0,
     ) -> Reservation:
         with self._transaction() as db:
-            now = self._clock()
+            now = self._now(db)
             until, epoch = self._pause(db)
             marks = ",".join("?" * len(keys))
             next_free = dict(
                 db.execute(f"SELECT key, next_free FROM slots WHERE key IN ({marks})", keys)
             )
             slot = _slot(now, until, next_free, keys)
+            transfer = None
             if byte_budget is not None:
                 db.execute("DELETE FROM transfers WHERE moment <= ?", (now - BYTE_WINDOW_SECONDS,))
-                transfers = db.execute("SELECT moment, size FROM transfers ORDER BY moment")
-                slot = max(slot, byte_budget_ready(transfers.fetchall(), now, byte_budget))
+                transfers = db.execute("SELECT moment, size FROM transfers").fetchall()
+                slot = byte_budget_ready(transfers, slot, byte_budget, expected)
+                if expected > 0:
+                    added = db.execute("INSERT INTO transfers VALUES (?, ?)", (slot, expected))
+                    transfer = str(added.lastrowid)
             db.executemany(
                 "INSERT OR REPLACE INTO slots VALUES (?, ?)",
                 [(key, slot + intervals[key]) for key in keys if intervals.get(key, 0.0) > 0],
             )
-            return Reservation(slot - now, epoch)
+            return Reservation(slot - now, epoch, transfer)
 
     def admitted(self, epoch: int) -> bool:
-        with self._transaction() as db:
-            until, current = self._pause(db)
-            return current == epoch and self._clock() >= until
+        with self._lock:  # one SELECT: no need for the write lock of the file
+            until, current = self._pause(self._db)
+        return current == epoch and self._clock() >= until
 
     def cooldown(self, seconds: float) -> None:
         with self._transaction() as db:
             until, epoch = self._pause(db)
-            new_until = self._clock() + seconds
+            new_until = self._now(db) + seconds
             if new_until > until:
                 db.execute(
                     "UPDATE pause SET until = ?, epoch = ? WHERE id = 0", (new_until, epoch + 1)
                 )
 
     def pause_remaining(self) -> float:
+        with self._lock:
+            until, _ = self._pause(self._db)
+        if until <= self._clock():
+            return 0.0
         with self._transaction() as db:
+            now = self._now(db)
             until, _ = self._pause(db)
-            return max(0.0, until - self._clock())
+            return max(0.0, until - now)
 
-    def record_transfer(self, size: int) -> None:
+    def record_transfer(self, size: int, transfer: str | None = None) -> None:
         with self._transaction() as db:
-            db.execute("INSERT INTO transfers VALUES (?, ?)", (self._clock(), size))
+            if transfer is not None:
+                db.execute("DELETE FROM transfers WHERE rowid = ?", (int(transfer),))
+            if size > 0:
+                db.execute("INSERT INTO transfers VALUES (?, ?)", (self._now(db), size))
 
     def close(self) -> None:
-        self._db.close()
+        with self._lock:
+            self._db.close()
 
 
 #: Lua shared by the Redis scripts. ``ARGV[1]`` is the moment given by a test clock,
@@ -247,7 +318,7 @@ end
 """
 
 # KEYS: pause hash, transfers sorted set, then one slot key per bucket.
-# ARGV: moment, byte budget or '', window, then one interval per bucket.
+# ARGV: moment, byte budget or '', window, expected bytes, then one interval per bucket.
 _LUA_RESERVE = """
 local t = now()
 local until_, epoch = pause()
@@ -256,31 +327,35 @@ for i = 3, #KEYS do
   local v = tonumber(redis.call('GET', KEYS[i]))
   if v then slot = math.max(slot, v) end
 end
+local transfer = ''
 if ARGV[2] ~= '' then
-  local budget, window = tonumber(ARGV[2]), tonumber(ARGV[3])
+  local budget, window, expected = tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])
   redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', num(t - window))
-  local rows = redis.call('ZRANGE', KEYS[2], 0, -1, 'WITHSCORES')
+  local rows = redis.call('ZRANGEBYSCORE', KEYS[2], '(' .. num(slot - window), '+inf', 'WITHSCORES')
   local sizes, total = {}, 0
   for i = 1, #rows, 2 do
     sizes[i] = tonumber(string.match(rows[i], ':(%d+)$'))
     total = total + sizes[i]
   end
-  local ready = t
   for i = 1, #rows, 2 do
-    if total < budget then break end
+    if total + math.max(1, expected) <= budget then break end
     total = total - sizes[i]
-    ready = tonumber(rows[i + 1]) + window
+    slot = tonumber(rows[i + 1]) + window
   end
-  slot = math.max(slot, ready)
+  if expected > 0 then
+    transfer = redis.call('HINCRBY', KEYS[1], 'seq', 1) .. ':' .. ARGV[4]
+    redis.call('ZADD', KEYS[2], num(slot), transfer)
+    redis.call('EXPIRE', KEYS[2], string.format('%d', math.ceil(slot - t + window) + 3600))
+  end
 end
 for i = 3, #KEYS do
-  local interval = tonumber(ARGV[i + 1])
+  local interval = tonumber(ARGV[i + 2])
   if interval > 0 then
     local ttl = math.ceil(slot + interval - t) + 3600
     redis.call('SET', KEYS[i], num(slot + interval), 'EX', string.format('%d', ttl))
   end
 end
-return {num(slot - t), epoch}
+return {num(slot - t), epoch, transfer}
 """
 
 # ARGV: moment, epoch of the reservation.
@@ -307,9 +382,12 @@ local until_ = pause()
 return num(math.max(0, until_ - now()))
 """
 
-# ARGV: moment, size, window. Members are "<sequence>:<size>", unique per transfer.
+# ARGV: moment, size, window, reserved transfer or ''. Members are "<sequence>:<size>",
+# unique per transfer.
 _LUA_RECORD = """
 local t = now()
+if ARGV[4] ~= '' then redis.call('ZREM', KEYS[2], ARGV[4]) end
+if tonumber(ARGV[2]) <= 0 then return 0 end
 local seq = redis.call('HINCRBY', KEYS[1], 'seq', 1)
 redis.call('ZADD', KEYS[2], num(t), seq .. ':' .. ARGV[2])
 redis.call('EXPIRE', KEYS[2], string.format('%d', math.ceil(tonumber(ARGV[3])) + 3600))
@@ -362,15 +440,21 @@ class RedisLimiterBackend:
         return script(keys=keys, args=[self._moment(), *args])
 
     def reserve(
-        self, keys: tuple[str, ...], intervals: Mapping[str, float], byte_budget: int | None
+        self,
+        keys: tuple[str, ...],
+        intervals: Mapping[str, float],
+        byte_budget: int | None,
+        expected: int = 0,
     ) -> Reservation:
         args = [
             "" if byte_budget is None else str(byte_budget),
             repr(BYTE_WINDOW_SECONDS),
+            str(int(expected)),
             *(repr(float(intervals.get(key, 0.0))) for key in keys),
         ]
-        wait, epoch = self._call(self._reserve, args, keys)
-        return Reservation(float(wait), int(epoch))
+        wait, epoch, transfer = self._call(self._reserve, args, keys)
+        name = transfer.decode() if isinstance(transfer, bytes) else str(transfer)
+        return Reservation(float(wait), int(epoch), name or None)
 
     def admitted(self, epoch: int) -> bool:
         return int(self._call(self._admitted, [str(epoch)])) == 1
@@ -381,5 +465,5 @@ class RedisLimiterBackend:
     def pause_remaining(self) -> float:
         return float(self._call(self._pause_remaining, []))
 
-    def record_transfer(self, size: int) -> None:
-        self._call(self._record, [str(int(size)), repr(BYTE_WINDOW_SECONDS)])
+    def record_transfer(self, size: int, transfer: str | None = None) -> None:
+        self._call(self._record, [str(int(size)), repr(BYTE_WINDOW_SECONDS), transfer or ""])

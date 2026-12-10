@@ -28,7 +28,7 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> 
         transport = Transport(client=client, intervals={}, sleeper=lambda _: None)
         return Gallica(transport=transport, strict=strict)
 
-    monkeypatch.setattr(cli, "Gallica", factory)
+    monkeypatch.setattr(cli, "_open", factory)
 
     def invoke(*argv: str) -> tuple[int, dict[str, Any]]:
         code = cli.main(list(argv))
@@ -76,7 +76,7 @@ def test_outputs_validate(run: Any, validator: Any, argv: tuple[str, ...], raw: 
 
 def test_corpus_commands_validate(run: Any, validator: Any, tmp_path: Path) -> None:
     corpus = tmp_path / "corpus"
-    cli.Gallica(strict=False).corpus(["bpt6k5738219s"]).fetch(corpus, text=True, views=[10])  # type: ignore[operator]
+    cli._open(strict=False).corpus(["bpt6k5738219s"]).fetch(corpus, text=True, views=[10])  # type: ignore[operator]
     for argv in (
         ("corpus-status", str(corpus), "--verify"),
         ("export-csv", str(corpus), str(tmp_path / "corpus.csv")),

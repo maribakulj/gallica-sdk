@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import warnings
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -16,6 +18,7 @@ from gallica import (
     Transport,
     capabilities,
     cli,
+    shared_rate_limiter,
 )
 
 
@@ -28,7 +31,7 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> 
         transport = Transport(client=client, intervals={}, sleeper=lambda _: None)
         return Gallica(transport=transport, strict=strict)
 
-    monkeypatch.setattr(cli, "Gallica", factory)
+    monkeypatch.setattr(cli, "_open", factory)
 
     def invoke(*argv: str) -> tuple[int, dict[str, Any]]:
         code = cli.main(list(argv))
@@ -221,7 +224,7 @@ def test_unforeseen_errors_keep_the_envelope(
 
 def test_export_command(run: Any, tmp_path: Any) -> None:
     corpus = tmp_path / "corpus"
-    cli.Gallica(strict=False).corpus(["bpt6k5738219s"]).fetch(corpus)  # type: ignore[operator]
+    cli._open(strict=False).corpus(["bpt6k5738219s"]).fetch(corpus)  # type: ignore[operator]
     code, payload = run(
         "export",
         str(corpus),
@@ -247,3 +250,44 @@ def test_export_command(run: Any, tmp_path: Any) -> None:
         "http://rightsstatements.org/vocab/NoC-NC/1.0/",
     )
     assert code == cli.EXIT_ERROR and payload["error"]["type"] == "ExportError"
+
+
+# --- pacing shared between commands ------------------------------------------------
+
+
+def _waits(commands: int) -> list[float]:
+    """The seconds each command, with its own client, waits before its request."""
+    waits: list[float] = []
+    for _ in range(commands):
+        with cli._open(strict=False) as gallica:
+            waits.append(gallica._transport.limiter.reserve("search"))
+    return waits
+
+
+def test_commands_share_their_pacing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.delenv(cli.LIMITER_VARIABLE, raising=False)
+    first, second, third = _waits(3)
+    assert first == 0 and 5 < second <= 6.7 and 11 < third <= 13.4
+    assert (tmp_path / "gallica-sdk" / "limiter.sqlite").is_file()
+
+    monkeypatch.setenv(cli.LIMITER_VARIABLE, str(tmp_path / "mine.sqlite"))
+    assert _waits(1) == [0]
+    assert (tmp_path / "mine.sqlite").is_file()
+
+
+def test_an_unusable_state_file_is_a_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "file").write_text("not a directory", encoding="utf-8")
+    (tmp_path / "notes.sqlite").write_text("not a database" * 100, encoding="utf-8")
+    for unusable in (tmp_path / "file" / "limiter.sqlite", tmp_path / "notes.sqlite"):
+        monkeypatch.setenv(cli.LIMITER_VARIABLE, str(unusable))
+        with pytest.warns(UserWarning, match="pacing is not shared"), cli._open(strict=False):
+            pass
+    monkeypatch.setenv(cli.LIMITER_VARIABLE, "off")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with cli._open(strict=True) as gallica:
+            assert gallica._transport.limiter is shared_rate_limiter()

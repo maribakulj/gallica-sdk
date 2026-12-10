@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 
@@ -22,6 +22,7 @@ from gallica.exceptions import (
 )
 from gallica.transport import (
     DEFAULT_INTERVALS,
+    USER_AGENT,
     RateLimiter,
     Transport,
     parse_retry_after,
@@ -350,19 +351,18 @@ def test_rate_limiter_gives_concurrent_threads_distinct_slots() -> None:
 
 def test_image_byte_budget_waits_for_the_window_to_clear() -> None:
     clock = FakeClock()
-    limiter = RateLimiter({}, image_bytes_per_minute=1000, clock=clock, sleeper=clock.sleep)
+    budget = 10_000_000
+    limiter = RateLimiter({}, image_bytes_per_minute=budget, clock=clock, sleeper=clock.sleep)
 
-    limiter.acquire("iiif_image")
-    limiter.record_transfer("iiif_image", 600)
+    limiter.record_transfer("iiif_image", 4_000_000, limiter.acquire("iiif_image"))
     clock.now += 10
-    limiter.acquire("iiif_image")
-    limiter.record_transfer("iiif_image", 600)
+    limiter.record_transfer("iiif_image", 4_000_000, limiter.acquire("iiif_image"))
     clock.now += 5
     limiter.acquire("search")
-    limiter.record_transfer("search", 10_000)
+    limiter.record_transfer("search", 90_000_000)
     assert clock.sleeps == []
 
-    limiter.acquire("iiif_image")
+    limiter.acquire("iiif_image")  # 8 MB, and 4 more expected
     assert clock.sleeps == [45.0]
 
 
@@ -519,3 +519,39 @@ def test_a_shorter_pause_does_not_shorten_the_current_one() -> None:
 def test_server_errors_are_retryable_only_when_transient(status: int, retryable: bool) -> None:
     error = GallicaServerError("failed", status_code=status, url="https://example.test/")
     assert error.retryable is retryable
+
+
+def test_a_response_sent_drop_by_drop_is_given_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = FakeClock()
+
+    class Drops(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            while True:
+                clock.now += 30
+                yield b"x"
+
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, stream=Drops()))
+    )
+    monkeypatch.setattr("gallica.transport.time.monotonic", clock)
+    transport = Transport(
+        client=client, retries=0, intervals={}, sleeper=clock.sleep, max_transfer_seconds=100
+    )
+    with pytest.raises(GallicaConnectionError, match="still incomplete after 100 s"):
+        transport.get("https://example.test/")
+
+
+def test_a_client_that_does_not_say_who_asks_gets_the_user_agent_of_the_sdk() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["User-Agent"])
+        return httpx.Response(200)
+
+    mock = httpx.MockTransport(handler)
+    for client in (
+        httpx.Client(transport=mock),
+        httpx.Client(transport=mock, headers={"User-Agent": "mine/1.0"}),
+    ):
+        Transport(client=client, intervals={}).get("https://example.test/")
+    assert seen == [USER_AGENT, "mine/1.0"]

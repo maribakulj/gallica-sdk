@@ -22,7 +22,13 @@ gallica corpus-status corpus-etretat --verify
 gallica --pretty --raw metadata bpt6k5738219s
 ```
 
-`gallica --version` affiche la version installée. Les commandes réseau passent par le même client que l'API Python, avec le même espacement des requêtes. Chaque commande correspond à une opération de `gallica capabilities` (`gallica.cli.COMMANDS`). Une opération sans commande a sa raison dans `gallica.cli.NOT_IN_CLI` (une poignée sans requête, des octets, un parcours sans borne) ; un test vérifie la parité dans les deux sens.
+`gallica --version` affiche la version installée. Les commandes réseau passent par le même client que l'API Python. `search --ungrouped` compte et liste les documents un par un, sans regrouper les volumes ni les numéros (voir [search.md](search.md)). Chaque commande correspond à une opération de `gallica capabilities` (`gallica.cli.COMMANDS`). Une opération sans commande a sa raison dans `gallica.cli.NOT_IN_CLI` (une poignée sans requête, des octets, un parcours sans borne) ; un test vérifie la parité dans les deux sens.
+
+## Espacement entre les commandes
+
+Chaque commande est un processus, mais toutes celles d'un même utilisateur partagent leur espacement et les pauses demandées par la passerelle : une boucle `for` dans un terminal, ou un agent qui enchaîne les appels, respecte les quotas comme un seul programme. Une commande peut donc attendre avant d'envoyer sa requête (6,7 s entre deux `search`).
+
+L'état est un fichier SQLite, `$XDG_STATE_HOME/gallica-sdk/limiter.sqlite` (`~/.local/state/…` par défaut, `%LOCALAPPDATA%` sous Windows). La variable d'environnement `GALLICA_LIMITER` donne un autre fichier, par exemple commun à plusieurs utilisateurs ou à vos propres scripts (voir [quotas.md](quotas.md)), ou `off` pour ne rien partager. Si le fichier ne peut pas être ouvert, la commande s'exécute quand même et le dit dans `warnings`.
 
 ## Schémas
 

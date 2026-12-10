@@ -8,6 +8,7 @@ import math
 import re
 import time
 import unicodedata
+from collections import deque
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -124,12 +125,21 @@ def _named_resources(url: httpx.URL) -> set[tuple[str, str | None]]:
     return found
 
 
+#: Counted in advance for an image, at least: a tenth of the published budget, so that one
+#: image up to twice as large as expected still fits in it.
+_LEAST_EXPECTED_BYTES = 1_500_000
+#: The next image is expected to be at most as large as the largest of these.
+_IMAGE_SIZES_KEPT = 8
+
+
 class RateLimiter:
     """Thread-safe request pacing, meant to be shared by every client of a process.
 
     Each request reserves the next free slot of the ``global`` bucket and of its own
-    bucket, then sleeps until that slot. Image buckets additionally wait until the
-    bytes transferred during the last minute fall under ``image_bytes_per_minute``.
+    bucket, then sleeps until that slot. Image buckets additionally wait until one more
+    image fits in ``image_bytes_per_minute`` with those of the last minute. Its size is
+    not known before it is received: the largest of the last images (at least 1.5 MB)
+    is counted in advance, then replaced by the real size.
 
     The state lives in a backend (:mod:`gallica.limiting`): in memory by default,
     for the threads of one process; :class:`~gallica.limiting.SQLiteLimiterBackend`
@@ -161,18 +171,26 @@ class RateLimiter:
         self.image_bytes_per_minute = image_bytes_per_minute
         self.backend: LimiterBackend = backend or MemoryLimiterBackend(clock=clock)
         self._sleep = sleeper
+        self._image_sizes: dict[str, deque[int]] = {
+            bucket: deque(maxlen=_IMAGE_SIZES_KEPT) for bucket in IMAGE_BUCKETS
+        }
 
     def _reserve(self, bucket: str) -> Reservation:
         keys = ("global", bucket) if bucket != "global" else ("global",)
-        budget = self.image_bytes_per_minute if bucket in IMAGE_BUCKETS else None
-        return self.backend.reserve(keys, self.intervals, budget)
+        if bucket not in IMAGE_BUCKETS or self.image_bytes_per_minute is None:
+            return self.backend.reserve(keys, self.intervals, None)
+        budget = self.image_bytes_per_minute
+        # Copied at once: another thread may record a size meanwhile.
+        expected = min(max((_LEAST_EXPECTED_BYTES, *self._image_sizes[bucket])), budget)
+        return self.backend.reserve(keys, self.intervals, budget, expected)
 
     def reserve(self, bucket: str) -> float:
         """Reserve the next slot for ``bucket`` and return the seconds to wait for it."""
         return self._reserve(bucket).wait
 
-    def acquire(self, bucket: str) -> None:
-        """Block until a request of ``bucket`` may be sent.
+    def acquire(self, bucket: str) -> str | None:
+        """Block until a request of ``bucket`` may be sent. For an image, return the name
+        of its transfer, to give to :meth:`record_transfer`.
 
         Admission is decided when the request leaves, not when its slot was
         reserved: if a pause (:meth:`cooldown`) started while this request was
@@ -184,7 +202,9 @@ class RateLimiter:
             if reservation.wait > 0:
                 self._sleep(reservation.wait)
             if self.backend.admitted(reservation.epoch):
-                return
+                return reservation.transfer
+            if reservation.transfer is not None:
+                self.backend.record_transfer(0, reservation.transfer)
 
     def cooldown(self, seconds: float) -> None:
         """Delay every request of this limiter, including those already waiting,
@@ -197,11 +217,15 @@ class RateLimiter:
         """Return the seconds left in the current pause (0 when there is none)."""
         return self.backend.pause_remaining()
 
-    def record_transfer(self, bucket: str, size: int) -> None:
-        """Count ``size`` transferred bytes against the image budget."""
-        if bucket not in IMAGE_BUCKETS or size <= 0 or self.image_bytes_per_minute is None:
+    def record_transfer(self, bucket: str, size: int, transfer: str | None = None) -> None:
+        """Count ``size`` transferred bytes against the image budget, in place of those
+        counted in advance for that ``transfer`` (see :meth:`acquire`)."""
+        if bucket not in IMAGE_BUCKETS or self.image_bytes_per_minute is None:
             return
-        self.backend.record_transfer(size)
+        if size > 0:
+            self._image_sizes[bucket].append(size)
+        if size > 0 or transfer is not None:
+            self.backend.record_transfer(size, transfer)
 
 
 _SHARED_LIMITER = RateLimiter()
@@ -399,6 +423,9 @@ class Transport:
     for: :class:`~gallica.GallicaRateLimitError` is raised instead. Other HTTP
     errors are raised immediately as :class:`~gallica.GallicaHTTPError` subclasses.
 
+    ``timeout`` bounds each read and write; ``max_transfer_seconds`` the whole body, which
+    a server could otherwise send byte by byte for ever.
+
     ``sleeper`` is used for retry back-off and, when ``intervals`` is given, for the
     private limiter built from it; the shared default limiter always uses
     :func:`time.sleep`. Pass ``limiter=`` to control pacing completely.
@@ -415,6 +442,7 @@ class Transport:
         sleeper: Callable[[float], None] = time.sleep,
         max_retry_wait: float = 60.0,
         max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
+        max_transfer_seconds: float = 600.0,
         user_agent: str = USER_AGENT,
         application: str | None = None,
     ) -> None:
@@ -422,6 +450,8 @@ class Transport:
             raise ValueError("timeout must be finite and > 0")
         if isinstance(retries, bool) or not isinstance(retries, int) or not 0 <= retries <= 10:
             raise ValueError("retries must be an integer between 0 and 10")
+        if not math.isfinite(max_transfer_seconds) or max_transfer_seconds <= 0:
+            raise ValueError("max_transfer_seconds must be finite and > 0")
         if not math.isfinite(max_retry_wait) or max_retry_wait < 0:
             raise ValueError("max_retry_wait must be finite and >= 0")
         if (
@@ -435,7 +465,7 @@ class Transport:
         if not user_agent.strip():
             raise ValueError("user_agent must not be empty")
         user_agent = user_agent_for(application, user_agent)
-        #: The ``User-Agent`` sent with every request of a client this transport built.
+        #: The ``User-Agent`` sent with every request, unless the ``client`` given has its own.
         self.user_agent = user_agent
 
         if limiter is not None:
@@ -454,6 +484,7 @@ class Transport:
         self._sleep = sleeper
         self._max_retry_wait = max_retry_wait
         self._max_response_bytes = max_response_bytes
+        self._max_transfer_seconds = max_transfer_seconds
 
     def close(self) -> None:
         if self._owns_client:
@@ -475,36 +506,46 @@ class Transport:
         digits = declared.lstrip("0") or "0"
         return len(digits) > len(limit) or (len(digits) == len(limit) and digits > limit)
 
-    def _send(self, url: str, params: Mapping[str, Any] | None, bucket: str) -> httpx.Response:
+    def _send(
+        self, url: str, params: Mapping[str, Any] | None, bucket: str, transfer: str | None
+    ) -> httpx.Response:
+        """Send one request, already admitted, and read its whole body."""
+        streamed: httpx.Response | None = None
+        received = 0
         try:
             request = self._client.build_request("GET", url, params=params)
-        except httpx.InvalidURL as exc:
-            raise ValueError(f"invalid URL {url!r}: {exc}") from exc
-        try:
+            if request.headers.get("User-Agent", "").startswith("python-httpx/"):
+                # A client given by the caller that does not say who is asking.
+                request.headers["User-Agent"] = self.user_agent
+            deadline = time.monotonic() + self._max_transfer_seconds
             # Redirections are checked one by one (see _follow), whatever the client does.
             streamed = self._client.send(request, stream=True, follow_redirects=False)
-        except httpx.DecodingError as exc:
-            raise GallicaResponseError(f"response body of {request.url} cannot be decoded") from exc
-        except httpx.RequestError as exc:
-            raise GallicaConnectionError(f"could not reach {request.url}: {exc}") from exc
-        chunks: list[bytes] = []
-        received = 0
-        oversized = self._too_large(streamed.headers.get("Content-Length"))
-        try:
+            chunks: list[bytes] = []
+            oversized = self._too_large(streamed.headers.get("Content-Length"))
             if not oversized:
                 for chunk in streamed.iter_bytes():
                     received += len(chunk)
                     if received > self._max_response_bytes:
                         oversized = True
                         break
+                    if time.monotonic() > deadline:
+                        raise GallicaConnectionError(
+                            f"{request.url} still incomplete after "
+                            f"{self._max_transfer_seconds:.0f} s"
+                        )
                     chunks.append(chunk)
+        except httpx.InvalidURL as exc:
+            raise ValueError(f"invalid URL {url!r}: {exc}") from exc
         except httpx.DecodingError as exc:
             raise GallicaResponseError(f"response body of {request.url} cannot be decoded") from exc
         except httpx.RequestError as exc:
-            raise GallicaConnectionError(f"connection lost while reading {request.url}") from exc
+            what = "could not reach" if streamed is None else "connection lost while reading"
+            raise GallicaConnectionError(f"{what} {request.url}: {exc}") from exc
         finally:
-            streamed.close()
-            self.limiter.record_transfer(bucket, streamed.num_bytes_downloaded or received)
+            if streamed is not None:
+                streamed.close()
+                received = streamed.num_bytes_downloaded or received
+            self.limiter.record_transfer(bucket, received, transfer)
         if oversized and streamed.is_success:
             raise GallicaResponseError(
                 f"response larger than {self._max_response_bytes} bytes: {streamed.url}"
@@ -551,17 +592,17 @@ class Transport:
         )
 
     def _follow(
-        self, url: str, params: Mapping[str, Any] | None, bucket: str
+        self, url: str, params: Mapping[str, Any] | None, bucket: str, transfer: str | None
     ) -> httpx.Response:
         """Send the request, then its redirections within the same resource, each one
         paced like a request."""
-        response = self._send(url, params, bucket)
+        response = self._send(url, params, bucket, transfer)
         for _ in range(_MAX_REDIRECTS):
             if not response.has_redirect_location:
                 return response
             target = self._redirect_target(response)
-            self.limiter.acquire(bucket)
-            response = self._send(str(target), None, bucket)
+            transfer = self.limiter.acquire(bucket)
+            response = self._send(str(target), None, bucket, transfer)
         if response.has_redirect_location:
             raise GallicaResponseError(f"too many redirects for {url}")
         return response
@@ -604,10 +645,10 @@ class Transport:
                     url=url,
                     retry_after=remaining,
                 )
-            self.limiter.acquire(bucket)
+            transfer = self.limiter.acquire(bucket)
             started = time.monotonic()
             try:
-                response = self._follow(url, params, bucket)
+                response = self._follow(url, params, bucket, transfer)
             except GallicaConnectionError as exc:
                 delay = min(self._backoff(attempt), self._max_retry_wait)
                 if attempt >= self._retries:
