@@ -12,6 +12,7 @@ GallicaError                        base de toutes les erreurs du SDK
 │   ├── GallicaGoneError            410 : document retiré de la consultation en ligne
 │   ├── GallicaAccessError          401 ou 403 : accès restreint
 │   │   └── GallicaBlockedError     page de blocage anti-robot au lieu du service
+│   ├── GallicaRedirectError        redirection vers une autre ressource : location, ark
 │   ├── GallicaRateLimitError       429 persistant ou Retry-After trop long : retry_after   retryable
 │   └── GallicaServerError          5xx ; retryable seulement pour 502, 503, 504
 └── GallicaResponseError            réponse reçue mais contenu inattendu
@@ -56,11 +57,14 @@ with Gallica() as gallica:
 | vue sans texte | pas d'erreur : `Page.text()` renvoie `""` |
 | vue qui n'existe pas, avec `Page.text()` | `""` aussi : le service ne distingue pas ce cas ; vérifiez avec `page_count()` (`Corpus` le fait) |
 | document à accès restreint | `GallicaAccessError` |
+| redirection vers un autre document, une autre vue ou un autre serveur | `GallicaRedirectError`, sans suivre la redirection : `location` donne la cible, `ark` le document qu'elle désigne (par exemple un ARK qui en remplace un autre). Demandez-le explicitement s'il convient |
 | notice, pagination, ALTO, `info.json`, manifeste, résultat ContentSearch ou liste de fascicules qui désigne une autre ressource que celle demandée | `GallicaIdentityError` (voir [`identite.md`](identite.md)) |
 | page HTML, JSON ou XML d'erreur au lieu d'ALTO, d'image ou de texte | `GallicaResponseError` |
 | image tronquée, d'un autre format ou d'une autre largeur que demandé | `GallicaResponseError` |
 | ALTO sans espace de noms connu, sans page, ou dont les mots sortent de la page | `GallicaResponseError` |
 | `search_all` ou `search_text_all` interrompu avant le total annoncé, total qui change, pages qui se chevauchent ou se répètent | `GallicaIncompleteResultsError` |
+| requête en échec pendant `search_all` | l'erreur du service ; redemander la notice suivante reprend le parcours à la même page (voir [`search.md`](search.md)) |
+| pause de plus de `max_pause` demandée par la passerelle pendant `Corpus.fetch` | `GallicaRateLimitError` : l'exécution s'arrête sans rien marquer en échec, la même commande reprend plus tard |
 | plusieurs numéros d'un périodique le même jour avec `issue()` | `GallicaError` : utiliser `issues_on()` |
 
 ## Valeurs absentes normales

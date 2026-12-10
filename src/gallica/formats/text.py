@@ -8,9 +8,10 @@ Windows-1252, then ISO-8859-1, and the encoding used is returned.
 
 from __future__ import annotations
 
-import json
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+
+from ._json import load_json
 
 #: Markup the gateway itself puts in plain text: line breaks.
 _TEXT_MARKUP_ROOTS = frozenset({"br", "escape"})
@@ -44,7 +45,7 @@ def _is_json(stripped: bytes) -> bool:
     if stripped[:1] not in (b"{", b"["):
         return False
     try:
-        json.loads(stripped)
+        load_json(stripped)
     except ValueError:
         return False
     return True

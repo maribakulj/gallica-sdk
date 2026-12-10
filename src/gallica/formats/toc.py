@@ -49,15 +49,21 @@ def _text(element: ET.Element) -> str:
     return " ".join("".join(element.itertext()).split())
 
 
-def _walk(element: ET.Element, depth: int, out: list[tuple[ET.Element, int]]) -> None:
-    for child in element:
-        name = _local(child.tag)
+def _rows(root: ET.Element) -> list[tuple[ET.Element, int]]:
+    """Every ``row`` in document order, with its level (no recursion: a hostile file
+    may be nested deeper than Python's stack)."""
+    found: list[tuple[ET.Element, int]] = []
+    pending = [(child, 1) for child in reversed(root)]
+    while pending:
+        element, depth = pending.pop()
+        name = _local(element.tag)
+        if name == "row":
+            found.append((element, depth))
+            continue
         if re.fullmatch(r"div\d", name):
-            _walk(child, int(name[3]) + 1, out)
-        elif name == "row":
-            out.append((child, depth))
-        else:
-            _walk(child, depth, out)
+            depth = int(name[3]) + 1
+        pending.extend((child, depth) for child in reversed(element))
+    return found
 
 
 def read_tei_toc(root: ET.Element) -> TeiToc:
@@ -70,11 +76,9 @@ def read_tei_toc(root: ET.Element) -> TeiToc:
             match = _ID_RE.fullmatch(element.get("id", ""))  # pragma: no mutate
             document_number = match[1] if match else None
             break
-    rows: list[tuple[ET.Element, int]] = []
-    _walk(root, 1, rows)
     entries: list[TocEntry] = []
     numbers: list[str] = []
-    for row, depth in rows:
+    for row, depth in _rows(root):
         seg = next((e for e in row.iter() if _local(e.tag) == "seg"), None)
         xref = next((e for e in row.iter() if _local(e.tag) == "xref"), None)
         title = _text(seg) if seg is not None else ""

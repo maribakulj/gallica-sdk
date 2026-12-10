@@ -23,6 +23,7 @@ from .exceptions import (
     GallicaIdentityError,
     GallicaResponseError,
 )
+from .formats._json import load_json
 from .formats.alto import AltoFormatError, AltoPage, read_alto
 from .formats.iiif import IIIFCanvas, IIIFFormatError, Rights, read_canvas, read_rights
 from .formats.image import IIIF_FORMATS, ImageFormat, ImageFormatError, read_image_header
@@ -91,7 +92,7 @@ def _reject_html(response: httpx.Response, *, service: str) -> None:
 def _validate_categories(response: httpx.Response, *, query: str) -> Categories:
     _reject_html(response, service="Categories")
     try:
-        payload: object = response.json()
+        payload = load_json(response.content)
     except ValueError as exc:
         raise GallicaResponseError("Categories response is not valid JSON") from exc
     if not isinstance(payload, list):
@@ -294,7 +295,7 @@ def _iiif_version_from_structure(
 def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifest:
     _reject_html(response, service="IIIF Presentation manifest")
     try:
-        payload: object = response.json()
+        payload = load_json(response.content)
     except ValueError as exc:
         raise GallicaResponseError("IIIF Presentation manifest is not valid JSON") from exc
     if not isinstance(payload, dict):
@@ -417,7 +418,7 @@ def _iiif_image_version(
 def _validate_iiif_info(response: httpx.Response) -> IIIFImageInfo:
     _reject_html(response, service="IIIF info.json")
     try:
-        payload: object = response.json()
+        payload = load_json(response.content)
     except ValueError as exc:
         raise GallicaResponseError("IIIF info response is not valid JSON") from exc
     if not isinstance(payload, dict):
@@ -571,6 +572,7 @@ class Gallica:
         limit: int | None = None,
         page_size: int = 50,
         collapsing: bool | None = None,
+        start_record: int = 1,
     ) -> SearchWalk:
         """Iterate over every record of an SRU query, page by page, lazily.
 
@@ -578,10 +580,15 @@ class Gallica:
         pages, no record twice, no early end) and raises
         :class:`GallicaIncompleteResultsError` otherwise. After the last page of an
         exhaustive walk the total is asked again; ``walk.report`` gives the outcome.
+
+        After a failed request, going on with the same walk sends the page again.
+        ``start_record`` takes up, in another process for instance, a walk whose report
+        gave ``next_record``; the records before it are not checked against the new ones.
         """
         check_text("query", query)
         limit = check_optional_int("limit", limit)
         page_size = check_int("page_size", page_size, maximum=50)
+        start_record = check_int("start_record", start_record)
         if collapsing is not None and not isinstance(collapsing, bool):
             raise TypeError("collapsing must be a boolean or None")
 
@@ -600,6 +607,7 @@ class Gallica:
             limit=limit,
             page_size=page_size,
             strict=self.strict,
+            start_record=start_record,
         )
 
     @staticmethod

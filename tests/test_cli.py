@@ -182,15 +182,36 @@ def test_invalid_argument(run: Any) -> None:
     assert payload["error"]["type"] == "ValueError"
 
 
-def test_bounds_are_checked_by_the_parser() -> None:
+def test_bounds_are_checked_by_the_parser(run: Any) -> None:
     for argv in (
         ["search", "q", "--limit", "51"],
         ["search", "q", "--start-record", "0"],
         ["iiif-info", "a", "0"],
     ):
-        with pytest.raises(SystemExit) as exc:
-            cli.main(argv)
-        assert exc.value.code == 2
+        code, payload = run(*argv)
+        assert code == cli.EXIT_USAGE
+        assert payload["ok"] is False and payload["error"]["type"] == "UsageError"
+
+
+def test_unforeseen_errors_keep_the_envelope(
+    run: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    code, payload = run("corpus-status", str(tmp_path / "faute-de-frappe"))
+    assert code == cli.EXIT_ERROR and payload["error"]["type"] == "FileNotFoundError"
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied", "corpus.csv")
+
+    monkeypatch.setattr(cli, "export_csv", fail)
+    code, payload = run("export-csv", "corpus", "corpus.csv")
+    assert code == cli.EXIT_ERROR and payload["error"]["type"] == "PermissionError"
+
+    def crash(*args: object, **kwargs: object) -> None:
+        raise RecursionError("boom")
+
+    monkeypatch.setattr(cli, "export_csv", crash)
+    code, payload = run("export-csv", "corpus", "corpus.csv")
+    assert code == cli.EXIT_ERROR and payload["error"]["type"] == "RecursionError"
 
 
 def test_export_command(run: Any, tmp_path: Any) -> None:

@@ -90,6 +90,9 @@ Après une erreur de connexion (DNS, TLS, coupure, délai dépassé) ou une rép
 - Après un 429, tout le limiteur fait une pause, pas seulement le compartiment concerné. La pause dure **tout** le `Retry-After` demandé par la passerelle, même quand l'appelant n'attend pas (au-delà de `max_retry_wait`) : les autres requêtes du processus la respectent.
 - Une requête qui attendait déjà son créneau quand la pause a commencé ne part pas pendant la pause : elle reprend un créneau après elle.
 - Tant qu'il reste plus de `max_retry_wait` secondes de pause, un nouvel appel lève aussitôt `GallicaRateLimitError` (avec `retry_after` = temps restant) sans rien envoyer.
+- `Corpus.fetch()` travaille pendant des heures : il attend la fin d'une pause, jusqu'à `max_pause` (une heure par défaut), puis redemande le même fichier. Au-delà, il s'arrête avec `GallicaRateLimitError` sans marquer le reste en échec ; le même appel reprend plus tard.
+- Une pause dure au plus un jour, même si `Retry-After` en demande davantage ; une valeur illisible est ignorée.
+- Une redirection n'est suivie que vers la même ressource sur la même passerelle, et compte comme une requête pour l'espacement.
 - Une réponse 500 de la passerelle n'est pas réessayée : elle signale une vue absente ou une requête invalide, et ne change pas en réessayant.
 
 ```python

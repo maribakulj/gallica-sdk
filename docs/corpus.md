@@ -207,6 +207,8 @@ Le résultat est un sac [BagIt 1.0](https://www.rfc-editor.org/rfc/rfc8493) (man
 
 **Droits et source, par document.** Les droits des documents Gallica varient : domaine public, documents sous droits, documents de partenaires. Chaque export reprend, pour chaque document, son `dc:rights` (souvent une mention par langue, séparées par ` | `) et son `dc:source` tels que les donne la notice stockée, sans les résumer : dans le crate, `copyrightNotice` et `creditText` de l'entité du document (termes schema.org ajoutés au contexte RO-Crate 1.1 par leur IRI) ; dans la table, les colonnes `rights` et `source`.
 
+Un titre, des droits ou une source qui commencent par `=`, `+`, `-` ou `@` sont précédés d'une apostrophe dans la table : un tableur les exécuterait comme une formule. Les valeurs exactes sont dans `metadata.json`.
+
 **Table CSV seule.** `export_csv(corpus, "corpus.csv")` (ou `gallica export-csv corpus corpus.csv`) écrit la table sans copier les fichiers : une ligne par artefact, avec `ark`, `kind`, `view`, `width`, `path`, `media_type`, `size`, `sha256`, `source_url`, `retrieved_at`, `run_id`, `version`, `title`, `rights` et `source`. Chaque fichier est d'abord comparé au journal, comme pour le sac.
 
 Garanties :

@@ -26,6 +26,7 @@ from .exceptions import (
     GallicaNotFoundError,
     GallicaQueryError,
     GallicaRateLimitError,
+    GallicaRedirectError,
     GallicaResponseError,
     GallicaServerError,
 )
@@ -89,6 +90,7 @@ __all__ = [
     "GallicaNotFoundError",
     "GallicaQueryError",
     "GallicaRateLimitError",
+    "GallicaRedirectError",
     "GallicaResponseError",
     "GallicaServerError",
     "GeometryError",
