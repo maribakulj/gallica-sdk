@@ -243,20 +243,31 @@ export_bag(
 
 ou `gallica export corpus-etretat corpus-etretat-bag --title … --description … --license …`.
 
-Le résultat est un sac [BagIt 1.0](https://www.rfc-editor.org/rfc/rfc8493) (manifestes SHA-256 et SHA-512, `bag-info.txt` avec `Payload-Oxum`) dont le dossier `data/` est un [RO-Crate 1.1](https://w3id.org/ro/crate/1.1) : les fichiers du corpus, `artifacts.jsonl` (le journal des artefacts exportés), `artifacts.csv` (la même liste en table) et `ro-crate-metadata.json`. Le crate décrit chaque fichier (type de média, taille, date de récupération, `contentUrl` : l'adresse exacte interrogée), le document Gallica dont il provient (permalien, ARK, titre, droits et source), et une action de récupération qui relie le SDK, sa version, les documents et les fichiers.
+Le résultat est un sac [BagIt 1.0](https://www.rfc-editor.org/rfc/rfc8493) (manifestes SHA-256 et SHA-512, `bag-info.txt` avec `Payload-Oxum`) dont le dossier `data/` est un [RO-Crate 1.1](https://w3id.org/ro/crate/1.1). Il contient les fichiers du corpus, les réponses d'origine, `runs.jsonl` (ce qui a été demandé, quand, à partir de quelle recherche), `artifacts.jsonl` (le dernier état de chaque artefact), `artifacts.csv` (la même chose en table) et `ro-crate-metadata.json`.
 
-**Droits et source, par document.** Les droits des documents Gallica varient : domaine public, documents sous droits, documents de partenaires. Chaque export reprend, pour chaque document, son `dc:rights` (souvent une mention par langue, séparées par ` | `) et son `dc:source` tels que les donne la notice stockée, sans les résumer : dans le crate, `copyrightNotice` et `creditText` de l'entité du document (termes schema.org ajoutés au contexte RO-Crate 1.1 par leur IRI) ; dans la table, les colonnes `rights` et `source`.
+**Ce qui n'est pas dans le sac.** Un corpus incomplet s'exporte aussi, et le sac le dit : les échecs et les absences sont dans le journal et dans la table, et une phrase de synthèse figure dans `bag-info.txt` (`Internal-Sender-Description`) et dans le crate (`#completeness`). Le rapport donne `complete`, `failed` et `missing`. Le dossier `data/` reste un répertoire de corpus : `Corpus.status("corpus-etretat-bag/data")` répond la même chose que sur l'original.
+
+**Provenance.** Le crate décrit chaque fichier (type de média, taille, date de récupération), la réponse dont il est tiré (`isBasedOn`), l'adresse qui a répondu (`contentUrl`), le document Gallica (permalien, ARK, titre, droits) et chaque exécution (`CreateAction` : dates, issue, version du SDK, fichiers obtenus).
+
+**Droits et source, par document.** Les droits des documents Gallica varient : domaine public, documents sous droits, documents de partenaires. Deux informations sont reprises, sans être confondues :
+
+| Origine | Dans la table | Dans le crate |
+|---|---|---|
+| manifeste IIIF : déclaration de droits (URI) et mention à afficher | `rights_uri`, `required_statement` | `license`, `creditText` du document |
+| notice : `dc:rights` et `dc:source`, en texte libre | `dc_rights`, `dc_source` | `dcRights`, `dcSource` (termes Dublin Core) |
+
+Les deux peuvent différer : une notice dit « domaine public » quand le manifeste du même document déclare [NoC-NC](http://rightsstatements.org/vocab/NoC-NC/1.0/) (pas de droit d'auteur, usage non commercial seulement). Le manifeste n'est dans le corpus que si `iiif_manifest=True` a été demandé ; `without_rights_statement` compte les documents pour lesquels il manque.
 
 Un titre, des droits ou une source qui commencent par `=`, `+`, `-` ou `@` sont précédés d'une apostrophe dans la table : un tableur les exécuterait comme une formule. Les valeurs exactes sont dans `metadata.json`.
 
-**Table CSV seule.** `export_csv(corpus, "corpus.csv")` (ou `gallica export-csv corpus corpus.csv`) écrit la table sans copier les fichiers : une ligne par artefact, avec `ark`, `kind`, `view`, `width`, `path`, `media_type`, `size`, `sha256`, `source_url`, `retrieved_at`, `run_id`, `version`, `title`, `rights` et `source`. Chaque fichier est d'abord comparé au journal, comme pour le sac.
+**Table CSV seule.** `export_csv(corpus, "corpus.csv")` (ou `gallica export-csv corpus corpus.csv`) écrit la table sans copier les fichiers : une ligne par artefact stocké ou en échec, et une par type d'artefact qu'un document n'a pas. La colonne `outcome` dit lequel : `stored`, `empty`, `failed` ou `absent` ; `error` dit pourquoi. Chaque fichier est d'abord comparé au journal, comme pour le sac.
 
 Garanties :
 
 - chaque fichier est relu et comparé au journal (taille et SHA-256) avant d'être copié ; un fichier absent ou modifié arrête l'export (`ExportError`) ;
 - le sac est construit à côté de la destination puis renommé : un export interrompu ne laisse rien à la destination, qui ne doit pas exister ;
-- le répertoire du corpus est verrouillé pendant l'export, comme pendant `fetch` ;
-- la licence est obligatoire (RO-Crate 1.1 l'exige) et n'est jamais devinée : les droits varient selon les documents Gallica (voir `rights` du manifeste IIIF). Indiquez celle qui s'applique au corpus.
+- le répertoire du corpus est verrouillé pendant l'export, comme pendant `fetch`, sauf s'il est en lecture seule ;
+- la licence est obligatoire (RO-Crate 1.1 l'exige) et n'est jamais devinée. Indiquez celle qui s'applique au corpus, en tenant compte des droits de chaque document.
 
 Les deux formats sont vérifiés en CI par des validateurs tiers, `bagit` (Bibliothèque du Congrès) et `rocrate-validator` (profil `ro-crate-1.1`, exigences obligatoires) : `pip install 'gallica-sdk[validation]'` installe les mêmes pour vérifier un export.
 

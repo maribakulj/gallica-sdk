@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import errno
 import hashlib
 import io
 import json
@@ -13,8 +14,8 @@ import pytest
 from gateway_replay import Replay
 
 from gallica import Gallica, Transport
-from gallica.corpus import JOURNAL_NAME
-from gallica.export import CSV_COLUMNS, ExportError, export_bag, export_csv
+from gallica.corpus import JOURNAL_NAME, corpus_status
+from gallica.export import CSV_COLUMNS, CSV_NAME, ExportError, export_bag, export_csv
 
 LICENSE = "http://rightsstatements.org/vocab/NoC-NC/1.0/"
 
@@ -51,7 +52,7 @@ def test_a_title_is_never_a_formula(corpus: Path, tmp_path: Path) -> None:
     export_csv(corpus, tmp_path / "corpus.csv")
     rows = list(csv.DictReader(io.StringIO((tmp_path / "corpus.csv").read_text())))
     assert {row["title"] for row in rows} == {'\'=HYPERLINK("http://example.org";"clic")'}
-    assert {row["source"] for row in rows} == {"'-1+1"}
+    assert {row["dc_source"] for row in rows} == {"'-1+1"}
 
 
 def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
@@ -66,16 +67,21 @@ def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
         "data/artifacts.csv",
         "data/artifacts.jsonl",
         "data/documents/bpt6k5738219s/metadata.json",
+        "data/documents/bpt6k5738219s/oai_record.xml",
+        "data/documents/bpt6k5738219s/pages/10/alto.received.xml",
         "data/documents/bpt6k5738219s/pages/10/alto.xml",
+        "data/documents/bpt6k5738219s/pages/10/text.received.txt",
         "data/documents/bpt6k5738219s/pages/10/text.txt",
         "data/documents/bpt6k5738219s/pagination.xml",
         "data/ro-crate-metadata.json",
+        "data/runs.jsonl",
     ]
-    for name in payload[2:-1]:
+    for name in (*payload[2:-2], payload[-1]):
         assert (bag / name).read_bytes() == (corpus / name.removeprefix("data/")).read_bytes()
     info = (bag / "bag-info.txt").read_text()
     size = sum((bag / name).stat().st_size for name in payload)
-    assert f"Payload-Oxum: {size}.7\n" in info
+    assert f"Payload-Oxum: {size}.{len(payload)}\n" in info
+    assert "Internal-Sender-Description: Complete against plan " in info
     graph = {
         entity["@id"]: entity
         for entity in json.loads((bag / "data" / "ro-crate-metadata.json").read_text())["@graph"]
@@ -84,14 +90,23 @@ def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:
     assert root["license"] == {"@id": LICENSE} and graph[LICENSE]["@type"] == "CreativeWork"
     assert root["about"] == {"@id": "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s"}
     alto = graph["documents/bpt6k5738219s/pages/10/alto.xml"]
-    assert alto["contentUrl"].endswith("RequestDigitalElement?O=bpt6k5738219s&E=ALTO&Deb=10")
+    received = graph["documents/bpt6k5738219s/pages/10/alto.received.xml"]
+    assert alto["isBasedOn"] == {"@id": received["@id"]}
+    assert received["contentUrl"].endswith("RequestDigitalElement?O=bpt6k5738219s&E=ALTO&Deb=10")
     assert alto["encodingFormat"] == "application/xml"
     assert graph["documents/bpt6k5738219s/pages/10/text.txt"]["encodingFormat"] == "text/plain"
     assert graph["#author"]["@type"] == "Person" and graph["#publisher"]["@type"] == "Organization"
     journal = [json.loads(line) for line in (bag / "data" / JOURNAL_NAME).read_text().splitlines()]
-    assert [line["path"] for line in journal] == [
-        name.removeprefix("data/") for name in payload[2:-1]
+    assert [line["artifact"]["path"] for line in journal] == [
+        "documents/bpt6k5738219s/metadata.json",
+        "documents/bpt6k5738219s/pages/10/alto.xml",
+        "documents/bpt6k5738219s/pages/10/text.txt",
+        "documents/bpt6k5738219s/pagination.xml",
     ]
+    (run,) = [entity for name, entity in graph.items() if name.startswith("#run-")]
+    assert run["actionStatus"] == {"@id": "http://schema.org/CompletedActionStatus"}
+    assert run["startTime"] <= run["endTime"] and len(run["result"]) == 4
+    assert graph[run["instrument"]["@id"]]["version"]
 
 
 def test_bagit_validates(corpus: Path, tmp_path: Path) -> None:
@@ -164,15 +179,21 @@ def test_rights_and_source_of_each_document(corpus: Path, tmp_path: Path) -> Non
     }
     document = graph["https://gallica.bnf.fr/ark:/12148/bpt6k5738219s"]
     assert document["name"].startswith("La plage d'Etretat")
-    assert document["copyrightNotice"] == "domaine public | public domain"
-    assert document["creditText"].startswith("Bibliothèque nationale de France")
+    # The notice's words under Dublin Core terms: no legal statement is drawn from them.
+    assert document["dcRights"] == ["domaine public", "public domain"]
+    assert document["dcSource"][0].startswith("Bibliothèque nationale de France")
+    assert "license" not in document and "copyrightNotice" not in document
     assert graph["artifacts.csv"]["encodingFormat"] == "text/csv"
 
     rows = list(csv.DictReader(io.StringIO((bag / "data" / "artifacts.csv").read_text())))
     assert tuple(rows[0]) == CSV_COLUMNS
     assert [row["kind"] for row in rows] == ["metadata", "alto", "text", "pagination"]
     alto = rows[1]
-    assert (alto["view"], alto["width"], alto["rights"]) == ("10", "", "domaine public | public domain")
+    assert (alto["view"], alto["width"], alto["dc_rights"]) == (
+        "10",
+        "",
+        "domaine public | public domain",
+    )
     assert alto["sha256"] == hashlib.sha256(
         (corpus / "documents/bpt6k5738219s/pages/10/alto.xml").read_bytes()
     ).hexdigest()
@@ -200,3 +221,99 @@ def test_export_never_creates_the_corpus_directory(tmp_path: Path) -> None:
     with pytest.raises(ExportError, match="not a corpus directory"):
         _export(missing, tmp_path)
     assert not missing.exists()
+
+
+def _with(tmp_path: Path, handler: object, arks: list[str], **options: object) -> Path:
+    client = httpx.Client(transport=httpx.MockTransport(handler))  # type: ignore[arg-type]
+    transport = Transport(client=client, intervals={}, retries=0, sleeper=lambda _: None)
+    root = tmp_path / "corpus"
+    Gallica(transport=transport).corpus(arks).fetch(root, **options)  # type: ignore[arg-type]
+    return root
+
+
+def _graph(bag: Path) -> dict[str, dict[str, object]]:
+    crate = json.loads((bag / "data" / "ro-crate-metadata.json").read_text(encoding="utf-8"))
+    return {entity["@id"]: entity for entity in crate["@graph"]}
+
+
+def test_the_bag_says_what_is_not_in_it(tmp_path: Path) -> None:
+    replay = Replay()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "RequestDigitalElement" in request.url.path:
+            return httpx.Response(503)
+        return replay(request)
+
+    root = _with(tmp_path, handler, ["bpt6k5738219s"], text=True, alto=True, views=[10, 99999])
+    bag = tmp_path / "bag"
+    report = export_bag(root, bag, title="t", description="d", license_url=LICENSE)
+    assert (report.complete, report.failed, report.missing) == (False, 3, 0)
+    assert report.without_rights_statement == 1
+    info = (bag / "bag-info.txt").read_text(encoding="utf-8")
+    assert "Internal-Sender-Description: Incomplete against plan " in info and "3 failed" in info
+    # The payload stays a corpus directory: the same question has the same answer.
+    assert corpus_status(bag / "data", verify=True) == corpus_status(root, verify=True)
+    rows = list(csv.DictReader(io.StringIO((bag / "data" / CSV_NAME).read_text())))
+    failed = [(row["kind"], row["view"]) for row in rows if row["outcome"] == "failed"]
+    assert failed == [("alto", "10"), ("alto", "99999"), ("text", "99999")]
+    assert "Incomplete" in str(_graph(bag)["#completeness"]["value"])
+
+
+def test_absences_are_exported(tmp_path: Path) -> None:
+    replay = Replay()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        response = replay(request)
+        if "Pagination" in request.url.path:
+            body = response.content.replace(b"<hasContent>true", b"<hasContent>false")
+            return httpx.Response(200, content=body, headers={"Content-Type": "text/xml"})
+        return response
+
+    root = _with(tmp_path, handler, ["bpt6k5738219s"], alto=True, views=[10])
+    report = export_csv(root, tmp_path / "corpus.csv")
+    assert report.complete is True and report.failed == 0
+    rows = list(csv.DictReader(io.StringIO((tmp_path / "corpus.csv").read_text())))
+    (absent,) = [row for row in rows if row["outcome"] == "absent"]
+    assert (absent["kind"], absent["error"], absent["path"]) == (
+        "alto",
+        "no-ocr: Pagination hasContent=false",
+        "",
+    )
+
+
+def test_rights_of_the_manifest(tmp_path: Path) -> None:
+    ark = "bpt6k127780h"
+    root = _with(tmp_path, Replay(), [ark], metadata=False, iiif_manifest=True)
+    bag = tmp_path / "bag"
+    report = export_bag(root, bag, title="t", description="d", license_url="https://example.org/l")
+    assert report.without_rights_statement == 0
+    graph = _graph(bag)
+    document = graph[f"https://gallica.bnf.fr/ark:/12148/{ark}"]
+    assert document["license"] == {"@id": LICENSE} and graph[LICENSE]["@type"] == "CreativeWork"
+    assert "Bibliothèque nationale de France" in str(document["creditText"])
+    (row,) = csv.DictReader(io.StringIO((bag / "data" / CSV_NAME).read_text(encoding="utf-8")))
+    assert row["rights_uri"] == LICENSE and row["required_statement"] == document["creditText"]
+
+
+def test_a_stored_copy_survives_a_later_failure(corpus: Path, tmp_path: Path) -> None:
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503)))
+    transport = Transport(client=client, intervals={}, retries=0, sleeper=lambda _: None)
+    Gallica(transport=transport).corpus(["bpt6k5738219s"]).fetch(corpus, resume=False)
+    bag = _export(corpus, tmp_path)
+    assert (bag / "data/documents/bpt6k5738219s/metadata.json").is_file()
+    assert corpus_status(bag / "data").count("failed") == 1
+
+
+def test_a_read_only_corpus_can_be_exported(
+    corpus: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("gallica.export._directory_lock", lambda root: _Refused())
+    assert _export(corpus, tmp_path).is_dir()
+
+
+class _Refused:
+    def __enter__(self) -> None:
+        raise PermissionError(errno.EACCES, "read-only")
+
+    def __exit__(self, *_: object) -> None:
+        raise AssertionError("never entered")
