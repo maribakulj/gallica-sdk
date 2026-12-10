@@ -156,7 +156,11 @@ def observe_document(
             audio_views=pagination.audio_views,
             has_toc=pagination.has_toc,
         )
-        dimensions = {page.order: (page.width, page.height) for page in pagination.pages}
+        dimensions = {
+            page.view: (page.width, page.height)
+            for page in pagination.pages
+            if page.width is not None and page.height is not None
+        }
 
     toc = record.run("toc", document.toc)
     if toc is not None:
@@ -167,7 +171,9 @@ def observe_document(
         canvases = len(manifest.canvases) if manifest.canvases else manifest.canvas_count
         record.note("manifest", identity=_identity(manifest.identity), canvases=canvases)
         if pagination is not None:
-            record.note("manifest", canvases_match_views=canvases == pagination.image_views)
+            # A sound view is a canvas too.
+            announced = pagination.image_views + (pagination.audio_views or 0)
+            record.note("manifest", canvases_match_views=canvases == announced)
 
     if views is None:
         views = sample_views(pagination.image_views) if pagination is not None else ()

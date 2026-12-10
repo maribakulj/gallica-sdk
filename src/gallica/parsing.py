@@ -5,6 +5,7 @@ import math
 import re
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from dataclasses import replace
 
 from .ark import normalize_ark
 from .exceptions import GallicaIdentityError, GallicaQueryError, GallicaResponseError
@@ -491,6 +492,9 @@ def _pagination_optional_text(parent: ET.Element, name: str) -> str | None:
 
 def _positive_dimension(page: ET.Element, name: str, order: int) -> int | None:
     value = _pagination_optional_int(page, name)
+    if value == -1:
+        # "Unknown": the same document answers its sizes one day and -1 the next (observed).
+        return None
     if value is not None and value < 1:
         raise GallicaResponseError(f"Pagination view {order} has {name} {value}")
     return value
@@ -545,6 +549,7 @@ def parse_pagination(xml: str | bytes) -> Pagination:
             PaginationPage(
                 number=_pagination_optional_text(element, "numero"),
                 order=order,
+                view=order,
                 pagination_type=_pagination_optional_text(element, "pagination_type"),
                 legend=_pagination_optional_text(element, "legend"),
                 width=_positive_dimension(element, "image_width", order),
@@ -559,7 +564,19 @@ def parse_pagination(xml: str | bytes) -> Pagination:
     orders = sorted(page.order for page in pages)
     if len(set(orders)) != len(orders):
         raise GallicaResponseError("Pagination lists the same view order twice")
-    if orders and orders != list(range(1, len(orders) + 1)):
+    if audio_views:
+        # The ranks count the sound views, which are not listed: a record and its sleeve
+        # answer ranks 3 and 4 for the images, which are requested as f1 and f2 (the
+        # gateway refuses f3: "the document has 2 view(s)").
+        last = image_views + audio_views
+        if orders and (len(orders) != image_views or orders[0] < 1 or orders[-1] > last):
+            raise GallicaResponseError(
+                f"Pagination image ranks {orders} do not fit {image_views} images "
+                f"and {audio_views} sound views"
+            )
+        views = {order: view for view, order in enumerate(orders, start=1)}
+        pages = [replace(page, view=views[page.order]) for page in pages]
+    elif orders and orders != list(range(1, len(orders) + 1)):
         raise GallicaResponseError("Pagination view orders are not the sequence 1, 2, 3…")
 
     return Pagination(

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<livre>
+    <structure>
+        <firstDisplayedPage>1</firstDisplayedPage>
+        <hasToc>true</hasToc>
+        <TocLocation>1</TocLocation>
+        <hasContent>false</hasContent>
+        <idUPN>bpt6k127780h</idUPN>
+        <nbVueImages>2</nbVueImages>
+        <nbVueAudio>2</nbVueAudio>
+    </structure>
+    <pages>
+        <page>
+            <numero/>
+            <ordre>3</ordre>
+            <pagination_type/>
+            <image_width>2676</image_width>
+            <image_height>2677</image_height>
+        </page>
+        <page>
+            <numero/>
+            <ordre>4</ordre>
+            <pagination_type/>
+            <image_width>2676</image_width>
+            <image_height>2677</image_height>
+        </page>
+    </pages>
+</livre>

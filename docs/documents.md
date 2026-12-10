@@ -72,12 +72,20 @@ print(pagination.has_toc)
 print(pagination.toc_location)
 
 for page in pagination.pages:
-    print(page.order, page.number, page.pagination_type, page.legend, page.width, page.height)
+    print(page.view, page.number, page.pagination_type, page.legend, page.width, page.height)
 ```
 
 `page.width` et `page.height` sont les dimensions en pixels de l'image de la vue (`image_width`, `image_height`) : ce sont les dimensions de référence, celles de la page ALTO et du canvas IIIF.
 
-La réponse est contrôlée : ordres de vue 1, 2, 3… sans répétition, dimensions positives, et autant de vues listées que `nbVueImages` en annonce (pour un document sans vue sonore). Un document uniquement sonore (`nbVueImages` 0, `nbVueAudio` > 0) est accepté. Les octets reçus sont conservés dans `pagination.raw_content`, le texte dans `pagination.raw_xml`.
+La réponse est contrôlée : ordres de vue 1, 2, 3… sans répétition, dimensions positives, et autant de vues listées que `nbVueImages` en annonce (pour un document sans vue sonore). Un document uniquement sonore (`nbVueImages` 0, `nbVueAudio` > 0) est accepté.
+
+`page.view` est le numéro de la vue, celui de `f<n>` : c'est lui qu'il faut passer à `document.page(...)`. `page.order` est le rang donné par le service (`ordre`).
+
+**Documents sonores avec images.** Les deux diffèrent, car le rang compte aussi les vues sonores, que la pagination ne liste pas. Un disque et sa pochette (`bpt6k127780h`, observé en décembre 2026) donnent deux plages sonores et deux images de rangs 3 et 4 ; ces images se demandent pourtant en `f1` et `f2`, comme dans le manifeste IIIF, et la passerelle refuse `f3`. `Pagination.image_views` et `views="all"` ne comptent que les images. Le SDK ne télécharge pas le son.
+
+**Dimensions inconnues.** Le service répond parfois `-1` pour la largeur et la hauteur, y compris pour un document dont il donnait les dimensions la veille (observé en décembre 2026) : `width` et `height` valent alors `None`, et `page.iiif_info()` donne les dimensions.
+
+Les octets reçus sont conservés dans `pagination.raw_content`, le texte dans `pagination.raw_xml`.
 
 `Pagination` expose notamment les informations de navigation du document, le nombre de vues image/audio et, lorsqu'elles sont présentes, les étiquettes de pagination logique de chaque vue. `Document.page_count()` est volontairement une simple projection de `Pagination.image_views` : il n'existe pas un second contrat Pagination caché uniquement pour compter les pages.
 
@@ -250,7 +258,7 @@ alto_xml = page.alto()        # service OCR (RequestDigitalElement)
 iiif_alto = page.iiif_alto()  # ALTO publié avec le manifeste IIIF
 ```
 
-Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue sans ALTO, ou qui n'existe pas, lève `GallicaServerError` (HTTP 500, non `retryable`) ; vérifiez le numéro avec `page_count()`.
+Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue sans ALTO, ou qui n'existe pas, lève `GallicaServerError` (HTTP 500, non `retryable`) ; vérifiez le numéro avec `page_count()`. La passerelle ne distingue pas ce cas d'une panne : le corps est le message générique avec une `reference`. C'est le cas de toutes les vues des documents sans OCR (images, cartes, manuscrits, partitions, microfilms) observés par le banc documentaire en décembre 2026.
 
 ### IIIF info.json
 

@@ -262,13 +262,18 @@ class DocumentMetadata:
 
 @dataclass(frozen=True, slots=True)
 class PaginationPage:
-    """One physical Gallica view as described by the Pagination service."""
+    """One image view of a document, as the Pagination service describes it."""
 
     number: str | None
+    #: Rank announced by the service (``ordre``). In a document with sound it counts the
+    #: sound views too: request the image by :attr:`view`, not by this rank.
     order: int
+    #: Number of the image view, from 1: the ``n`` of ``f<n>`` in every view URL.
+    view: int
     pagination_type: str | None
     legend: str | None = None
-    #: Size of the view's image in pixels (``image_width``, ``image_height``).
+    #: Size of the view's image in pixels (``image_width``, ``image_height``); ``None``
+    #: when the service does not give it (it then sometimes answers ``-1``).
     width: int | None = None
     height: int | None = None
 
