@@ -32,6 +32,7 @@ from .exceptions import (
     GallicaResponseError,
     GallicaServerError,
 )
+from .formats.alto import AltoBlock, AltoBox, AltoLine, AltoPage, AltoWord
 from .formats.iiif import IIIFCanvas, Rights
 from .geometry import CoordinateSpace, Evidence, GeometryError, Region
 from .identity import IdentityEvidence, IdentityScope, IdentityStatus
@@ -61,6 +62,11 @@ from .transport import DEFAULT_INTERVALS, RateLimiter, Transport, shared_rate_li
 __all__ = [
     "CATEGORY_CQL_FIELDS",
     "DEFAULT_INTERVALS",
+    "AltoBlock",
+    "AltoBox",
+    "AltoLine",
+    "AltoPage",
+    "AltoWord",
     "CapabilitySpec",
     "Categories",
     "CategoryValue",

@@ -115,11 +115,11 @@ Document.search_text(query, *, page=None, start_result=None) -> ContentSearchRes
 Document.search_text_all(query, *, page=None, limit=None) -> Iterator[ContentSearchItem]
 Document.iiif_manifest() -> IIIFPresentationManifest
 Page.text() -> str
-Page.alto() -> bytes
+Page.alto() -> AltoPage
 Page.fetch_text() -> Fetched[str]
-Page.fetch_alto() -> Fetched[bytes]
+Page.fetch_alto() -> Fetched[AltoPage]
 Page.fetch_image(*, width=1000, fmt='jpg') -> Fetched[bytes]
-Page.iiif_alto() -> bytes
+Page.iiif_alto() -> AltoPage
 Page.evidence(query) -> tuple[Evidence, ...]
 Page.iiif_info() -> IIIFImageInfo
 Page.image(*, width=1000, fmt='jpg') -> bytes

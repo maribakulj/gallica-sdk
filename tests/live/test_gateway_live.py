@@ -17,7 +17,7 @@ from gallica import (
     DEFAULT_INTERVALS,
     Gallica,
     GallicaError,
-    GallicaServerError,
+    GallicaNotFoundError,
     RateLimiter,
     Transport,
 )
@@ -101,8 +101,8 @@ def test_page_text_and_alto(gallica: Gallica) -> None:
     page = gallica.document(DOC).page(10)
 
     text = page.text()
-    alto = page.alto()
-    iiif_alto = page.iiif_alto()
+    alto = page.alto().xml
+    iiif_alto = page.iiif_alto().xml
 
     assert "ÉTRETAT" in text.upper()
     assert alto.startswith(b'<?xml version="1.0" encoding="UTF-8"')
@@ -110,12 +110,9 @@ def test_page_text_and_alto(gallica: Gallica) -> None:
     assert "D'ÉTRETAT" in _alto_strings(iiif_alto)
 
 
-def test_missing_alto_view_is_a_non_retryable_server_error(gallica: Gallica) -> None:
-    with pytest.raises(GallicaServerError) as exc_info:
+def test_missing_alto_view_is_not_found(gallica: Gallica) -> None:
+    with pytest.raises(GallicaNotFoundError):
         gallica.document(DOC).page(99999).alto()
-
-    assert exc_info.value.status_code == 500
-    assert exc_info.value.retryable is False
 
 
 def test_iiif_image(gallica: Gallica) -> None:

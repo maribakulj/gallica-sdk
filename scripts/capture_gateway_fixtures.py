@@ -110,6 +110,11 @@ CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
         f"{BASE}/texte/ocr/gallica/1.0.0/RequestDigitalElement",
         {"O": DOC, "E": "ALTO", "Deb": "10"},
     ),
+    (
+        "alto_hyphens.xml",
+        f"{BASE}/texte/ocr/gallica/1.0.0/RequestDigitalElement",
+        {"O": DOC, "E": "ALTO", "Deb": "60"},
+    ),
     ("iiif_info.json", f"{BASE}/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{DOC}/f10/info.json", None),
     ("iiif_image.jpg", f"{BASE}/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{DOC}/f10/full/200,/0/default.jpg", None),
     (

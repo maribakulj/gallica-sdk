@@ -37,7 +37,7 @@ def test_alto_keeps_the_bytes_as_received() -> None:
     assert result.content == received
     assert result.sha256 == hashlib.sha256(received).hexdigest()
     # The service declares ISO-8859-1 for UTF-8 content: the value differs, and says so.
-    assert result.value != received and result.transformation == "xml-declaration-utf-8"
+    assert result.value.xml != received and result.transformation == "xml-declaration-utf-8"
     assert result.identity.status is IdentityStatus.PARTIAL
     assert result.identity.scopes == (IdentityScope.DOCUMENT_NUMBER, IdentityScope.PART)
     assert result.url.startswith("https://openapi.bnf.fr/") and "Deb=10" in result.url

@@ -131,11 +131,10 @@ def _validate_categories(response: httpx.Response, *, query: str) -> Categories:
     return Categories(query=query, values=tuple(values), raw_json=response.text)
 
 
-def _validate_alto(response: httpx.Response) -> tuple[bytes, AltoPage]:
+def _validate_alto(response: httpx.Response) -> AltoPage:
     _reject_html(response, service="ALTO")
-    content = fix_declared_encoding(response.content)
     try:
-        page = read_alto(content)
+        return read_alto(fix_declared_encoding(response.content))
     except AltoFormatError as exc:
         message = str(exc)
         if message.startswith("unexpected root"):
@@ -143,7 +142,6 @@ def _validate_alto(response: httpx.Response) -> tuple[bytes, AltoPage]:
         elif message == "not valid XML":
             message = "is not valid XML"
         raise GallicaResponseError(f"ALTO response {message}") from exc
-    return content, page
 
 
 def _canvas_ids(manifest: IIIFPresentationManifest) -> tuple[str, ...]:
@@ -752,10 +750,10 @@ class Gallica:
         what = f"ContentSearch of {normalize_ark(ark)} view {page}"
         return replace(results, identity=self._accept(evidence, what))
 
-    def _alto(self, ark: str, view: int) -> bytes:
+    def _alto(self, ark: str, view: int) -> AltoPage:
         return self._fetch_alto(ark, view).value
 
-    def _fetch_alto(self, ark: str, view: int) -> Fetched[bytes]:
+    def _fetch_alto(self, ark: str, view: int) -> Fetched[AltoPage]:
         if view < 1:
             raise ValueError("view must be >= 1")
         ark = normalize_ark(ark)
@@ -785,7 +783,7 @@ class Gallica:
         except GallicaError:
             return False
 
-    def _iiif_alto(self, ark: str, view: int) -> bytes:
+    def _iiif_alto(self, ark: str, view: int) -> AltoPage:
         if view < 1:
             raise ValueError("view must be >= 1")
         response = self._transport.get(
@@ -794,16 +792,16 @@ class Gallica:
         )
         return self._checked_alto(response, normalize_ark(ark), view).value
 
-    def _checked_alto(self, response: httpx.Response, ark: str, view: int) -> Fetched[bytes]:
+    def _checked_alto(self, response: httpx.Response, ark: str, view: int) -> Fetched[AltoPage]:
         at = now()
-        content, page = _validate_alto(response)
+        page = _validate_alto(response)
         evidence = alto_identity(page.alto_id, page.file_name, page.page_id, ark, view)
         return fetched(
-            content,
+            page,
             response,
             at=at,
             identity=self._accept(evidence, f"ALTO of {ark} view {view}"),
-            transformation=None if content == response.content else "xml-declaration-utf-8",
+            transformation=None if page.xml == response.content else "xml-declaration-utf-8",
         )
 
     def _issues_root(self, ark: str, year: int | None) -> ET.Element:

@@ -39,6 +39,11 @@ from gallica import (
 EXPECTED_ROOT_EXPORTS = (
     "CATEGORY_CQL_FIELDS",
     "DEFAULT_INTERVALS",
+    "AltoBlock",
+    "AltoBox",
+    "AltoLine",
+    "AltoPage",
+    "AltoWord",
     "CapabilitySpec",
     "Categories",
     "CategoryValue",

@@ -137,7 +137,7 @@ def test_page_without_text_returns_empty_string(gallica: Gallica) -> None:
 
 
 def test_alto_declared_encoding_is_corrected(gallica: Gallica) -> None:
-    alto = gallica.document(DOC).page(10).alto()
+    alto = gallica.document(DOC).page(10).alto().xml
 
     assert alto.startswith(b'<?xml version="1.0" encoding="UTF-8"')
     strings = [
@@ -149,7 +149,7 @@ def test_alto_declared_encoding_is_corrected(gallica: Gallica) -> None:
 
 
 def test_iiif_alto_keeps_genuine_latin1(gallica: Gallica) -> None:
-    alto = gallica.document(DOC).page(10).iiif_alto()
+    alto = gallica.document(DOC).page(10).iiif_alto().xml
 
     assert alto.lower().startswith(b'<?xml version="1.0" encoding="iso-8859-1"')
     strings = [

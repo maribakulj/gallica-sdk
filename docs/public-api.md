@@ -28,6 +28,7 @@ Adding things is compatible: new methods, new optional keyword arguments, new da
 | Client and handles | `Gallica`, `Document`, `Page`, `Periodical`, `Corpus` |
 | Search models | `SearchResults`, `SearchRecord`, `SearchWalk`, `SearchReport`, `SearchStatus`, `DublinCoreRecord`, `Categories`, `CategoryValue`, `CATEGORY_CQL_FIELDS` |
 | Document models | `DocumentMetadata`, `Pagination`, `PaginationPage`, `TocDocument`, `ContentSearchResults`, `ContentSearchItem`, `ContentSearchMatch`, `IIIFPresentationManifest`, `IIIFCanvas`, `Rights`, `IIIFImageInfo`, `ResourceRef` |
+| OCR | `AltoPage`, `AltoBlock`, `AltoLine`, `AltoWord`, `AltoBox` |
 | Responses and identity | `Fetched`, `IdentityEvidence`, `IdentityStatus`, `IdentityScope` |
 | Geometry and citation | `Evidence`, `Region`, `CoordinateSpace` |
 | Corpus | `CorpusRun`, `CorpusReport`, `CorpusItemResult`, `CorpusArtifactRecord`, `CorpusAbsence`, `CorpusArtifactFailure`, `CorpusStatusReport`, `CorpusDocumentStatus`, `CorpusArtifactState`, `CorpusLockedError` |

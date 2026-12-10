@@ -1,0 +1,389 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="no"?>
+<alto xmlns="http://bibnum.bnf.fr/ns/alto_prod" xmlns:xlink="http://www.w3.org/TR/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ID="alto.5738219" xsi:schemaLocation="http://bibnum.bnf.fr/ns/alto_prod http://bibnum.bnf.fr/ns/alto_prod.xsd">
+    <Description>
+        <MeasurementUnit>pixel</MeasurementUnit>
+        <sourceImageInformation>
+            <fileName>00000060.tif</fileName>
+        </sourceImageInformation>
+        <OCRProcessing ID="OCR_1">
+            <ocrProcessingStep>
+                <processingDateTime>2009-10-02</processingDateTime>
+                <processingStepDescription>[002_TOTAL_CHARS] TOTAL CAR. {735}</processingStepDescription>
+                <processingStepDescription>[003_TOTAL_CHARS_USED] TOTAL CAR. COMPTABILISES {676}</processingStepDescription>
+                <processingStepDescription>[004_TOTAL_CHARS_SUSPECTS_USED] TOTAL CAR. SUSPECTS COMPTABILISES {2}</processingStepDescription>
+                <processingStepDescription>[005_TOTAL_CHARS_UNUSED] TOTAL CAR. NON COMPTABILISES {59}</processingStepDescription>
+                <processingStepDescription>[006_TOTAL_CHARS_SUSPECTS_UNUSED] TOTAL CAR. SUSPECTS NON COMPTABILISES {1}</processingStepDescription>
+                <processingStepDescription>[007_TOTAL_STRINGS] TOTAL STRINGS {146}</processingStepDescription>
+                <processingStepDescription>[010_CHARS_NON-ISO] CARS NON-ISO {1}</processingStepDescription>
+                <processingStepDescription>[011_CHARS_PUNCTUATION] CARS PONCTUATION {56}</processingStepDescription>
+                <processingStepDescription>[012_CHARS_DIGITS] CARS CHIFFRES {2}</processingStepDescription>
+                <processingStepDescription>[013_CHARS_SUSPECT] CARS SUSPECTS {3}</processingStepDescription>
+                <processingStepDescription>[021_CHARS_UNUSED_BY_CHAR] CARS NC PAR SA CATEGORIE {59}</processingStepDescription>
+                <processingStepDescription>[022_CHARS_UNUSED_BY_BLOCK] CARS NC PAR SON BLOC {0}</processingStepDescription>
+                <processingStepDescription>TOB 99.59 %</processingStepDescription>
+                <processingStepDescription>TOP 99.7 %</processingStepDescription>
+                <processingStepSettings>OCR BRUT 98.095 %</processingStepSettings>
+                <processingSoftware>
+                    <softwareCreator>Isako ©</softwareCreator>
+                    <softwareName>Isako © - Document Conversion System [DCS]®</softwareName>
+                    <softwareVersion>1.0.5.4</softwareVersion>
+                    <applicationDescription>Intelligent content detection, conversion and structuring for Books, Dictionaries, Periodicals, Newspapers and Magazines. Document Conversion System DCS®. Keywords : OCR, Mets / ALTO, METAe, Library of Congress, British Library , Bibliothèque Nationale de France</applicationDescription>
+                </processingSoftware>
+            </ocrProcessingStep>
+        </OCRProcessing>
+    </Description>
+    <Styles>
+        <TextStyle FONTFAMILY="TIMES NEW ROMAN" FONTSIZE="9" ID="TXT_1"/>
+        <TextStyle FONTFAMILY="ARIAL" FONTSIZE="9" ID="TXT_2"/>
+        <TextStyle FONTFAMILY="TIMES NEW ROMAN" FONTSIZE="11" ID="TXT_3"/>
+        <ParagraphStyle ALIGN="Left" ID="TXT_4"/>
+        <ParagraphStyle ALIGN="Block" ID="TXT_5"/>
+    </Styles>
+    <Layout>
+        <Page HEIGHT="2115" ID="PAG_00000060" PHYSICAL_IMG_NR="1" WIDTH="1103">
+            <PrintSpace HEIGHT="1516" HPOS="45" ID="PAG_00000060_PrintSpace" VPOS="197" WIDTH="869">
+                <TextBlock HEIGHT="32" HPOS="260" ID="PAG_00000060_TB000001" STYLEREFS="TXT_4" VPOS="197" WIDTH="653">
+                    <TextLine HEIGHT="32" HPOS="260" ID="PAG_00000060_TL000001" STYLEREFS="TXT_1" VPOS="197" WIDTH="653">
+                        <String CONTENT="LA" HEIGHT="26" HPOS="260" ID="PAG_00000060_ST000001" STYLEREFS="TXT_1" VPOS="202" WC="1" WD="true" WIDTH="47"/>
+                        <SP HPOS="306" ID="PAG_00000060_SP000001" VPOS="203" WIDTH="35"/>
+                        <String CONTENT="PLAGE" HEIGHT="27" HPOS="340" ID="PAG_00000060_ST000002" STYLEREFS="TXT_1" VPOS="202" WC="0.8" WD="true" WIDTH="124"/>
+                        <SP HPOS="463" ID="PAG_00000060_SP000002" VPOS="202" WIDTH="36"/>
+                        <String CONTENT="D'ÉTRETAT" HEIGHT="32" HPOS="498" ID="PAG_00000060_ST000003" STYLEREFS="TXT_1" VPOS="197" WC="0.99" WD="false" WIDTH="205"/>
+                        <SP HPOS="702" ID="PAG_00000060_SP000003" VPOS="203" WIDTH="181"/>
+                        <String CONTENT="47" HEIGHT="23" HPOS="882" ID="PAG_00000060_ST000004" STYLEREFS="TXT_1" VPOS="206" WC="0.5" WD="false" WIDTH="31"/>
+                    </TextLine>
+                </TextBlock>
+                <TextBlock HEIGHT="92" HPOS="50" ID="PAG_00000060_TB000002" STYLEREFS="TXT_4" VPOS="276" WIDTH="864">
+                    <TextLine HEIGHT="47" HPOS="50" ID="PAG_00000060_TL000002" STYLEREFS="TXT_3" VPOS="276" WIDTH="864">
+                        <String CONTENT="quer," HEIGHT="35" HPOS="50" ID="PAG_00000060_ST000005" STYLEREFS="TXT_3" VPOS="288" WC="0.99" WD="false" WIDTH="89"/>
+                        <SP HPOS="138" ID="PAG_00000060_SP000004" VPOS="277" WIDTH="20"/>
+                        <String CONTENT="déchirer?..." HEIGHT="35" HPOS="157" ID="PAG_00000060_ST000006" STYLEREFS="TXT_3" VPOS="276" WC="0.99" WD="true" WIDTH="211"/>
+                        <SP HPOS="367" ID="PAG_00000060_SP000005" VPOS="277" WIDTH="21"/>
+                        <String CONTENT="C'est" HEIGHT="33" HPOS="387" ID="PAG_00000060_ST000007" STYLEREFS="TXT_3" VPOS="277" WC="0.99" WD="true" WIDTH="82"/>
+                        <SP HPOS="468" ID="PAG_00000060_SP000006" VPOS="276" WIDTH="15"/>
+                        <String CONTENT="la" HEIGHT="34" HPOS="482" ID="PAG_00000060_ST000008" STYLEREFS="TXT_3" VPOS="276" WC="1" WD="true" WIDTH="31"/>
+                        <SP HPOS="512" ID="PAG_00000060_SP000007" VPOS="276" WIDTH="15"/>
+                        <String CONTENT="distraction" HEIGHT="35" HPOS="526" ID="PAG_00000060_ST000009" STYLEREFS="TXT_3" VPOS="276" WC="1" WD="true" WIDTH="186"/>
+                        <SP HPOS="711" ID="PAG_00000060_SP000008" VPOS="276" WIDTH="29"/>
+                        <String CONTENT="des" HEIGHT="37" HPOS="739" ID="PAG_00000060_ST000010" STYLEREFS="TXT_3" VPOS="276" WC="1" WD="true" WIDTH="56"/>
+                        <SP HPOS="794" ID="PAG_00000060_SP000009" VPOS="277" WIDTH="29"/>
+                        <String CONTENT="bains" HEIGHT="37" HPOS="822" ID="PAG_00000060_ST000011" STYLEREFS="TXT_3" VPOS="277" WC="0.8" WD="true" WIDTH="92"/>
+                    </TextLine>
+                    <TextLine HEIGHT="33" HPOS="50" ID="PAG_00000060_TL000003" STYLEREFS="TXT_3" VPOS="335" WIDTH="133">
+                        <String CONTENT="de" HEIGHT="33" HPOS="50" ID="PAG_00000060_ST000012" STYLEREFS="TXT_3" VPOS="335" WC="1" WD="true" WIDTH="38"/>
+                        <SP HPOS="87" ID="PAG_00000060_SP000010" VPOS="343" WIDTH="17"/>
+                        <String CONTENT="mer." HEIGHT="23" HPOS="103" ID="PAG_00000060_ST000013" STYLEREFS="TXT_3" VPOS="343" WC="0.99" WD="true" WIDTH="80"/>
+                    </TextLine>
+                </TextBlock>
+                <TextBlock HEIGHT="499" HPOS="46" ID="PAG_00000060_TB000003" STYLEREFS="TXT_5" VPOS="388" WIDTH="868">
+                    <TextLine HEIGHT="51" HPOS="91" ID="PAG_00000060_TL000004" STYLEREFS="TXT_3" VPOS="388" WIDTH="819">
+                        <String CONTENT="Les" HEIGHT="32" HPOS="91" ID="PAG_00000060_ST000014" STYLEREFS="TXT_3" VPOS="398" WC="1" WD="true" WIDTH="59"/>
+                        <SP HPOS="149" ID="PAG_00000060_SP000011" VPOS="395" WIDTH="21"/>
+                        <String CONTENT="hommes," HEIGHT="42" HPOS="169" ID="PAG_00000060_ST000015" STYLEREFS="TXT_3" VPOS="395" WC="0.99" WD="true" WIDTH="159"/>
+                        <SP HPOS="327" ID="PAG_00000060_SP000012" VPOS="396" WIDTH="31"/>
+                        <String CONTENT="à" HEIGHT="33" HPOS="357" ID="PAG_00000060_ST000016" STYLEREFS="TXT_3" VPOS="396" WC="1" WD="true" WIDTH="19"/>
+                        <SP HPOS="375" ID="PAG_00000060_SP000013" VPOS="388" WIDTH="24"/>
+                        <String CONTENT="Étretat," HEIGHT="49" HPOS="398" ID="PAG_00000060_ST000017" STYLEREFS="TXT_3" VPOS="388" WC="0.99" WD="false" WIDTH="133"/>
+                        <SP HPOS="530" ID="PAG_00000060_SP000014" VPOS="405" WIDTH="31"/>
+                        <String CONTENT="sont" HEIGHT="30" HPOS="560" ID="PAG_00000060_ST000018" STYLEREFS="TXT_3" VPOS="399" WC="1" WD="true" WIDTH="72"/>
+                        <SP HPOS="631" ID="PAG_00000060_SP000015" VPOS="399" WIDTH="36"/>
+                        <String CONTENT="en" HEIGHT="23" HPOS="666" ID="PAG_00000060_ST000019" STYLEREFS="TXT_3" VPOS="405" WC="1" WD="true" WIDTH="40"/>
+                        <SP HPOS="705" ID="PAG_00000060_SP000016" VPOS="405" WIDTH="34"/>
+                        <String CONTENT="minorité;" HEIGHT="44" HPOS="738" ID="PAG_00000060_ST000020" STYLEREFS="TXT_3" VPOS="395" WC="0.99" WD="true" WIDTH="172"/>
+                    </TextLine>
+                    <TextLine HEIGHT="45" HPOS="49" ID="PAG_00000060_TL000005" STYLEREFS="TXT_3" VPOS="458" WIDTH="864">
+                        <String CONTENT="mais" HEIGHT="34" HPOS="49" ID="PAG_00000060_ST000021" STYLEREFS="TXT_3" VPOS="460" WC="1" WD="true" WIDTH="76"/>
+                        <SP HPOS="124" ID="PAG_00000060_SP000017" VPOS="460" WIDTH="18"/>
+                        <String CONTENT="ils" HEIGHT="35" HPOS="141" ID="PAG_00000060_ST000022" STYLEREFS="TXT_3" VPOS="459" WC="1" WD="true" WIDTH="40"/>
+                        <SP HPOS="180" ID="PAG_00000060_SP000018" VPOS="470" WIDTH="18"/>
+                        <String CONTENT="sont" HEIGHT="29" HPOS="197" ID="PAG_00000060_ST000023" STYLEREFS="TXT_3" VPOS="465" WC="1" WD="true" WIDTH="73"/>
+                        <SP HPOS="269" ID="PAG_00000060_SP000019" VPOS="465" WIDTH="11"/>
+                        <String CONTENT="choisis," HEIGHT="43" HPOS="279" ID="PAG_00000060_ST000024" STYLEREFS="TXT_3" VPOS="458" WC="0.99" WD="true" WIDTH="131"/>
+                        <SP HPOS="409" ID="PAG_00000060_SP000020" VPOS="459" WIDTH="19"/>
+                        <String CONTENT="distingués" HEIGHT="44" HPOS="427" ID="PAG_00000060_ST000025" STYLEREFS="TXT_3" VPOS="459" WC="1" WD="true" WIDTH="180"/>
+                        <SP HPOS="606" ID="PAG_00000060_SP000021" VPOS="469" WIDTH="12"/>
+                        <String CONTENT=";" HEIGHT="32" HPOS="617" ID="PAG_00000060_ST000026" STYLEREFS="TXT_3" VPOS="470" WC="0.5" WD="true" WIDTH="9"/>
+                        <SP HPOS="625" ID="PAG_00000060_SP000022" VPOS="459" WIDTH="16"/>
+                        <String CONTENT="dès" HEIGHT="34" HPOS="640" ID="PAG_00000060_ST000027" STYLEREFS="TXT_3" VPOS="459" WC="1" WD="true" WIDTH="57"/>
+                        <SP HPOS="696" ID="PAG_00000060_SP000023" VPOS="469" WIDTH="17"/>
+                        <String CONTENT="qu'un" HEIGHT="42" HPOS="712" ID="PAG_00000060_ST000028" STYLEREFS="TXT_3" VPOS="461" WC="0.99" WD="true" WIDTH="101"/>
+                        <SP HPOS="812" ID="PAG_00000060_SP000024" VPOS="469" WIDTH="17"/>
+                        <String CONTENT="nou-" HEIGHT="24" HPOS="828" ID="PAG_00000060_ST000029" STYLEREFS="TXT_3" SUBS_CONTENT="nouveau" SUBS_TYPE="HypPart1" VPOS="469" WC="0.99" WD="true" WIDTH="85"/>
+                        <HYP CONTENT="-" HPOS="895" VPOS="478" WIDTH="18"/>
+                    </TextLine>
+                    <TextLine HEIGHT="46" HPOS="47" ID="PAG_00000060_TL000006" STYLEREFS="TXT_3" VPOS="521" WIDTH="867">
+                        <String CONTENT="veau" HEIGHT="25" HPOS="47" ID="PAG_00000060_ST000030" STYLEREFS="TXT_3" SUBS_CONTENT="nouveau" SUBS_TYPE="HypPart2" VPOS="533" WC="1" WD="true" WIDTH="78"/>
+                        <SP HPOS="124" ID="PAG_00000060_SP000025" VPOS="522" WIDTH="24"/>
+                        <String CONTENT="débarqué" HEIGHT="45" HPOS="147" ID="PAG_00000060_ST000031" STYLEREFS="TXT_3" VPOS="522" WC="1" WD="true" WIDTH="164"/>
+                        <SP HPOS="310" ID="PAG_00000060_SP000026" VPOS="523" WIDTH="23"/>
+                        <String CONTENT="apparaît," HEIGHT="44" HPOS="332" ID="PAG_00000060_ST000032" STYLEREFS="TXT_3" VPOS="523" WC="0.99" WD="true" WIDTH="156"/>
+                        <SP HPOS="487" ID="PAG_00000060_SP000027" VPOS="526" WIDTH="28"/>
+                        <String CONTENT="tous" HEIGHT="29" HPOS="514" ID="PAG_00000060_ST000033" STYLEREFS="TXT_3" VPOS="526" WC="1" WD="true" WIDTH="73"/>
+                        <SP HPOS="586" ID="PAG_00000060_SP000028" VPOS="522" WIDTH="27"/>
+                        <String CONTENT="les" HEIGHT="34" HPOS="612" ID="PAG_00000060_ST000034" STYLEREFS="TXT_3" VPOS="522" WC="1" WD="true" WIDTH="46"/>
+                        <SP HPOS="657" ID="PAG_00000060_SP000029" VPOS="532" WIDTH="23"/>
+                        <String CONTENT="regards" HEIGHT="46" HPOS="679" ID="PAG_00000060_ST000035" STYLEREFS="TXT_3" VPOS="521" WC="1" WD="true" WIDTH="135"/>
+                        <SP HPOS="813" ID="PAG_00000060_SP000030" VPOS="532" WIDTH="29"/>
+                        <String CONTENT="sont" HEIGHT="27" HPOS="841" ID="PAG_00000060_ST000036" STYLEREFS="TXT_3" VPOS="528" WC="1" WD="true" WIDTH="73"/>
+                    </TextLine>
+                    <TextLine HEIGHT="46" HPOS="48" ID="PAG_00000060_TL000007" STYLEREFS="TXT_3" VPOS="585" WIDTH="861">
+                        <String CONTENT="sur" HEIGHT="24" HPOS="48" ID="PAG_00000060_ST000037" STYLEREFS="TXT_3" VPOS="597" WC="1" WD="true" WIDTH="54"/>
+                        <SP HPOS="101" ID="PAG_00000060_SP000031" VPOS="586" WIDTH="10"/>
+                        <String CONTENT="lui;" HEIGHT="42" HPOS="110" ID="PAG_00000060_ST000038" STYLEREFS="TXT_3" VPOS="586" WC="0.99" WD="true" WIDTH="65"/>
+                        <SP HPOS="174" ID="PAG_00000060_SP000032" VPOS="597" WIDTH="22"/>
+                        <String CONTENT="on" HEIGHT="24" HPOS="195" ID="PAG_00000060_ST000039" STYLEREFS="TXT_3" VPOS="596" WC="1" WD="true" WIDTH="40"/>
+                        <SP HPOS="234" ID="PAG_00000060_SP000033" VPOS="586" WIDTH="18"/>
+                        <String CONTENT="l'épluche." HEIGHT="46" HPOS="251" ID="PAG_00000060_ST000040" STYLEREFS="TXT_3" VPOS="585" WC="0.99" WD="true" WIDTH="171"/>
+                        <SP HPOS="421" ID="PAG_00000060_SP000034" VPOS="587" WIDTH="20"/>
+                        <String CONTENT="Qui" HEIGHT="40" HPOS="440" ID="PAG_00000060_ST000041" STYLEREFS="TXT_3" VPOS="585" WC="1" WD="true" WIDTH="58"/>
+                        <SP HPOS="497" ID="PAG_00000060_SP000035" VPOS="585" WIDTH="19"/>
+                        <String CONTENT="est-il?" HEIGHT="34" HPOS="515" ID="PAG_00000060_ST000042" STYLEREFS="TXT_3" VPOS="585" WC="0.99" WD="true" WIDTH="104"/>
+                        <SP HPOS="618" ID="PAG_00000060_SP000036" VPOS="586" WIDTH="26"/>
+                        <String CONTENT="que" HEIGHT="34" HPOS="643" ID="PAG_00000060_ST000043" STYLEREFS="TXT_3" VPOS="596" WC="1" WD="true" WIDTH="64"/>
+                        <SP HPOS="706" ID="PAG_00000060_SP000037" VPOS="586" WIDTH="15"/>
+                        <String CONTENT="fait-il?" HEIGHT="35" HPOS="720" ID="PAG_00000060_ST000044" STYLEREFS="TXT_3" VPOS="585" WC="0.99" WD="true" WIDTH="112"/>
+                        <SP HPOS="831" ID="PAG_00000060_SP000038" VPOS="586" WIDTH="29"/>
+                        <String CONTENT="s'il" HEIGHT="35" HPOS="859" ID="PAG_00000060_ST000045" STYLEREFS="TXT_3" VPOS="586" WC="0.99" WD="true" WIDTH="50"/>
+                    </TextLine>
+                    <TextLine HEIGHT="44" HPOS="48" ID="PAG_00000060_TL000008" STYLEREFS="TXT_3" VPOS="648" WIDTH="864">
+                        <String CONTENT="a" HEIGHT="23" HPOS="48" ID="PAG_00000060_ST000046" STYLEREFS="TXT_3" VPOS="660" WC="1" WD="true" WIDTH="17"/>
+                        <SP HPOS="64" ID="PAG_00000060_SP000039" VPOS="660" WIDTH="17"/>
+                        <String CONTENT="un" HEIGHT="24" HPOS="80" ID="PAG_00000060_ST000047" STYLEREFS="TXT_3" VPOS="660" WC="1" WD="true" WIDTH="43"/>
+                        <SP HPOS="122" ID="PAG_00000060_SP000040" VPOS="660" WIDTH="18"/>
+                        <String CONTENT="nom" HEIGHT="23" HPOS="139" ID="PAG_00000060_ST000048" STYLEREFS="TXT_3" VPOS="660" WC="1" WD="true" WIDTH="76"/>
+                        <SP HPOS="214" ID="PAG_00000060_SP000041" VPOS="650" WIDTH="32"/>
+                        <String CONTENT="dans" HEIGHT="34" HPOS="245" ID="PAG_00000060_ST000049" STYLEREFS="TXT_3" VPOS="650" WC="1" WD="true" WIDTH="83"/>
+                        <SP HPOS="327" ID="PAG_00000060_SP000042" VPOS="650" WIDTH="15"/>
+                        <String CONTENT="les" HEIGHT="33" HPOS="341" ID="PAG_00000060_ST000050" STYLEREFS="TXT_3" VPOS="650" WC="1" WD="true" WIDTH="47"/>
+                        <SP HPOS="387" ID="PAG_00000060_SP000043" VPOS="660" WIDTH="16"/>
+                        <String CONTENT="arts" HEIGHT="29" HPOS="402" ID="PAG_00000060_ST000051" STYLEREFS="TXT_3" VPOS="654" WC="1" WD="true" WIDTH="67"/>
+                        <SP HPOS="468" ID="PAG_00000060_SP000044" VPOS="659" WIDTH="12"/>
+                        <String CONTENT="ou" HEIGHT="23" HPOS="479" ID="PAG_00000060_ST000052" STYLEREFS="TXT_3" VPOS="659" WC="1" WD="true" WIDTH="41"/>
+                        <SP HPOS="519" ID="PAG_00000060_SP000045" VPOS="648" WIDTH="21"/>
+                        <String CONTENT="dans" HEIGHT="34" HPOS="539" ID="PAG_00000060_ST000053" STYLEREFS="TXT_3" VPOS="648" WC="1" WD="true" WIDTH="81"/>
+                        <SP HPOS="619" ID="PAG_00000060_SP000046" VPOS="649" WIDTH="16"/>
+                        <String CONTENT="les" HEIGHT="33" HPOS="634" ID="PAG_00000060_ST000054" STYLEREFS="TXT_3" VPOS="649" WC="1" WD="true" WIDTH="47"/>
+                        <SP HPOS="680" ID="PAG_00000060_SP000047" VPOS="648" WIDTH="21"/>
+                        <String CONTENT="lettres," HEIGHT="44" HPOS="700" ID="PAG_00000060_ST000055" STYLEREFS="TXT_3" VPOS="648" WC="0.99" WD="true" WIDTH="122"/>
+                        <SP HPOS="821" ID="PAG_00000060_SP000048" VPOS="659" WIDTH="13"/>
+                        <String CONTENT="c'est" HEIGHT="32" HPOS="833" ID="PAG_00000060_ST000056" STYLEREFS="TXT_3" VPOS="652" WC="0.99" WD="true" WIDTH="79"/>
+                    </TextLine>
+                    <TextLine HEIGHT="45" HPOS="46" ID="PAG_00000060_TL000009" STYLEREFS="TXT_3" VPOS="713" WIDTH="865">
+                        <String CONTENT="presqu'une" HEIGHT="45" HPOS="46" ID="PAG_00000060_ST000057" STYLEREFS="TXT_3" VPOS="713" WC="0.99" WD="false" WIDTH="192"/>
+                        <SP HPOS="237" ID="PAG_00000060_SP000049" VPOS="723" WIDTH="18"/>
+                        <String CONTENT="révolution." HEIGHT="35" HPOS="254" ID="PAG_00000060_ST000058" STYLEREFS="TXT_3" VPOS="713" WC="0.99" WD="true" WIDTH="194"/>
+                        <SP HPOS="447" ID="PAG_00000060_SP000050" VPOS="715" WIDTH="16"/>
+                        <String CONTENT="On" HEIGHT="32" HPOS="462" ID="PAG_00000060_ST000059" STYLEREFS="TXT_3" VPOS="715" WC="1" WD="true" WIDTH="45"/>
+                        <SP HPOS="506" ID="PAG_00000060_SP000051" VPOS="723" WIDTH="19"/>
+                        <String CONTENT="court" HEIGHT="29" HPOS="524" ID="PAG_00000060_ST000060" STYLEREFS="TXT_3" VPOS="718" WC="1" WD="true" WIDTH="92"/>
+                        <SP HPOS="615" ID="PAG_00000060_SP000052" VPOS="718" WIDTH="18"/>
+                        <String CONTENT="après" HEIGHT="43" HPOS="632" ID="PAG_00000060_ST000061" STYLEREFS="TXT_3" VPOS="714" WC="1" WD="true" WIDTH="95"/>
+                        <SP HPOS="726" ID="PAG_00000060_SP000053" VPOS="713" WIDTH="24"/>
+                        <String CONTENT="lui," HEIGHT="41" HPOS="749" ID="PAG_00000060_ST000062" STYLEREFS="TXT_3" VPOS="713" WC="0.99" WD="true" WIDTH="58"/>
+                        <SP HPOS="806" ID="PAG_00000060_SP000054" VPOS="723" WIDTH="28"/>
+                        <String CONTENT="c'est" HEIGHT="34" HPOS="833" ID="PAG_00000060_ST000063" STYLEREFS="TXT_3" VPOS="713" WC="0.99" WD="true" WIDTH="78"/>
+                    </TextLine>
+                    <TextLine HEIGHT="47" HPOS="48" ID="PAG_00000060_TL000010" STYLEREFS="TXT_3" VPOS="777" WIDTH="860">
+                        <String CONTENT="à" HEIGHT="33" HPOS="48" ID="PAG_00000060_ST000064" STYLEREFS="TXT_3" VPOS="779" WC="1" WD="true" WIDTH="17"/>
+                        <SP HPOS="64" ID="PAG_00000060_SP000055" VPOS="779" WIDTH="17"/>
+                        <String CONTENT="qui" HEIGHT="46" HPOS="80" ID="PAG_00000060_ST000065" STYLEREFS="TXT_3" VPOS="778" WC="1" WD="true" WIDTH="54"/>
+                        <SP HPOS="133" ID="PAG_00000060_SP000056" VPOS="778" WIDTH="10"/>
+                        <String CONTENT="l'enlèvera" HEIGHT="34" HPOS="142" ID="PAG_00000060_ST000066" STYLEREFS="TXT_3" VPOS="778" WC="0.99" WD="true" WIDTH="176"/>
+                        <SP HPOS="317" ID="PAG_00000060_SP000057" VPOS="788" WIDTH="17"/>
+                        <String CONTENT="au" HEIGHT="23" HPOS="333" ID="PAG_00000060_ST000067" STYLEREFS="TXT_3" VPOS="788" WC="1" WD="true" WIDTH="41"/>
+                        <SP HPOS="373" ID="PAG_00000060_SP000058" VPOS="783" WIDTH="16"/>
+                        <String CONTENT="tas" HEIGHT="29" HPOS="388" ID="PAG_00000060_ST000068" STYLEREFS="TXT_3" VPOS="783" WC="1" WD="true" WIDTH="48"/>
+                        <SP HPOS="435" ID="PAG_00000060_SP000059" VPOS="779" WIDTH="30"/>
+                        <String CONTENT="B" HEIGHT="32" HPOS="464" ID="PAG_00000060_ST000069" STYLEREFS="TXT_3" VPOS="779" WC="1" WD="false" WIDTH="26"/>
+                        <SP HPOS="489" ID="PAG_00000060_SP000060" VPOS="779" WIDTH="20"/>
+                        <String CONTENT="pour" HEIGHT="35" HPOS="508" ID="PAG_00000060_ST000070" STYLEREFS="TXT_3" VPOS="787" WC="1" WD="true" WIDTH="85"/>
+                        <SP HPOS="592" ID="PAG_00000060_SP000061" VPOS="777" WIDTH="18"/>
+                        <String CONTENT="l'avoir" HEIGHT="35" HPOS="609" ID="PAG_00000060_ST000071" STYLEREFS="TXT_3" VPOS="777" WC="0.99" WD="true" WIDTH="117"/>
+                        <SP HPOS="725" ID="PAG_00000060_SP000062" VPOS="777" WIDTH="30"/>
+                        <String CONTENT="dans" HEIGHT="35" HPOS="754" ID="PAG_00000060_ST000072" STYLEREFS="TXT_3" VPOS="777" WC="1" WD="true" WIDTH="81"/>
+                        <SP HPOS="834" ID="PAG_00000060_SP000063" VPOS="788" WIDTH="18"/>
+                        <String CONTENT="son" HEIGHT="24" HPOS="851" ID="PAG_00000060_ST000073" STYLEREFS="TXT_3" VPOS="788" WC="1" WD="true" WIDTH="57"/>
+                    </TextLine>
+                    <TextLine HEIGHT="34" HPOS="47" ID="PAG_00000060_TL000011" STYLEREFS="TXT_3" VPOS="853" WIDTH="132">
+                        <String CONTENT="groupe." HEIGHT="34" HPOS="47" ID="PAG_00000060_ST000074" STYLEREFS="TXT_3" VPOS="853" WC="0.99" WD="true" WIDTH="132"/>
+                    </TextLine>
+                </TextBlock>
+                <TextBlock HEIGHT="116" HPOS="46" ID="PAG_00000060_TB000004" STYLEREFS="TXT_5" VPOS="899" WIDTH="861">
+                    <TextLine HEIGHT="42" HPOS="88" ID="PAG_00000060_TL000012" STYLEREFS="TXT_3" VPOS="899" WIDTH="819">
+                        <String CONTENT="Vous" HEIGHT="32" HPOS="88" ID="PAG_00000060_ST000075" STYLEREFS="TXT_3" VPOS="907" WC="1" WD="true" WIDTH="84"/>
+                        <SP HPOS="171" ID="PAG_00000060_SP000064" VPOS="916" WIDTH="17"/>
+                        <String CONTENT="connaissez" HEIGHT="34" HPOS="187" ID="PAG_00000060_ST000076" STYLEREFS="TXT_3" VPOS="905" WC="1" WD="true" WIDTH="186"/>
+                        <SP HPOS="372" ID="PAG_00000060_SP000065" VPOS="916" WIDTH="17"/>
+                        <String CONTENT="maintenantÉtretat" HEIGHT="41" HPOS="388" ID="PAG_00000060_ST000077" STYLEREFS="TXT_3" VPOS="899" WC="1" WD="false" WIDTH="327"/>
+                        <SP HPOS="714" ID="PAG_00000060_SP000066" VPOS="909" WIDTH="19"/>
+                        <String CONTENT="aussi" HEIGHT="35" HPOS="732" ID="PAG_00000060_ST000078" STYLEREFS="TXT_3" VPOS="906" WC="1" WD="true" WIDTH="86"/>
+                        <SP HPOS="817" ID="PAG_00000060_SP000067" VPOS="906" WIDTH="18"/>
+                        <String CONTENT="bien" HEIGHT="34" HPOS="834" ID="PAG_00000060_ST000079" STYLEREFS="TXT_3" VPOS="905" WC="1" WD="true" WIDTH="73"/>
+                    </TextLine>
+                    <TextLine HEIGHT="46" HPOS="46" ID="PAG_00000060_TL000013" STYLEREFS="TXT_3" VPOS="969" WIDTH="147">
+                        <String CONTENT="que" HEIGHT="34" HPOS="46" ID="PAG_00000060_ST000080" STYLEREFS="TXT_3" VPOS="981" WC="1" WD="true" WIDTH="60"/>
+                        <SP HPOS="105" ID="PAG_00000060_SP000068" VPOS="981" WIDTH="14"/>
+                        <String CONTENT="moi." HEIGHT="35" HPOS="118" ID="PAG_00000060_ST000081" STYLEREFS="TXT_3" VPOS="969" WC="0.99" WD="true" WIDTH="75"/>
+                    </TextLine>
+                </TextBlock>
+                <TextBlock HEIGHT="45" HPOS="87" ID="PAG_00000060_TB000005" STYLEREFS="TXT_4" VPOS="1033" WIDTH="452">
+                    <TextLine HEIGHT="45" HPOS="87" ID="PAG_00000060_TL000014" STYLEREFS="TXT_3" VPOS="1033" WIDTH="452">
+                        <String CONTENT="Reprenons" HEIGHT="43" HPOS="87" ID="PAG_00000060_ST000082" STYLEREFS="TXT_3" VPOS="1035" WC="1" WD="true" WIDTH="188"/>
+                        <SP HPOS="274" ID="PAG_00000060_SP000069" VPOS="1044" WIDTH="17"/>
+                        <String CONTENT="notre" HEIGHT="29" HPOS="290" ID="PAG_00000060_ST000083" STYLEREFS="TXT_3" VPOS="1039" WC="1" WD="true" WIDTH="93"/>
+                        <SP HPOS="382" ID="PAG_00000060_SP000070" VPOS="1034" WIDTH="14"/>
+                        <String CONTENT="histoire." HEIGHT="35" HPOS="395" ID="PAG_00000060_ST000084" STYLEREFS="TXT_3" VPOS="1033" WC="0.99" WD="true" WIDTH="144"/>
+                    </TextLine>
+                </TextBlock>
+                <TextBlock HEIGHT="416" HPOS="46" ID="PAG_00000060_TB000006" STYLEREFS="TXT_5" VPOS="1097" WIDTH="862">
+                    <TextLine HEIGHT="46" HPOS="89" ID="PAG_00000060_TL000015" STYLEREFS="TXT_3" VPOS="1097" WIDTH="819">
+                        <String CONTENT="La" HEIGHT="35" HPOS="89" ID="PAG_00000060_ST000085" STYLEREFS="TXT_3" VPOS="1100" WC="1" WD="true" WIDTH="42"/>
+                        <SP HPOS="130" ID="PAG_00000060_SP000071" VPOS="1108" WIDTH="11"/>
+                        <String CONTENT="cousine" HEIGHT="35" HPOS="140" ID="PAG_00000060_ST000086" STYLEREFS="TXT_3" VPOS="1097" WC="1" WD="true" WIDTH="131"/>
+                        <SP HPOS="270" ID="PAG_00000060_SP000072" VPOS="1100" WIDTH="20"/>
+                        <String CONTENT="Agathe" HEIGHT="45" HPOS="289" ID="PAG_00000060_ST000087" STYLEREFS="TXT_3" VPOS="1098" WC="1" WD="true" WIDTH="124"/>
+                        <SP HPOS="412" ID="PAG_00000060_SP000073" VPOS="1108" WIDTH="17"/>
+                        <String CONTENT="arriva" HEIGHT="34" HPOS="428" ID="PAG_00000060_ST000088" STYLEREFS="TXT_3" VPOS="1098" WC="1" WD="true" WIDTH="110"/>
+                        <SP HPOS="537" ID="PAG_00000060_SP000074" VPOS="1098" WIDTH="17"/>
+                        <String CONTENT="bientôt." HEIGHT="35" HPOS="553" ID="PAG_00000060_ST000089" STYLEREFS="TXT_3" VPOS="1097" WC="0.99" WD="true" WIDTH="131"/>
+                        <SP HPOS="683" ID="PAG_00000060_SP000075" VPOS="1099" WIDTH="20"/>
+                        <String CONTENT="Elle" HEIGHT="34" HPOS="702" ID="PAG_00000060_ST000090" STYLEREFS="TXT_3" VPOS="1097" WC="1" WD="true" WIDTH="67"/>
+                        <SP HPOS="768" ID="PAG_00000060_SP000076" VPOS="1103" WIDTH="24"/>
+                        <String CONTENT="trouva" HEIGHT="29" HPOS="791" ID="PAG_00000060_ST000091" STYLEREFS="TXT_3" VPOS="1103" WC="1" WD="true" WIDTH="117"/>
+                    </TextLine>
+                    <TextLine HEIGHT="44" HPOS="48" ID="PAG_00000060_TL000016" STYLEREFS="TXT_3" VPOS="1161" WIDTH="430">
+                        <String CONTENT="tout" HEIGHT="29" HPOS="48" ID="PAG_00000060_ST000092" STYLEREFS="TXT_3" VPOS="1166" WC="1" WD="true" WIDTH="64"/>
+                        <SP HPOS="111" ID="PAG_00000060_SP000077" VPOS="1161" WIDTH="15"/>
+                        <String CONTENT="laid," HEIGHT="44" HPOS="125" ID="PAG_00000060_ST000093" STYLEREFS="TXT_3" VPOS="1161" WC="0.99" WD="true" WIDTH="75"/>
+                        <SP HPOS="199" ID="PAG_00000060_SP000078" VPOS="1173" WIDTH="40"/>
+                        <String CONTENT="sale," HEIGHT="43" HPOS="238" ID="PAG_00000060_ST000094" STYLEREFS="TXT_3" VPOS="1162" WC="0.99" WD="true" WIDTH="79"/>
+                        <SP HPOS="316" ID="PAG_00000060_SP000079" VPOS="1173" WIDTH="28"/>
+                        <String CONTENT="affreux." HEIGHT="34" HPOS="343" ID="PAG_00000060_ST000095" STYLEREFS="TXT_3" VPOS="1162" WC="0.99" WD="true" WIDTH="135"/>
+                    </TextLine>
+                    <TextLine HEIGHT="47" HPOS="52" ID="PAG_00000060_TL000017" STYLEREFS="TXT_3" VPOS="1224" WIDTH="853">
+                        <String CONTENT="&#8212;" HEIGHT="13" HPOS="52" ID="PAG_00000060_ST000096" STYLEREFS="TXT_3" VPOS="1243" WC="0.5" WD="true" WIDTH="76"/>
+                        <SP HPOS="127" ID="PAG_00000060_SP000080" VPOS="1227" WIDTH="23"/>
+                        <String CONTENT="Je" HEIGHT="32" HPOS="149" ID="PAG_00000060_ST000097" STYLEREFS="TXT_3" VPOS="1227" WC="1" WD="true" WIDTH="36"/>
+                        <SP HPOS="184" ID="PAG_00000060_SP000081" VPOS="1236" WIDTH="25"/>
+                        <String CONTENT="ne" HEIGHT="24" HPOS="208" ID="PAG_00000060_ST000098" STYLEREFS="TXT_3" VPOS="1236" WC="1" WD="true" WIDTH="41"/>
+                        <SP HPOS="248" ID="PAG_00000060_SP000082" VPOS="1236" WIDTH="30"/>
+                        <String CONTENT="comprendrai" HEIGHT="46" HPOS="277" ID="PAG_00000060_ST000099" STYLEREFS="TXT_3" VPOS="1225" WC="1" WD="true" WIDTH="223"/>
+                        <SP HPOS="499" ID="PAG_00000060_SP000083" VPOS="1225" WIDTH="31"/>
+                        <String CONTENT="jamais," HEIGHT="45" HPOS="529" ID="PAG_00000060_ST000100" STYLEREFS="TXT_3" VPOS="1225" WC="0.99" WD="true" WIDTH="135"/>
+                        <SP HPOS="663" ID="PAG_00000060_SP000084" VPOS="1235" WIDTH="18"/>
+                        <String CONTENT="répétait-elle," HEIGHT="47" HPOS="680" ID="PAG_00000060_ST000101" STYLEREFS="TXT_3" VPOS="1224" WC="0.99" WD="true" WIDTH="225"/>
+                    </TextLine>
+                    <TextLine HEIGHT="47" HPOS="47" ID="PAG_00000060_TL000018" STYLEREFS="TXT_3" VPOS="1287" WIDTH="860">
+                        <String CONTENT="qu'on" HEIGHT="43" HPOS="47" ID="PAG_00000060_ST000102" STYLEREFS="TXT_3" VPOS="1288" WC="0.99" WD="true" WIDTH="92"/>
+                        <SP HPOS="138" ID="PAG_00000060_SP000085" VPOS="1298" WIDTH="19"/>
+                        <String CONTENT="quitte" HEIGHT="45" HPOS="156" ID="PAG_00000060_ST000103" STYLEREFS="TXT_3" VPOS="1288" WC="1" WD="true" WIDTH="101"/>
+                        <SP HPOS="256" ID="PAG_00000060_SP000086" VPOS="1299" WIDTH="16"/>
+                        <String CONTENT="un" HEIGHT="24" HPOS="271" ID="PAG_00000060_ST000104" STYLEREFS="TXT_3" VPOS="1299" WC="1" WD="true" WIDTH="44"/>
+                        <SP HPOS="314" ID="PAG_00000060_SP000087" VPOS="1299" WIDTH="17"/>
+                        <String CONTENT="palais" HEIGHT="46" HPOS="330" ID="PAG_00000060_ST000105" STYLEREFS="TXT_3" VPOS="1288" WC="1" WD="true" WIDTH="102"/>
+                        <SP HPOS="431" ID="PAG_00000060_SP000088" VPOS="1299" WIDTH="16"/>
+                        <String CONTENT="pour" HEIGHT="34" HPOS="446" ID="PAG_00000060_ST000106" STYLEREFS="TXT_3" VPOS="1299" WC="1" WD="true" WIDTH="84"/>
+                        <SP HPOS="529" ID="PAG_00000060_SP000089" VPOS="1299" WIDTH="18"/>
+                        <String CONTENT="s'installer" HEIGHT="35" HPOS="546" ID="PAG_00000060_ST000107" STYLEREFS="TXT_3" VPOS="1287" WC="0.99" WD="true" WIDTH="173"/>
+                        <SP HPOS="718" ID="PAG_00000060_SP000090" VPOS="1288" WIDTH="29"/>
+                        <String CONTENT="dans" HEIGHT="34" HPOS="746" ID="PAG_00000060_ST000108" STYLEREFS="TXT_3" VPOS="1288" WC="1" WD="true" WIDTH="81"/>
+                        <SP HPOS="826" ID="PAG_00000060_SP000091" VPOS="1298" WIDTH="16"/>
+                        <String CONTENT="une" HEIGHT="23" HPOS="841" ID="PAG_00000060_ST000109" STYLEREFS="TXT_3" VPOS="1299" WC="1" WD="true" WIDTH="66"/>
+                    </TextLine>
+                    <TextLine HEIGHT="48" HPOS="46" ID="PAG_00000060_TL000019" STYLEREFS="TXT_3" VPOS="1349" WIDTH="861">
+                        <String CONTENT="chaumière." HEIGHT="38" HPOS="46" ID="PAG_00000060_ST000110" STYLEREFS="TXT_3" VPOS="1349" WC="0.99" WD="true" WIDTH="190"/>
+                        <SP HPOS="235" ID="PAG_00000060_SP000092" VPOS="1353" WIDTH="22"/>
+                        <String CONTENT="Il" HEIGHT="33" HPOS="256" ID="PAG_00000060_ST000111" STYLEREFS="TXT_3" VPOS="1352" WC="1" WD="true" WIDTH="25"/>
+                        <SP HPOS="280" ID="PAG_00000060_SP000093" VPOS="1352" WIDTH="22"/>
+                        <String CONTENT="n'y" HEIGHT="43" HPOS="301" ID="PAG_00000060_ST000112" STYLEREFS="TXT_3" VPOS="1354" WC="0.99" WD="true" WIDTH="56"/>
+                        <SP HPOS="356" ID="PAG_00000060_SP000094" VPOS="1362" WIDTH="19"/>
+                        <String CONTENT="a" HEIGHT="23" HPOS="374" ID="PAG_00000060_ST000113" STYLEREFS="TXT_3" VPOS="1363" WC="1" WD="true" WIDTH="18"/>
+                        <SP HPOS="391" ID="PAG_00000060_SP000095" VPOS="1362" WIDTH="25"/>
+                        <String CONTENT="que" HEIGHT="34" HPOS="415" ID="PAG_00000060_ST000114" STYLEREFS="TXT_3" VPOS="1362" WC="1" WD="true" WIDTH="63"/>
+                        <SP HPOS="477" ID="PAG_00000060_SP000096" VPOS="1354" WIDTH="29"/>
+                        <String CONTENT="Jeanne" HEIGHT="32" HPOS="505" ID="PAG_00000060_ST000115" STYLEREFS="TXT_3" VPOS="1354" WC="1" WD="true" WIDTH="119"/>
+                        <SP HPOS="623" ID="PAG_00000060_SP000097" VPOS="1362" WIDTH="21"/>
+                        <String CONTENT="pour" HEIGHT="35" HPOS="643" ID="PAG_00000060_ST000116" STYLEREFS="TXT_3" VPOS="1361" WC="1" WD="true" WIDTH="85"/>
+                        <SP HPOS="727" ID="PAG_00000060_SP000098" VPOS="1361" WIDTH="21"/>
+                        <String CONTENT="avoir" HEIGHT="34" HPOS="747" ID="PAG_00000060_ST000117" STYLEREFS="TXT_3" VPOS="1351" WC="1" WD="true" WIDTH="93"/>
+                        <SP HPOS="839" ID="PAG_00000060_SP000099" VPOS="1351" WIDTH="27"/>
+                        <String CONTENT="de" HEIGHT="35" HPOS="865" ID="PAG_00000060_ST000118" STYLEREFS="TXT_3" VPOS="1351" WC="1" WD="true" WIDTH="42"/>
+                    </TextLine>
+                    <TextLine HEIGHT="46" HPOS="46" ID="PAG_00000060_TL000020" STYLEREFS="TXT_3" VPOS="1414" WIDTH="861">
+                        <String CONTENT="ces" HEIGHT="24" HPOS="46" ID="PAG_00000060_ST000119" STYLEREFS="TXT_3" VPOS="1423" WC="1" WD="true" WIDTH="50"/>
+                        <SP HPOS="95" ID="PAG_00000060_SP000100" VPOS="1414" WIDTH="28"/>
+                        <String CONTENT="idées-là," HEIGHT="45" HPOS="122" ID="PAG_00000060_ST000120" STYLEREFS="TXT_3" VPOS="1414" WC="0.99" WD="true" WIDTH="149"/>
+                        <SP HPOS="270" ID="PAG_00000060_SP000101" VPOS="1425" WIDTH="31"/>
+                        <String CONTENT="et" HEIGHT="29" HPOS="300" ID="PAG_00000060_ST000121" STYLEREFS="TXT_3" VPOS="1420" WC="1" WD="true" WIDTH="33"/>
+                        <SP HPOS="332" ID="PAG_00000060_SP000102" VPOS="1420" WIDTH="30"/>
+                        <String CONTENT="que" HEIGHT="35" HPOS="361" ID="PAG_00000060_ST000122" STYLEREFS="TXT_3" VPOS="1425" WC="1" WD="true" WIDTH="64"/>
+                        <SP HPOS="424" ID="PAG_00000060_SP000103" VPOS="1425" WIDTH="29"/>
+                        <String CONTENT="mon" HEIGHT="24" HPOS="452" ID="PAG_00000060_ST000123" STYLEREFS="TXT_3" VPOS="1425" WC="1" WD="true" WIDTH="75"/>
+                        <SP HPOS="526" ID="PAG_00000060_SP000104" VPOS="1425" WIDTH="31"/>
+                        <String CONTENT="oncle" HEIGHT="34" HPOS="556" ID="PAG_00000060_ST000124" STYLEREFS="TXT_3" VPOS="1414" WC="1" WD="true" WIDTH="91"/>
+                        <SP HPOS="646" ID="PAG_00000060_SP000105" VPOS="1425" WIDTH="23"/>
+                        <String CONTENT="pour" HEIGHT="34" HPOS="668" ID="PAG_00000060_ST000125" STYLEREFS="TXT_3" VPOS="1425" WC="1" WD="true" WIDTH="84"/>
+                        <SP HPOS="751" ID="PAG_00000060_SP000106" VPOS="1425" WIDTH="28"/>
+                        <String CONTENT="y" HEIGHT="34" HPOS="778" ID="PAG_00000060_ST000126" STYLEREFS="TXT_3" VPOS="1425" WC="1" WD="true" WIDTH="26"/>
+                        <SP HPOS="803" ID="PAG_00000060_SP000107" VPOS="1425" WIDTH="23"/>
+                        <String CONTENT="con-" HEIGHT="23" HPOS="825" ID="PAG_00000060_ST000127" STYLEREFS="TXT_3" SUBS_CONTENT="consentir." SUBS_TYPE="HypPart1" VPOS="1425" WC="0.99" WD="true" WIDTH="82"/>
+                        <HYP CONTENT="-" HPOS="887" VPOS="1434" WIDTH="20"/>
+                    </TextLine>
+                    <TextLine HEIGHT="36" HPOS="46" ID="PAG_00000060_TL000021" STYLEREFS="TXT_3" VPOS="1477" WIDTH="107">
+                        <String CONTENT="sentir." HEIGHT="36" HPOS="46" ID="PAG_00000060_ST000128" STYLEREFS="TXT_3" SUBS_CONTENT="consentir." SUBS_TYPE="HypPart2" VPOS="1477" WC="0.99" WD="true" WIDTH="107"/>
+                    </TextLine>
+                </TextBlock>
+                <TextBlock HEIGHT="107" HPOS="45" ID="PAG_00000060_TB000007" STYLEREFS="TXT_5" VPOS="1542" WIDTH="862">
+                    <TextLine HEIGHT="47" HPOS="88" ID="PAG_00000060_TL000022" STYLEREFS="TXT_3" VPOS="1542" WIDTH="819">
+                        <String CONTENT="On" HEIGHT="34" HPOS="88" ID="PAG_00000060_ST000129" STYLEREFS="TXT_3" VPOS="1542" WC="1" WD="true" WIDTH="45"/>
+                        <SP HPOS="132" ID="PAG_00000060_SP000108" VPOS="1553" WIDTH="13"/>
+                        <String CONTENT="a" HEIGHT="24" HPOS="144" ID="PAG_00000060_ST000130" STYLEREFS="TXT_3" VPOS="1553" WC="1" WD="true" WIDTH="16"/>
+                        <SP HPOS="159" ID="PAG_00000060_SP000109" VPOS="1542" WIDTH="18"/>
+                        <String CONTENT="dû" HEIGHT="35" HPOS="176" ID="PAG_00000060_ST000131" STYLEREFS="TXT_3" VPOS="1542" WC="1" WD="true" WIDTH="41"/>
+                        <SP HPOS="216" ID="PAG_00000060_SP000110" VPOS="1543" WIDTH="19"/>
+                        <String CONTENT="s'apercevoir" HEIGHT="45" HPOS="234" ID="PAG_00000060_ST000132" STYLEREFS="TXT_3" VPOS="1544" WC="0.99" WD="true" WIDTH="218"/>
+                        <SP HPOS="451" ID="PAG_00000060_SP000111" VPOS="1544" WIDTH="35"/>
+                        <String CONTENT="déjà" HEIGHT="45" HPOS="485" ID="PAG_00000060_ST000133" STYLEREFS="TXT_3" VPOS="1543" WC="1" WD="true" WIDTH="73"/>
+                        <SP HPOS="557" ID="PAG_00000060_SP000112" VPOS="1544" WIDTH="25"/>
+                        <String CONTENT="qu'Agathe" HEIGHT="46" HPOS="581" ID="PAG_00000060_ST000134" STYLEREFS="TXT_3" VPOS="1542" WC="0.99" WD="true" WIDTH="181"/>
+                        <SP HPOS="761" ID="PAG_00000060_SP000113" VPOS="1553" WIDTH="27"/>
+                        <String CONTENT="n'avait" HEIGHT="36" HPOS="787" ID="PAG_00000060_ST000135" STYLEREFS="TXT_3" VPOS="1542" WC="0.99" WD="true" WIDTH="120"/>
+                    </TextLine>
+                    <TextLine HEIGHT="43" HPOS="45" ID="PAG_00000060_TL000023" STYLEREFS="TXT_3" VPOS="1606" WIDTH="394">
+                        <String CONTENT="pas" HEIGHT="34" HPOS="45" ID="PAG_00000060_ST000136" STYLEREFS="TXT_3" VPOS="1615" WC="1" WD="true" WIDTH="56"/>
+                        <SP HPOS="100" ID="PAG_00000060_SP000114" VPOS="1606" WIDTH="16"/>
+                        <String CONTENT="le" HEIGHT="34" HPOS="115" ID="PAG_00000060_ST000137" STYLEREFS="TXT_3" VPOS="1606" WC="1" WD="true" WIDTH="30"/>
+                        <SP HPOS="144" ID="PAG_00000060_SP000115" VPOS="1617" WIDTH="16"/>
+                        <String CONTENT="caractère" HEIGHT="33" HPOS="159" ID="PAG_00000060_ST000138" STYLEREFS="TXT_3" VPOS="1610" WC="1" WD="true" WIDTH="160"/>
+                        <SP HPOS="318" ID="PAG_00000060_SP000116" VPOS="1609" WIDTH="17"/>
+                        <String CONTENT="facile." HEIGHT="35" HPOS="334" ID="PAG_00000060_ST000139" STYLEREFS="TXT_3" VPOS="1608" WC="0.99" WD="true" WIDTH="105"/>
+                    </TextLine>
+                </TextBlock>
+                <TextBlock HEIGHT="44" HPOS="88" ID="PAG_00000060_TB000008" STYLEREFS="TXT_4" VPOS="1669" WIDTH="817">
+                    <TextLine HEIGHT="44" HPOS="88" ID="PAG_00000060_TL000024" STYLEREFS="TXT_3" VPOS="1669" WIDTH="817">
+                        <String CONTENT="Vieille" HEIGHT="35" HPOS="88" ID="PAG_00000060_ST000140" STYLEREFS="TXT_3" VPOS="1669" WC="1" WD="true" WIDTH="107"/>
+                        <SP HPOS="194" ID="PAG_00000060_SP000117" VPOS="1670" WIDTH="24"/>
+                        <String CONTENT="fille" HEIGHT="35" HPOS="217" ID="PAG_00000060_ST000141" STYLEREFS="TXT_3" VPOS="1670" WC="1" WD="true" WIDTH="66"/>
+                        <SP HPOS="282" ID="PAG_00000060_SP000118" VPOS="1672" WIDTH="24"/>
+                        <String CONTENT="de" HEIGHT="34" HPOS="305" ID="PAG_00000060_ST000142" STYLEREFS="TXT_3" VPOS="1672" WC="1" WD="true" WIDTH="40"/>
+                        <SP HPOS="344" ID="PAG_00000060_SP000119" VPOS="1677" WIDTH="32"/>
+                        <String CONTENT="trente-six" HEIGHT="35" HPOS="375" ID="PAG_00000060_ST000143" STYLEREFS="TXT_3" VPOS="1672" WC="0.99" WD="true" WIDTH="166"/>
+                        <SP HPOS="540" ID="PAG_00000060_SP000120" VPOS="1682" WIDTH="30"/>
+                        <String CONTENT="ans," HEIGHT="31" HPOS="569" ID="PAG_00000060_ST000144" STYLEREFS="TXT_3" VPOS="1682" WC="0.99" WD="true" WIDTH="71"/>
+                        <SP HPOS="639" ID="PAG_00000060_SP000121" VPOS="1682" WIDTH="34"/>
+                        <String CONTENT="encore" HEIGHT="24" HPOS="672" ID="PAG_00000060_ST000145" STYLEREFS="TXT_3" VPOS="1681" WC="1" WD="true" WIDTH="117"/>
+                        <SP HPOS="788" ID="PAG_00000060_SP000122" VPOS="1681" WIDTH="29"/>
+                        <String CONTENT="assez" HEIGHT="23" HPOS="816" ID="PAG_00000060_ST000146" STYLEREFS="TXT_3" VPOS="1681" WC="1" WD="true" WIDTH="89"/>
+                    </TextLine>
+                </TextBlock>
+            </PrintSpace>
+        </Page>
+    </Layout>
+    <!-- ### COVERAGE INFO START ###
+	<CoverageInfo>
+		<BLOCKS>
+			<BLOCK Id="PAG_00000060_CB000001" Type="Text" HEIGHT="1525" WIDTH="901" HPOS="30" VPOS="192" ProcIndex="1" ProcParams="" ProcId="OriginalBlocks_Out_1" />
+		</BLOCKS>
+	</CoverageInfo>
+### COVERAGE INFO END ### -->
+</alto>

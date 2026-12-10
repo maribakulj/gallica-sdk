@@ -20,6 +20,7 @@ from .models import (
 
 if TYPE_CHECKING:
     from .client import Gallica
+    from .formats.alto import AltoPage
     from .received import Fetched
     from .routes import PrecomputedSize
 
@@ -180,7 +181,7 @@ class Page:
         """:meth:`text` with the response it comes from and the encoding used."""
         return self._gallica._fetch_text(self.ark, view=self.number)
 
-    def fetch_alto(self) -> Fetched[bytes]:
+    def fetch_alto(self) -> Fetched[AltoPage]:
         """:meth:`alto` with the response it comes from and what it identifies."""
         return self._gallica._fetch_alto(self.ark, self.number)
 
@@ -196,11 +197,13 @@ class Page:
         """
         return self._gallica._text(self.ark, view=self.number)
 
-    def alto(self) -> bytes:
-        """Return the ALTO XML bytes of this view, as produced by the BnF.
+    def alto(self) -> AltoPage:
+        """Return the OCR of this view: its text, blocks, lines and words with their
+        place on the page, and the ALTO file itself (``.xml``).
 
         When the service declares ISO-8859-1 for UTF-8 content, the XML declaration
-        is corrected to UTF-8; the content itself is never modified.
+        is corrected to UTF-8; the content itself is never modified. A blank view has an
+        ALTO without words.
 
         A document without OCR raises :class:`GallicaNoOcrError` (one more request, for
         the pagination that says so), a view that does not exist
@@ -208,8 +211,8 @@ class Page:
         """
         return self._gallica._alto(self.ark, self.number)
 
-    def iiif_alto(self) -> bytes:
-        """Return the ALTO (Library of Congress ALTO v3) published with the IIIF manifest."""
+    def iiif_alto(self) -> AltoPage:
+        """Return the ALTO published with the IIIF manifest: the same words as :meth:`alto`."""
         return self._gallica._iiif_alto(self.ark, self.number)
 
     def precomputed_image(self, size: PrecomputedSize = "thumbnail") -> bytes:
