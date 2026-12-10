@@ -532,6 +532,7 @@ Ces points du plan ne sont pas dans la 1.0. Aucun ne change l'API publiée : ils
 - **Client asynchrone** (B7) : les quotas, pas les entrées-sorties, bornent le débit.
 - **`estimate()`** (B6) : prévoir le volume d'un corpus avant de le demander.
 - **Décodage complet des images** (C2, extra `imaging`) : le SDK lit la signature, les dimensions et le marqueur de fin.
+- **Rotation et qualité IIIF** (E9) : régions, tailles et tuiles seulement. `alto_block.image()` s'écrit `page.image(region=Region.from_alto(…))`.
 - **Politique de quotas en fichier TOML** (B4) : elle est dans `gallica.quotas`, avec sa source et sa date.
 - **Résolution d'un ARK de catalogue** (`cb…` d'une notice bibliographique) vers son document numérisé : les liens `catalogue.bnf.fr` sont refusés plutôt que pris pour des documents de Gallica.
 

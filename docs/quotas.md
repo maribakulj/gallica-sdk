@@ -29,6 +29,8 @@ Chaque requête réserve un créneau dans le compartiment `global` et dans le co
 
 IIIF Image a en plus un plafond de volume : **15 Mo par minute**, en unités décimales (15 000 000 octets). Le SDK s'accorde 13 500 000 octets par minute glissante. Le poids d'une image n'est connu qu'après coup : le SDK compte d'avance, pour chaque image demandée, le poids de la plus lourde des huit dernières (1,5 Mo au moins), puis le remplace par le poids réel. Les images en cours de transfert sont donc comptées, quel que soit le nombre de fils. Le plafond publié ne peut être dépassé que si des images pèsent soudain bien plus que les précédentes, et de cette seule différence.
 
+La page de la BnF ne dit pas tout. Trois choix du SDK sont donc des hypothèses prudentes, pas des règles publiées : les fenêtres d'une minute sont traitées comme **glissantes** (plus strict qu'une fenêtre fixe) ; `Retry-After` est lu en secondes ou en date HTTP ; seuls 429, 502, 503 et 504 sont tenus pour passagers.
+
 Ces valeurs sont dans `gallica.DEFAULT_INTERVALS`. Pour une autre marge, `gallica.quotas.intervals_for(share)` et `gallica.quotas.image_bytes_for(share)` recalculent tout à partir des quotas publiés (voir plus bas). Un corpus de 300 vues avec texte et ALTO demande plus d'une heure : c'est voulu, la passerelle est partagée.
 
 La BnF rappelle que les collectes massives relèvent d'autres dispositifs (entrepôts OAI-PMH, jeux de données, accompagnement des projets) et qu'on peut lui écrire à `api@bnf.fr`.
