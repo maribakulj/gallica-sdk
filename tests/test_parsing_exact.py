@@ -98,8 +98,8 @@ def test_sru_extra_record_data() -> None:
 @pytest.mark.parametrize("value", ["100.5", "-0.1", "inf", "nan"])
 def test_sru_quality_outside_0_100(value: str) -> None:
     body = f"<srw:records>{_record(_dc('bpt6k1'), f'<nqamoyen>{value}</nqamoyen>')}</srw:records>"
-    with pytest.raises(GallicaResponseError, match="nqamoyen is not a percentage"):
-        parse_sru(_sru(body), fallback_query="q")
+    (record,) = parse_sru(_sru(body), fallback_query="q").records
+    assert record.ocr_quality is None and record.extra["nqamoyen"] == value
 
 
 def test_sru_exact_messages() -> None:
@@ -156,12 +156,9 @@ def test_sru_diagnostics() -> None:
 def test_sru_identity_contradiction() -> None:
     extra = "<uri>https://gallica.bnf.fr/ark:/12148/bpt6k2</uri>"
     body = f"<srw:records>{_record(_dc('bpt6k1', 'bpt6k3'), extra)}</srw:records>"
-    with pytest.raises(
-        GallicaIdentityError, match="^SRU record 5: uri bpt6k2 and dc:identifier disagree$"
-    ) as caught:
-        parse_sru(_sru(body, total="9"), fallback_query="q", start_record=5)
-    assert caught.value.evidence.status is IdentityStatus.CONTRADICTED  # type: ignore[attr-defined]
-    assert caught.value.evidence.signals == ("uri=bpt6k2", "dc:identifier=bpt6k1,bpt6k3")  # type: ignore[attr-defined]
+    (record,) = parse_sru(_sru(body, total="9"), fallback_query="q", start_record=5).records
+    assert record.problem == "uri bpt6k2 and dc:identifier bpt6k1, bpt6k3 disagree"
+    assert record.ark is None and record.extra["uri"].endswith("bpt6k2")
 
 
 # OAIRecord -------------------------------------------------------------------

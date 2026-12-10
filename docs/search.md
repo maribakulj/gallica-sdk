@@ -63,7 +63,8 @@ for record in results:
     print(record.document_type, record.provenance, record.link)
 ```
 
-- `ark` : l'ARK du document selon le service (`extraRecordData/uri`), à défaut celui de la notice. S'il contredit les ARK de documents de `dc:identifier`, la page est refusée (`GallicaIdentityError`) ;
+- `ark` : l'ARK du document selon le service (`extraRecordData/uri`), à défaut celui de la notice. `None` quand il n'y en a pas de sûr (voir `problem`) ;
+- `problem` : ce qui ne va pas dans la notice, quand une adresse n'est pas un ARK ou contredit les ARK de documents de `dc:identifier`. La notice est alors rendue sans ARK, dans `results.without_ark`, et les autres restent lisibles ; le rapport d'un parcours la cite dans `anomalies`. En mode strict, c'est une erreur (`GallicaIdentityError`) ;
 - `dublin_core` : la notice, un `DublinCoreRecord` dont les champs sont répétables ;
 - `periodical_ark` : pour un fascicule de presse, le titre auquel il appartient. Le SRU ne cite que lui dans `dc:identifier` (`…/ark:/12148/cb34428663h/date`) : l'ARK du numéro est dans `record.ark`, pas dans `record.dublin_core.ark` ;
 - `position` : rang absolu dans l'ensemble des résultats, à partir de 1. La passerelle numérote `recordPosition` à partir de 0 **dans chaque page** (et non sur tout l'ensemble, comme le prévoit SRU 1.2) : le SDK vérifie cette suite et calcule la position absolue à partir de `startRecord`. `nextRecordPosition`, lui, est absolu ; le SDK vérifie qu'il suit la page reçue ;
@@ -75,7 +76,20 @@ for record in results:
 
 ## Regroupement des résultats (`collapsing`)
 
-Par défaut, le service regroupe certains résultats (par exemple les volumes d'un même ensemble) sous une seule notice. `results.total` compte les résultats regroupés ; `results.total_uncollapsed` (`numberOfRecordsDecollapser`) le total sans regroupement. Pour tout lister, passez `collapsing=False` à `search()` ou `search_all()`. Exemple observé : `dc.title all "Etretat"` donne 311 résultats regroupés et 377 sans regroupement.
+Par défaut (`collapsing=True`), comme sur le site, certains résultats sont regroupés sous une seule notice : les volumes d'un ensemble, les numéros d'un périodique. `results.total` compte alors des **groupes**, pas des documents ; `results.total_uncollapsed` (`numberOfRecordsDecollapser`) donne le total sans regroupement. **Pour compter des documents ou constituer un corpus, passez `collapsing=False`** à `search()` ou `search_all()`. Exemple observé : `dc.title all "Etretat"` donne 311 résultats regroupés et 377 sans regroupement.
+
+## Écrire une requête
+
+Le SDK envoie la requête telle quelle. Pour y insérer une valeur venue d'ailleurs (un titre saisi, une cellule de tableur), utilisez `cql_quote()`, qui l'entoure de guillemets et échappe les siens :
+
+```python
+from gallica import cql_quote
+
+titre = 'La plage d\'Etretat par l\'auteur de "Monsieur X et Mme ***"'
+results = gallica.search(f"dc.title all {cql_quote(titre)}")
+```
+
+**Tri.** Il fait partie de la requête : `dc.title all "Etretat" sortby dc.date/sort.ascending` (ou `sort.descending`). Le service trie `dc.date` comme un texte : les dates incomplètes (`1...`, `19..`) passent avant les années complètes (observé en décembre 2026). Pour un ordre chronologique, voyez `record.publication_years`.
 
 ## Pagination paresseuse
 

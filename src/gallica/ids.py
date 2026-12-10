@@ -3,8 +3,8 @@
 :func:`gallica.ark.normalize_ark` keeps only the ARK name. :class:`ResourceRef`
 keeps everything a Gallica link says — view (``f10``), view range (``f1n10``),
 format (``.item``, ``.texteBrut``, ``.thumbnail``…), periodical dates
-(``/date``, ``/date1840``, ``/date18400102``) and query string — and gives it
-back unchanged.
+(``/date``, ``/date1840``, ``/date184001``, ``/date18400102``), query string and
+fragment — and gives it back unchanged, as an ``https`` permalink.
 
 Gallica ARK names end with a NOID check character computed over the name
 (alphabet ``0123456789bcdfghjkmnpqrstvwxz``): :func:`check_character_is_valid`
@@ -23,9 +23,10 @@ NAAN = "12148"
 _NOID_ALPHABET = "0123456789bcdfghjkmnpqrstvwxz"
 _QUALIFIER_RE = re.compile(
     r"(?:/f(?P<view>\d+)(?:n(?P<count>\d+))?)?"
-    r"(?:/date(?P<date>\d{4}(?:\d{4})?)?(?P<dated>(?<=date)|(?<=\d)))?"
-    r"(?P<suffix>\.[A-Za-z][A-Za-z0-9]*)?"
+    r"(?:/date(?P<date>\d{4}(?:\d{2}){0,2})?(?P<dated>(?<=date)|(?<=\d)))?"
+    r"(?P<suffix>\.[A-Za-z][^?#]*)?"
     r"(?P<query>\?[^#]*)?"
+    r"(?P<fragment>#.*)?"
 )
 
 
@@ -53,10 +54,13 @@ class ResourceRef:
     view_count: int | None = None
     #: ``True`` for ``/date`` (all years); the year or full date otherwise.
     date: str | bool | None = None
-    #: Format suffix with its dot: ``.item``, ``.texteBrut``, ``.thumbnail``…
+    #: Format suffix with its dot, and the options Gallica puts after it: ``.item``,
+    #: ``.texteBrut``, ``.item.zoom``, ``.item.r=Etretat`` (the terms searched)…
     suffix: str | None = None
     #: Query string with its ``?``, kept as received.
     query: str | None = None
+    #: Fragment with its ``#``, kept as received.
+    fragment: str | None = None
 
     @classmethod
     def parse(cls, value: str, *, verify_check_character: bool = True) -> ResourceRef:
@@ -82,6 +86,7 @@ class ResourceRef:
             date=date,
             suffix=match["suffix"],
             query=match["query"],
+            fragment=match["fragment"],
         )
 
     @property
@@ -96,6 +101,8 @@ class ResourceRef:
             parts.append(self.suffix)
         if self.query:
             parts.append(self.query)
+        if self.fragment:
+            parts.append(self.fragment)
         return "".join(parts)
 
     @property

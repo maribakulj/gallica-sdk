@@ -144,9 +144,10 @@ def test_view_size_must_be_positive(value: bytes) -> None:
         parse_pagination(body)
 
 
-def test_listed_views_must_match_the_announced_count() -> None:
+def test_listed_views_that_do_not_match_the_announced_count() -> None:
     from gallica.parsing import parse_pagination
 
     body = PAGINATION.replace(b"<nbVueImages>374<", b"<nbVueImages>375<")
-    with pytest.raises(GallicaResponseError, match="lists 374 views but nbVueImages announces 375"):
-        parse_pagination(body)
+    pagination = parse_pagination(body)
+    assert pagination.anomalies == ("374 pages are listed but 375 views announced",)
+    assert pagination.pages == () and pagination.image_views == 375

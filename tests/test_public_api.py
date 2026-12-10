@@ -112,12 +112,13 @@ EXPECTED_ROOT_EXPORTS = (
     "Transport",
     "__version__",
     "capabilities",
+    "cql_quote",
     "shared_rate_limiter",
 )
 
 EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
     (DublinCoreRecord, ("fields", "languages")),
-    (SearchRecord, ("position", "ark", "dublin_core", "extra")),
+    (SearchRecord, ("position", "ark", "dublin_core", "extra", "problem")),
     (
         SearchResults,
         (
@@ -166,6 +167,7 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "raw_xml",
             "identity",
             "raw_content",
+            "anomalies",
         ),
     ),
     (TocDocument, ("format", "raw", "well_formed", "entries", "identity", "unread_links")),
@@ -308,7 +310,7 @@ def test_search_shapes_are_stable() -> None:
         ("query", "POSITIONAL_OR_KEYWORD", "<required>"),
         ("start_record", "KEYWORD_ONLY", 1),
         ("maximum_records", "KEYWORD_ONLY", 50),
-        ("collapsing", "KEYWORD_ONLY", None),
+        ("collapsing", "KEYWORD_ONLY", True),
     )
     assert _parameter_shape(Gallica.categories) == (
         ("query", "POSITIONAL_OR_KEYWORD", "<required>"),
@@ -317,7 +319,7 @@ def test_search_shapes_are_stable() -> None:
         ("query", "POSITIONAL_OR_KEYWORD", "<required>"),
         ("limit", "KEYWORD_ONLY", None),
         ("page_size", "KEYWORD_ONLY", 50),
-        ("collapsing", "KEYWORD_ONLY", None),
+        ("collapsing", "KEYWORD_ONLY", True),
         ("start_record", "KEYWORD_ONLY", 1),
     )
 

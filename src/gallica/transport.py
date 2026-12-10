@@ -30,6 +30,7 @@ from .exceptions import (
     GallicaResponseError,
     GallicaServerError,
 )
+from .ids import check_character_is_valid
 from .limiting import LimiterBackend, MemoryLimiterBackend, Reservation
 from .quotas import image_bytes_for, intervals_for
 
@@ -314,6 +315,17 @@ def http_error(response: httpx.Response, *, retry_after: float | None = None) ->
         )
     detail, reference = _error_details(response)
     suffix = f": {detail}" if detail else ""
+    if status == 404:
+        mistyped = sorted(
+            name
+            for name, _ in _named_resources(response.url)
+            if not check_character_is_valid(name)
+        )
+        if mistyped:
+            suffix += (
+                f" (the last character of {', '.join(mistyped)} is not its check character: "
+                "mistyped ARK?)"
+            )
     message = f"HTTP {status} for {url}{suffix}"
     if status == 429:
         return GallicaRateLimitError(

@@ -795,6 +795,12 @@
       "additionalProperties": false,
       "description": "Typed Gallica Pagination response with the original XML preserved.",
       "properties": {
+        "anomalies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "audio_views": {
           "anyOf": [
             {
@@ -887,7 +893,8 @@
         "image_views",
         "audio_views",
         "pages",
-        "identity"
+        "identity",
+        "anomalies"
       ],
       "type": "object"
     },
@@ -1061,13 +1068,24 @@
         },
         "position": {
           "type": "integer"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "position",
         "ark",
         "dublin_core",
-        "extra"
+        "extra",
+        "problem"
       ],
       "type": "object"
     },

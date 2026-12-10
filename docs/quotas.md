@@ -106,7 +106,7 @@ Un statut 200 ne suffit pas. Chaque réponse est contrôlée avant d'être rendu
 - **image** : le format et les dimensions sont lus dans l'en-tête du fichier lui-même (JPEG, PNG, WebP), pas dans le `Content-Type` ; un fichier tronqué (sans marqueur de fin) est refusé ; le format doit être celui demandé et la largeur celle demandée, ou la largeur ramenée au plafond publié de 1500 px ;
 - **texte brut** : une page HTML, un corps JSON ou XML d'erreur sont refusés ; un jeu de caractères déclaré est appliqué strictement ; sans déclaration, le texte est décodé en UTF-8, puis Windows-1252, jamais avec des caractères de remplacement ;
 - **ALTO** : espace de noms connu (production BnF, LoC v2 à v4), une seule page de dimensions positives, identifiants uniques, boîtes de mots positives et dans la page, `WC` entre 0 et 1 ;
-- **données structurées** : canvases IIIF v3 avec `id` et taille (ou durée) positives, boîtes ContentSearch dans la page et scores finis, `nqamoyen` entre 0 et 100, ordres de pagination 1, 2, 3… sans répétition ;
+- **données structurées** : canvases IIIF v3 avec `id` et taille (ou durée) positives, boîtes ContentSearch dans la page et scores finis, `nqamoyen` entre 0 et 100, ordres de pagination 1, 2, 3… sans répétition (sinon les numéros de page sont écartés et l'anomalie est dite) ;
 - **identité** : les identifiants que porte la réponse sont comparés à la demande ; une réponse sur une autre ressource lève `GallicaIdentityError`, et le mode strict refuse aussi une réponse invérifiable (voir [`identite.md`](identite.md)).
 
 Une page de blocage anti-robot lève `GallicaBlockedError` ; une autre réponse inattendue lève `GallicaResponseError`. Une réponse de plus de 64 Mio (`max_response_bytes`) est refusée.

@@ -99,8 +99,8 @@ L'API publique est ce qu'exporte `gallica` (`gallica.__all__`). Elle suit le ver
 Gallica.document(ark) -> Document
 Gallica.periodical(ark) -> Periodical
 Gallica.corpus(arks) -> Corpus
-Gallica.search(query, *, start_record=1, maximum_records=50, collapsing=None) -> SearchResults
-Gallica.search_all(query, *, limit=None, page_size=50, collapsing=None, start_record=1) -> SearchWalk
+Gallica.search(query, *, start_record=1, maximum_records=50, collapsing=True) -> SearchResults
+Gallica.search_all(query, *, limit=None, page_size=50, collapsing=True, start_record=1) -> SearchWalk
 Gallica.categories(query) -> Categories
 Document.page(number) -> Page
 Document.metadata() -> DocumentMetadata

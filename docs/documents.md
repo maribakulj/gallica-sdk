@@ -13,7 +13,7 @@ with Gallica() as gallica:
 
 ## Garder tout un lien Gallica : ResourceRef
 
-`gallica.document()` ne garde que le nom de l'ARK. Pour conserver ce que dit un lien (vue `f10`, plage `f1n10`, format `.item` ou `.texteBrut`, dates d'un périodique `/date1840`, paramètres), utilisez `ResourceRef` : la lecture est sans perte et `permalink()` rend le lien d'origine.
+`gallica.document()` ne garde que le nom de l'ARK. Pour conserver ce que dit un lien (vue `f10`, plage `f1n10`, format `.item` ou `.texteBrut`, termes cherchés `.item.r=Etretat`, dates d'un périodique `/date1840`, paramètres), utilisez `ResourceRef` : la lecture est sans perte et `permalink()` rend le lien, en `https`.
 
 ```python
 from gallica import ResourceRef
@@ -23,7 +23,7 @@ ref.ark, ref.view, ref.suffix   # ("bpt6k5738219s", 10, ".item")
 ref.permalink()                 # "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item"
 ```
 
-Le dernier caractère d'un nom d'ARK Gallica est un caractère de contrôle NOID calculé sur le reste du nom. `ResourceRef.parse()` le vérifie et refuse un ARK mal recopié (`ValueError`), sauf avec `verify_check_character=False`.
+Le dernier caractère d'un nom d'ARK Gallica est un caractère de contrôle NOID calculé sur le reste du nom. `ResourceRef.parse()` le vérifie et refuse un ARK mal recopié (`ValueError`), sauf avec `verify_check_character=False`. `gallica.document()` ne refuse rien d'avance, mais si le service ne trouve pas le document (`GallicaNotFoundError`), le message dit quand ce caractère est faux.
 
 ## Métadonnées
 
@@ -83,9 +83,16 @@ for page in pagination.pages:
 
 `page.width` et `page.height` sont les dimensions en pixels de l'image de la vue (`image_width`, `image_height`) : ce sont les dimensions de référence, celles de la page ALTO et du canvas IIIF.
 
-La réponse est contrôlée : ordres de vue 1, 2, 3… sans répétition, dimensions positives, et autant de vues listées que `nbVueImages` en annonce (pour un document sans vue sonore). Un document uniquement sonore (`nbVueImages` 0, `nbVueAudio` > 0) est accepté.
+La réponse est contrôlée : ordres de vue 1, 2, 3… sans répétition, dimensions positives, et autant de vues listées que `nbVueImages` en annonce (pour un document sans vue sonore). Si les rangs et les comptes se contredisent, aucun numéro de page ne peut être attribué à une vue avec certitude : `pagination.pages` est vide, `pagination.anomalies` dit pourquoi, et `image_views` reste utilisable, y compris par un corpus. Un document uniquement sonore (`nbVueImages` 0, `nbVueAudio` > 0) est accepté.
 
 `page.view` est le numéro de la vue, celui de `f<n>` : c'est lui qu'il faut passer à `document.page(...)`. `page.order` est le rang donné par le service (`ordre`).
+
+**Retrouver une page ou un folio.** `page.number` est le numéro porté par la page : `12`, `XII`, un folio (`12r`, `Iv`), une partie de la reliure (`Plat supérieur`), ou `NP` pour une page non numérotée. `page.pagination_type` vaut `A` (pages), `F` (folios) ou `N` (sans numéro) dans les documents observés. Un texte savant cite la page ou le folio, pas la vue :
+
+```python
+for view in pagination.views_of("12r"):   # plusieurs si la numérotation recommence
+    print(document.page(view).text())
+```
 
 **Documents sonores avec images.** Les deux diffèrent, car le rang compte aussi les vues sonores, que la pagination ne liste pas. Un disque et sa pochette (`bpt6k127780h`, observé en décembre 2026) donnent deux plages sonores et deux images de rangs 3 et 4 ; ces images se demandent pourtant en `f1` et `f2`, comme dans le manifeste IIIF, et la passerelle refuse `f3`. `Pagination.image_views` et `views="all"` ne comptent que les images. Le SDK ne télécharge pas le son.
 

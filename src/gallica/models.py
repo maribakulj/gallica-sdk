@@ -15,7 +15,7 @@ from .formats.toc import TocEntry
 from .identity import IdentityEvidence
 from .routes import ARK_NAAN, CATALOGUE_BASE
 
-CATEGORY_CQL_FIELDS: dict[str, str] = {
+CATEGORY_CQL_FIELDS: Mapping[str, str] = MappingProxyType({
     "provenance": "provenance",
     "language": "dc.language",
     "sdewey": "sdewey",
@@ -25,7 +25,7 @@ CATEGORY_CQL_FIELDS: dict[str, str] = {
     "free_access": "access",
     "creator": "dc.creator",
     "nqamoyen": "ocr.quality",
-}
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +152,15 @@ def _year_span(value: str) -> tuple[int, int] | None:
     return (first, last) if first <= last else None
 
 
+def percentage(raw: str | None) -> float | None:
+    """A number between 0 and 100, or ``None``."""
+    try:
+        value = float(raw or "nan")
+    except ValueError:
+        return None
+    return value if 0 <= value <= 100 else None
+
+
 def _served_date(value: str | None) -> date | None:
     """``first_indexation_date``: ``YYYY/MM/DD`` in SRU, ``DD/MM/YYYY`` in OAIRecord."""
     for pattern in ("%Y/%m/%d", "%d/%m/%Y"):
@@ -172,12 +181,16 @@ class SearchRecord:
     #: Absolute position in the result set, from 1 (``startRecord`` + rank in the page).
     position: int
     #: ARK name of the document: ``extraRecordData/uri``, otherwise the notice's own ARK.
-    #: ``None`` for a partner's record, whose document is not on Gallica (:attr:`link`).
+    #: ``None`` for a partner's record, whose document is not on Gallica (:attr:`link`),
+    #: and when the record contradicts itself (:attr:`problem`).
     ark: str | None
     dublin_core: DublinCoreRecord
     #: ``extraRecordData`` as served (``typedoc``, ``provenance``, ``nqamoyen``,
     #: ``firstIndexationDate``…); empty elements give ``""``.
     extra: Mapping[str, str]
+    #: What is wrong with the record, when something is: an address that is not an ARK,
+    #: or that contradicts the notice. One bad record does not make its page unreadable.
+    problem: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "extra", MappingProxyType(dict(self.extra)))
@@ -223,6 +236,7 @@ class SearchRecord:
             **self.dublin_core.as_dict(),
             "ark": self.ark,
             "extra": dict(self.extra),
+            "problem": self.problem,
         }
 
     @property
@@ -232,9 +246,9 @@ class SearchRecord:
 
     @property
     def ocr_quality(self) -> float | None:
-        """``nqamoyen``: mean OCR quality estimated by the BnF, 0 to 100."""
-        raw = self.extra.get("nqamoyen")
-        return float(raw) if raw else None
+        """``nqamoyen``: mean OCR quality estimated by the BnF, 0 to 100. ``None`` when it
+        is missing or is not such a number (:attr:`extra` has it as served)."""
+        return percentage(self.extra.get("nqamoyen"))
 
     @property
     def first_indexation_date(self) -> date | None:
@@ -272,7 +286,8 @@ class SearchResults:
 
     @property
     def without_ark(self) -> tuple[SearchRecord, ...]:
-        """The records whose document is not on Gallica (partners' records)."""
+        """The records without a document to download: partners' records, whose document
+        is not on Gallica, and those with a :attr:`~SearchRecord.problem`."""
         return tuple(record for record in self.records if record.ark is None)
 
     def write_jsonl(self, path: str | Path) -> Path:
@@ -380,12 +395,15 @@ class DocumentMetadata:
 class PaginationPage:
     """One image view of a document, as the Pagination service describes it."""
 
+    #: Number printed or written on the page (``12``, ``XII``), folio (``12r``, ``Iv``),
+    #: part of the binding (``Plat supérieur``), or ``NP`` for a page without a number.
     number: str | None
     #: Rank announced by the service (``ordre``). In a document with sound it counts the
     #: sound views too: request the image by :attr:`view`, not by this rank.
     order: int
     #: Number of the image view, from 1: the ``n`` of ``f<n>`` in every view URL.
     view: int
+    #: Kind of numbering. Observed: ``A`` (pages), ``F`` (folios), ``N`` (no number).
     pagination_type: str | None
     legend: str | None = None
     #: Size of the view's image in pixels (``image_width``, ``image_height``); ``None``
@@ -411,6 +429,23 @@ class Pagination:
     identity: IdentityEvidence | None = None
     #: The response body exactly as received (``raw_xml`` is its decoded text).
     raw_content: bytes = b""
+    #: What does not hold together in the response (numbers of views that disagree, ranks
+    #: repeated or missing). The numbers of the pages cannot then be attached to views:
+    #: :attr:`pages` is empty, and only the counts remain.
+    anomalies: tuple[str, ...] = ()
+
+    def views_of(self, number: str) -> tuple[int, ...]:
+        """The views of a page or folio, by the number it bears (``"245"``, ``"12r"``).
+
+        Several when the numbering starts again in the document, none when no page bears
+        that number. Case and spaces do not count.
+        """
+        wanted = "".join(number.split()).casefold()
+        return tuple(
+            page.view
+            for page in self.pages
+            if page.number and "".join(page.number.split()).casefold() == wanted
+        )
 
 
 @dataclass(frozen=True, slots=True)

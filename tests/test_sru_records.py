@@ -56,15 +56,25 @@ def test_next_record_position_must_follow() -> None:
 
 def test_uri_and_identifier_must_agree() -> None:
     body = SRU.replace(b"<uri>btv1b8442486p</uri>", b"<uri>btv1b10588710b</uri>", 1)
-    with pytest.raises(GallicaIdentityError, match="disagree") as raised:
-        parse_sru(body, fallback_query="q")
-    assert raised.value.evidence.signals[0] == "uri=btv1b10588710b"  # type: ignore[attr-defined]
+    first, *others = parse_sru(body, fallback_query="q").records
+    assert first.ark is None and "btv1b10588710b" in str(first.problem)
+    # One bad record does not make the others unreadable.
+    assert all(record.ark and record.problem is None for record in others)
+    transport = Transport(
+        client=httpx.Client(
+            transport=httpx.MockTransport(lambda _: httpx.Response(200, content=body))
+        ),
+        intervals={},
+    )
+    assert Gallica(transport=transport).search("q").without_ark == (first,)
+    with pytest.raises(GallicaIdentityError, match="record 1: uri .* disagree"):
+        Gallica(transport=transport, strict=True).search("q")
 
 
 def test_uri_must_be_an_ark() -> None:
     body = SRU.replace(b"<uri>btv1b8442486p</uri>", b"<uri>hello</uri>", 1)
-    with pytest.raises(GallicaResponseError, match="uri is not an ARK"):
-        parse_sru(body, fallback_query="q")
+    record = parse_sru(body, fallback_query="q").records[0]
+    assert (record.ark, record.problem) == (None, "uri is not an ARK: 'hello'")
 
 
 def test_record_without_uri() -> None:
@@ -75,8 +85,11 @@ def test_record_without_uri() -> None:
 @pytest.mark.parametrize("value", [b"nan", b"101", b"-1", b"x"])
 def test_ocr_quality_is_a_percentage(value: bytes) -> None:
     body = SRU.replace(b"<nqamoyen>0.0</nqamoyen>", b"<nqamoyen>" + value + b"</nqamoyen>", 1)
-    with pytest.raises(GallicaResponseError, match="nqamoyen"):
-        parse_sru(body, fallback_query="q")
+    assert value.decode() in [
+        record.extra["nqamoyen"]
+        for record in parse_sru(body, fallback_query="q").records
+        if record.ocr_quality is None
+    ]
 
 
 # --- walks ----------------------------------------------------------------
@@ -167,7 +180,7 @@ def test_a_limit_below_the_total_is_not_complete() -> None:
         None,
     )
     assert walk.report.next_record == 5
-    assert "collapsing" not in index.requests[0]
+    assert index.requests[0]["collapsing"] == "true"
     assert len(index.requests) == 2
 
 
@@ -277,5 +290,20 @@ def test_a_foreign_oai_uri_is_a_record_without_ark_but_a_gallica_one_is_checked(
     foreign = SRU.replace(b"<uri>btv1b8442486p</uri>", b"<uri>oai:www.e-rara.ch:1</uri>", 1)
     assert parse_sru(foreign, fallback_query="q").records[0].ark is None
     gallica = SRU.replace(b"<uri>btv1b8442486p</uri>", b"<uri>oai:bnf.fr:gallica/ark:/12148/nope!</uri>", 1)
-    with pytest.raises(GallicaResponseError, match="uri is not an ARK"):
-        parse_sru(gallica, fallback_query="q")
+    assert "uri is not an ARK" in str(parse_sru(gallica, fallback_query="q").records[0].problem)
+    assert parse_sru(foreign, fallback_query="q").records[0].problem is None
+
+
+def test_a_walk_goes_on_past_a_bad_record_and_says_so() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        start = int(request.url.params["startRecord"])
+        count = int(request.url.params["maximumRecords"])
+        page = _page(ARKS[start - 1 : start - 1 + count], total=len(ARKS), start=start)
+        return httpx.Response(200, content=page.replace(b"<uri>bpt6k103</uri>", b"<uri>?</uri>"))
+
+    transport = Transport(client=httpx.Client(transport=httpx.MockTransport(handler)), intervals={})
+    walk = Gallica(transport=transport).search_all("q", page_size=3)
+    records = list(walk)
+    assert len(records) == len(ARKS) and [r.position for r in records if r.ark is None] == [4]
+    assert walk.report is not None and walk.report.status is SearchStatus.COMPLETE
+    assert walk.report.anomalies == ("record 4: uri is not an ARK: '?'",)
