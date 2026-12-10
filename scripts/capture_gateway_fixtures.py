@@ -77,9 +77,14 @@ CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
     ),
     ("categories.json", f"{BASE}/recherche/sru/gallica/1.0.0/categories", {"SRU": '(dc.title all "Etretat")'}),
     ("oairecord.xml", f"{BASE}/document/oaidc/gallica/1.0.0/OAIRecord", {"ark": f"ark:/12148/{DOC}"}),
-    # A record (two sides) with its sleeve: sound views 1-2, images 3-4; TEI id padded.
+    # A record (two sides) with its sleeve: images of ranks 3-4, requested as f1-f2; TEI id padded.
     ("sound_pagination.xml", f"{BASE}/document/pagination/gallica/1.0.0/Pagination", {"ark": f"ark:/12148/{SOUND_DOC}"}),
     ("sound_toc.xml", f"{BASE}/document/tdm/gallica/1.0.0/Toc", {"ark": f"ark:/12148/{SOUND_DOC}"}),
+    ("sound_manifest.json", f"{BASE}/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/{SOUND_DOC}/manifest.json", None),
+    ("sound_info_f1.json", f"{BASE}/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{SOUND_DOC}/f1/info.json", None),
+    ("sound_info_f3.json", f"{BASE}/image/iiif/gallica/1.0.0/image/v3/ark:/12148/{SOUND_DOC}/f3/info.json", None),
+    # Widths and heights of -1: this document answered real sizes the day before.
+    ("pagination_unknown_sizes.xml", f"{BASE}/document/pagination/gallica/1.0.0/Pagination", {"ark": "ark:/12148/bpt6k906190w"}),
     ("pagination.xml", f"{BASE}/document/pagination/gallica/1.0.0/Pagination", {"ark": f"ark:/12148/{DOC}"}),
     ("toc.xml", f"{BASE}/document/tdm/gallica/1.0.0/Toc", {"ark": f"ark:/12148/{DOC}"}),
     ("issues_years.xml", f"{BASE}/date/periodique/gallica/1.0.0/Issues", {"ark": f"ark:/12148/{PERIODICAL}/date"}),

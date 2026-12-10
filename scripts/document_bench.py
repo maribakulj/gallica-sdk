@@ -25,7 +25,7 @@ import argparse
 import csv
 import json
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
@@ -128,15 +128,11 @@ class _Recorder:
         self.artifacts[name].update(values)
 
 
-def sample_views(numbers: Sequence[int]) -> tuple[int, ...]:
-    """The first image view and the middle one (a single view when there is one).
-
-    ``numbers`` are the image views' numbers (``Pagination.image_view_numbers``): in a
-    document with sound they do not start at 1.
-    """
-    if not numbers:
+def sample_views(image_views: int) -> tuple[int, ...]:
+    """The first view and the middle one (a single view when there is one)."""
+    if image_views <= 0:
         return ()
-    return tuple(sorted({numbers[0], numbers[(len(numbers) - 1) // 2]}))
+    return tuple(sorted({1, (image_views + 1) // 2}))
 
 
 def observe_document(
@@ -160,7 +156,11 @@ def observe_document(
             audio_views=pagination.audio_views,
             has_toc=pagination.has_toc,
         )
-        dimensions = {page.order: (page.width, page.height) for page in pagination.pages}
+        dimensions = {
+            page.view: (page.width, page.height)
+            for page in pagination.pages
+            if page.width is not None and page.height is not None
+        }
 
     toc = record.run("toc", document.toc)
     if toc is not None:
@@ -171,10 +171,12 @@ def observe_document(
         canvases = len(manifest.canvases) if manifest.canvases else manifest.canvas_count
         record.note("manifest", identity=_identity(manifest.identity), canvases=canvases)
         if pagination is not None:
-            record.note("manifest", canvases_match_views=canvases == pagination.image_views)
+            # A sound view is a canvas too.
+            announced = pagination.image_views + (pagination.audio_views or 0)
+            record.note("manifest", canvases_match_views=canvases == announced)
 
     if views is None:
-        views = sample_views(pagination.image_view_numbers) if pagination is not None else ()
+        views = sample_views(pagination.image_views) if pagination is not None else ()
     for view in views:
         page = document.page(view)
         text = record.run(f"text:{view}", page.text)

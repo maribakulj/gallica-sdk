@@ -827,7 +827,7 @@
     },
     "PaginationPage": {
       "additionalProperties": false,
-      "description": "One physical Gallica view as described by the Pagination service.",
+      "description": "One image view of a document, as the Pagination service describes it.",
       "properties": {
         "height": {
           "anyOf": [
@@ -872,6 +872,9 @@
             }
           ]
         },
+        "view": {
+          "type": "integer"
+        },
         "width": {
           "anyOf": [
             {
@@ -886,6 +889,7 @@
       "required": [
         "number",
         "order",
+        "view",
         "pagination_type",
         "legend",
         "width",

@@ -1,0 +1,1 @@
+{"@context":"http://iiif.io/api/image/3/context.json","id":"https://openapi.bnf.fr/image/iiif/gallica/1.0.0/image/v3/ark:/12148/bpt6k127780h/f1","width":2676,"height":2677,"maxWidth":2676,"maxHeight":2677,"maxArea":7163652,"preferredFormats":["webp","jpg"],"profile":"level2","type":"ImageService3","protocol":"http://iiif.io/api/image"}

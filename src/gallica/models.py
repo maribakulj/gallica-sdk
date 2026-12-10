@@ -262,13 +262,18 @@ class DocumentMetadata:
 
 @dataclass(frozen=True, slots=True)
 class PaginationPage:
-    """One physical Gallica view as described by the Pagination service."""
+    """One image view of a document, as the Pagination service describes it."""
 
     number: str | None
+    #: Rank announced by the service (``ordre``). In a document with sound it counts the
+    #: sound views too: request the image by :attr:`view`, not by this rank.
     order: int
+    #: Number of the image view, from 1: the ``n`` of ``f<n>`` in every view URL.
+    view: int
     pagination_type: str | None
     legend: str | None = None
-    #: Size of the view's image in pixels (``image_width``, ``image_height``).
+    #: Size of the view's image in pixels (``image_width``, ``image_height``); ``None``
+    #: when the service does not give it (it then sometimes answers ``-1``).
     width: int | None = None
     height: int | None = None
 
@@ -290,19 +295,6 @@ class Pagination:
     identity: IdentityEvidence | None = None
     #: The response body exactly as received (``raw_xml`` is its decoded text).
     raw_content: bytes = b""
-
-    @property
-    def image_view_numbers(self) -> tuple[int, ...]:
-        """The view numbers of the image views: those the pagination lists, otherwise
-        1 to :attr:`image_views`.
-
-        In a document with sound, the sound views come first and the images follow:
-        a record's two sides as views 1 and 2, the images of its sleeve as views 3 and
-        4 (observed on the gateway, December 2026).
-        """
-        if self.pages:
-            return tuple(sorted(page.order for page in self.pages))
-        return tuple(range(1, self.image_views + 1))
 
 
 @dataclass(frozen=True, slots=True)

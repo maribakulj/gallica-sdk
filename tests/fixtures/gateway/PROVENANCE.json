@@ -196,5 +196,41 @@
     "size": 1420,
     "sha256": "8a7c09a772b4e3fb16affa2ba1d3e96733fa17574896093786e25670d5c59331",
     "captured_at": "2026-12-09T23:27:39Z"
+  },
+  {
+    "file": "sound_manifest.json",
+    "url": "https://openapi.bnf.fr/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/bpt6k127780h/manifest.json",
+    "status": 200,
+    "content_type": "application/ld+json;profile=\"http://iiif.io/api/presentation/3/context.json\"; charset=UTF-8",
+    "size": 11169,
+    "sha256": "3d727bed0469b50d962ac49a068ec2bb1511d4f97695efde2966362e6f21a251",
+    "captured_at": "2026-12-10T16:45:33Z"
+  },
+  {
+    "file": "sound_info_f1.json",
+    "url": "https://openapi.bnf.fr/image/iiif/gallica/1.0.0/image/v3/ark:/12148/bpt6k127780h/f1/info.json",
+    "status": 200,
+    "content_type": "application/ld+json;profile=\"http://iiif.io/api/image/3/context.json\"; charset=UTF-8",
+    "size": 337,
+    "sha256": "30b05a7396854f0c1b6bb81f3c2280f5599745a0caae61a115f7dd833d8a5f02",
+    "captured_at": "2026-12-10T16:45:39Z"
+  },
+  {
+    "file": "sound_info_f3.json",
+    "url": "https://openapi.bnf.fr/image/iiif/gallica/1.0.0/image/v3/ark:/12148/bpt6k127780h/f3/info.json",
+    "status": 404,
+    "content_type": "application/json; charset=UTF-8",
+    "size": 130,
+    "sha256": "cb65768fbeb893d24a374ce34ac8525da7e01f0345af54079ea114f6f8c5d4a3",
+    "captured_at": "2026-12-10T16:45:42Z"
+  },
+  {
+    "file": "pagination_unknown_sizes.xml",
+    "url": "https://openapi.bnf.fr/document/pagination/gallica/1.0.0/Pagination?ark=ark%3A%2F12148%2Fbpt6k906190w",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 90022,
+    "sha256": "cb4215095bdd9f7b61bdbcb8fd0eca52175ad89cef289d63716a1c06a10ec87f",
+    "captured_at": "2026-12-10T16:45:45Z"
   }
 ]

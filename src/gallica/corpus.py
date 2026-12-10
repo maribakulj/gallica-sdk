@@ -672,14 +672,12 @@ def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusRe
             views: list[int] = []
             if pagination.state == "stored":
                 try:
-                    numbers = parse_pagination(
-                        (root / pagination.path).read_bytes()
-                    ).image_view_numbers
+                    count = parse_pagination((root / pagination.path).read_bytes()).image_views
                 except GallicaError:
-                    numbers = ()
+                    count = 0
                 requested = plan.get("views")
                 views = (
-                    list(numbers)
+                    list(range(1, count + 1))
                     if requested == "all"
                     else [int(view) for view in requested or []]
                 )
@@ -1242,7 +1240,7 @@ class Corpus:
             record = obtain(pagination_request)
             if record is not None:
                 pages = parse_pagination((root / record.path).read_bytes())
-                existing = pages.image_view_numbers
+                existing = range(1, pages.image_views + 1)
                 if views == "all":
                     document_views = tuple(existing)
                 else:

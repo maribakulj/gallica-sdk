@@ -133,7 +133,7 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "visibility_rights",
         ),
     ),
-    (PaginationPage, ("number", "order", "pagination_type", "legend", "width", "height")),
+    (PaginationPage, ("number", "order", "view", "pagination_type", "legend", "width", "height")),
     (
         Pagination,
         (
