@@ -604,7 +604,7 @@
     },
     "IIIFImageInfo": {
       "additionalProperties": false,
-      "description": "Minimal typed IIIF Image info.json with the upstream JSON preserved.",
+      "description": "An IIIF Image 3 ``info.json``, with its JSON as received.",
       "properties": {
         "context": {
           "items": {
@@ -616,14 +616,7 @@
           "type": "integer"
         },
         "identifier": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "identity": {
           "anyOf": [
@@ -635,11 +628,15 @@
             }
           ]
         },
-        "profiles": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+        "profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "protocol": {
           "anyOf": [
@@ -654,23 +651,15 @@
         "raw_json": {
           "type": "string"
         },
-        "version": {
-          "enum": [
-            "2",
-            "3",
-            "unknown"
-          ]
-        },
         "width": {
           "type": "integer"
         }
       },
       "required": [
-        "version",
         "identifier",
         "context",
         "protocol",
-        "profiles",
+        "profile",
         "width",
         "height",
         "identity"
@@ -679,18 +668,8 @@
     },
     "IIIFPresentationManifest": {
       "additionalProperties": false,
-      "description": "Minimal typed IIIF Presentation manifest with the upstream JSON preserved.",
+      "description": "An IIIF Presentation 3 manifest, with its JSON as received.",
       "properties": {
-        "canvas_count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "canvases": {
           "items": {
             "$ref": "#/$defs/IIIFCanvas"
@@ -704,14 +683,7 @@
           "type": "array"
         },
         "identifier": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "identity": {
           "anyOf": [
@@ -735,20 +707,11 @@
               "type": "null"
             }
           ]
-        },
-        "version": {
-          "enum": [
-            "2",
-            "3",
-            "unknown"
-          ]
         }
       },
       "required": [
-        "version",
         "identifier",
         "context",
-        "canvas_count",
         "identity",
         "canvases",
         "rights"

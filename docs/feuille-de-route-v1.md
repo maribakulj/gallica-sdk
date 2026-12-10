@@ -435,7 +435,7 @@ Total : **environ 5 à 6 mois**.
 - [x] Le banc adversarial passe ; aucun `xfail` ne reste.
 - [x] Mutation ≥ 80 % sur `formats`, `identity`, `validation`. *99 % ; plancher CI à 95 %.*
 - [x] Couverture des branches ≥ 90 % au total, ≥ 95 % sur ces trois modules. *Seuils appliqués par le job `coverage`.*
-- [ ] Banc documentaire : 100 % des issues conformes à l'oracle ; 100 % des artefacts porteurs d'un signal `VERIFIED`. *Outillé (`banc.yml`) ; oracle à produire puis à relire par une personne.*
+- [ ] Banc documentaire : 100 % des issues conformes à l'oracle ; notices, paginations, manifestes et `info.json` tous `VERIFIED` (l'ALTO et la table TEI ne portent que le numéro du document : `PARTIAL` au mieux) ; contrôles croisés entre services tous vrais ou expliqués. *Outillé (`banc.yml`) ; oracle à relire par une personne.*
 
 **Transport et politesse**
 
@@ -452,7 +452,7 @@ Total : **environ 5 à 6 mois**.
 **Exploitation**
 
 - [x] SBOM publié, `pip-audit` propre, `SECURITY.md` à jour.
-- [x] Documentation complète ; chaque garantie renvoie à son test. *[garanties.md](garanties.md).*
+- [x] Documentation complète ; chaque garantie renvoie à un test qui échoue quand elle est rompue. *[garanties.md](garanties.md), job `guarantees`.*
 - [ ] Pilote mené sur au moins deux projets réels. *Dépend de personnes.*
 - [ ] Gouvernance de publication décidée (§ 7). *Dépend de personnes.*
 
@@ -468,7 +468,7 @@ Total : **environ 5 à 6 mois**.
 
 ## 8. Traçabilité
 
-État au 9 décembre 2026. Chaque test cité existe : `tests/test_guarantees.py` le vérifie.
+État au 10 décembre 2026. Chaque test cité existe : `tests/test_guarantees.py` le vérifie.
 
 | Point | Chantier | Test d'acceptation | État |
 |---|---|---|---|
@@ -476,7 +476,7 @@ Total : **environ 5 à 6 mois**.
 | ALTO non validé | C3, E11 | A1 « ALTO » | fermé : `tests/adversarial/test_alto.py::test_alto_of_another_document_is_rejected`, `tests/adversarial/test_alto.py::test_word_outside_the_page_is_rejected` |
 | Identité supposée | C1 | A1 « Identité » | fermé : `tests/adversarial/test_identity.py::test_record_without_ark_is_not_attributed_the_requested_ark`, `tests/test_identity.py::test_strict_mode_refuses_what_cannot_be_verified` |
 | Texte non validé | C4 | A1 « Texte » | fermé : `tests/adversarial/test_text.py::test_html_content_type_is_rejected`, `tests/adversarial/test_text.py::test_undeclared_latin1_is_decoded_without_replacement` |
-| Budget d'octets post hoc | B3 | propriété « budget » | fermé : `tests/test_limiter_backends.py::test_byte_budget_waits_for_the_window` |
+| Budget d'octets post hoc | B3 | propriété « budget » | fermé : `tests/test_limiter_backends.py::test_transfers_under_way_count_against_the_byte_budget`, `tests/test_limiter_backends.py::test_one_reader_of_large_images_stays_under_the_published_budget` |
 | Pause contournée | B3 | propriété « aucune requête pendant une pause » | fermé : `tests/adversarial/test_transport.py::test_a_request_already_waiting_does_not_leave_during_the_pause`, `tests/test_limiter_backends.py::test_a_pause_invalidates_waiting_reservations` |
 | Quotas non conformes (§ 1.3) | B4 | test de la politique contre la table publiée | fermé : `tests/test_quotas.py::test_published_table_is_sourced_dated_and_complete`, `tests/test_quotas.py::test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota` |
 | `Retry-After` raccourci | B3 | A1 « Transport » | fermé : `tests/adversarial/test_transport.py::test_the_whole_retry_after_is_applied_to_the_shared_pause`, `tests/test_transport.py::test_a_shorter_pause_does_not_shorten_the_current_one` |
@@ -484,7 +484,7 @@ Total : **environ 5 à 6 mois**.
 | Intégrité, authenticité, reproductibilité | C1, F2, F5 | rapport de cohérence | fermé : `tests/test_corpus.py::test_resume_refetches_missing_and_corrupted_files`, `tests/test_corpus_runs.py::test_status_compares_the_last_plan_with_the_directory`, `tests/test_corpus_freshness.py::test_temporal_status_across_runs` |
 | Empreinte sans la source | F4 | A1 « Corpus » | fermé : `tests/test_corpus.py::test_a_journal_record_that_does_not_match_the_request_is_not_trusted`, `tests/adversarial/test_corpus.py::test_resume_from_another_gateway_fetches_again` |
 | Incohérence temporelle | F5 | A1 « OCR modifié » | fermé : `tests/test_corpus_freshness.py::test_if_changed_reads_the_notice_and_fetches_a_changed_document_again`, `tests/test_corpus_freshness.py::test_temporal_status_across_runs` |
-| Originaux et dérivés | P1, C6, F3 | A1 « Encodage » | fermé ; stockage sans blobs (ADR 0008) : `tests/adversarial/test_corpus.py::test_pagination_is_stored_byte_for_byte`, `tests/test_gateway_fixtures.py::test_alto_declared_encoding_is_corrected` |
+| Originaux et dérivés | P1, C6, F3 | A1 « Encodage » | fermé ; stockage sans blobs (ADR 0008) : `tests/test_corpus_format.py::test_every_response_is_kept_as_received`, `tests/test_gateway_fixtures.py::test_alto_declared_encoding_is_corrected` |
 | Corpus comme entité | F1, F2 | `plan_id`, `run_id` | fermé : `tests/test_corpus_runs.py::test_plan_id_is_canonical`, `tests/test_corpus_runs.py::test_a_run_records_its_plan_and_its_end` |
 | Échelle | F3, F7 | million d'artefacts | fermé : job CI `million-artifacts` (reprise en 167 s, 43 Mo) ; `tests/test_corpus_index.py::test_scale_benchmark_runs_on_a_small_corpus` |
 | Exhaustivité de la recherche | E2 | A1 « SRU » | fermé : `tests/test_sru_records.py::test_complete_walk_and_report`, `tests/test_sru_records.py::test_total_changed_at_the_end_is_drift`, `tests/adversarial/test_search.py::test_non_adjacent_repetition_is_detected` |
@@ -496,11 +496,44 @@ Total : **environ 5 à 6 mois**.
 | Architecture | § 3, H | `import-linter` | fermé : quatre contrats de couches dans `pyproject.toml`, vérifiés en CI |
 | Agents et CLI | G | parité, schémas | fermé : `tests/test_cli_schema.py::test_every_capability_has_a_command_or_a_reason`, `tests/test_cli_schema.py::test_outputs_validate` |
 | 1.0 prématurée | § 5.1 | classifieur Beta | fermé : `tests/test_release_validation.py::test_classifier_stays_beta_until_a_final_one_point_zero` |
-| Documentation qui promet trop | J | renvois des garanties vers les tests | fermé : [garanties.md](garanties.md), `tests/test_guarantees.py::test_every_cited_test_exists` |
+| Documentation qui promet trop | J | renvois des garanties vers les tests | fermé : [garanties.md](garanties.md), `tests/test_guarantees.py::test_every_guarantee_has_a_planted_fault` et le job `guarantees`, qui casse chaque garantie et vérifie que son test échoue |
 | `source_url` reconstruite | B1, F4 | URL effective stockée | fermé : `tests/test_corpus.py::test_recorded_source_urls_are_the_urls_actually_requested` |
 | Documents sonores | D3, C5 | banc A3 | **en partie** : `tests/adversarial/test_structured.py::test_sound_only_document_is_accepted` ; strate sonore du banc A3 à exécuter |
 | 403 d'accès refusé | B2, D3 | banc A3 | **en partie** : `tests/test_transport.py::test_non_retryable_statuses_raise_typed_errors_immediately` ; strate « accès restreint » du banc A3 à exécuter |
 | Texte brut du document déprécié | E12 | `DeprecationWarning` testé | fermé : `tests/test_response_validation.py::test_text_rejects_an_html_page_instead_of_plain_text`, `tests/test_cli.py::test_deprecation_warnings_are_reported` |
+
+### 8.1 Seconde revue (10 décembre 2026)
+
+Une relecture complète du code, des concepts et de la documentation, menée avant de figer l'API, a trouvé des défauts que la première traçabilité déclarait fermés. Chacun a son test :
+
+| Défaut trouvé | Correction | Test |
+|---|---|---|
+| Redirections suivies sans contrôle | seulement vers la même ressource de la même passerelle | `tests/adversarial/test_redirections.py` |
+| Une pause longue transformait le reste d'un corpus en échecs | `max_pause`, arrêt reprenable | `tests/test_corpus_pauses.py` |
+| Un résultat de recherche ne gardait pas l'ARK du fascicule | `SearchRecord` | `tests/test_sru_records.py` |
+| « Vérifié » disait trop | la preuve dit sa portée : document, numéro, vue | `tests/test_identity.py` |
+| Réponses transformées avant d'être stockées | réponse reçue gardée à côté du dérivé | `tests/test_corpus_format.py::test_every_response_is_kept_as_received` |
+| L'absence d'OCR passait pour une panne | absence typée | `tests/test_corpus_format.py::test_a_document_without_ocr_is_complete_without_asking_for_it` |
+| Un export incomplet ne le disait pas | phrase de complétude, échecs et absences exportés | `tests/test_export.py::test_the_bag_says_what_is_not_in_it` |
+| `dc:rights` exporté comme mention de droits | droits du manifeste, séparés de la notice | `tests/test_export.py::test_rights_of_the_manifest` |
+| Césures coupées dans le texte de l'ALTO | `AltoPage.text()` | `tests/test_alto_format.py` |
+| Almanach annuel daté du 1er janvier | `Issue.precision` | `tests/test_periodical.py` |
+| Renvois multiples d'une table perdus | `TocEntry.targets` | `tests/test_pagination_toc.py` |
+| Une notice défectueuse rendait la page illisible | `SearchRecord.problem` | `tests/test_sru_records.py::test_a_walk_goes_on_past_a_bad_record_and_says_so` |
+| Octets d'images comptés après coup | comptés d'avance | `tests/test_limiter_backends.py::test_transfers_under_way_count_against_the_byte_budget` |
+| Aucun espacement entre deux commandes | état partagé | `tests/test_cli.py::test_commands_share_their_pacing` |
+| Garanties dont le test ne prouvait rien | pannes plantées | `tests/test_guarantees.py::test_every_guarantee_has_a_planted_fault` |
+| Banc comparé à lui-même | contrôles croisés, tirage au hasard | `tests/test_document_bench.py::test_cross_checks_see_a_response_about_something_else` |
+
+### 8.2 Prévu, et pas fait
+
+Ces points du plan ne sont pas dans la 1.0. Aucun ne change l'API publiée : ils peuvent venir dans une 1.x.
+
+- **Client asynchrone** (B7) : les quotas, pas les entrées-sorties, bornent le débit.
+- **`estimate()`** (B6) : prévoir le volume d'un corpus avant de le demander.
+- **Décodage complet des images** (C2, extra `imaging`) : le SDK lit la signature, les dimensions et le marqueur de fin.
+- **Politique de quotas en fichier TOML** (B4) : elle est dans `gallica.quotas`, avec sa source et sa date.
+- **Résolution d'un ARK de catalogue** (`cb…` d'une notice bibliographique) vers son document numérisé : les liens `catalogue.bnf.fr` sont refusés plutôt que pris pour des documents de Gallica.
 
 ---
 

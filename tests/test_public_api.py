@@ -173,16 +173,15 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
     (TocDocument, ("format", "raw", "well_formed", "entries", "identity", "unread_links")),
     (
         IIIFPresentationManifest,
-        ("version", "identifier", "context", "canvas_count", "raw_json", "identity", "canvases", "rights"),
+        ("identifier", "context", "raw_json", "identity", "canvases", "rights"),
     ),
     (
         IIIFImageInfo,
         (
-            "version",
             "identifier",
             "context",
             "protocol",
-            "profiles",
+            "profile",
             "width",
             "height",
             "raw_json",
