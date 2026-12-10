@@ -345,7 +345,9 @@ def test_document_and_page_shapes_are_stable() -> None:
         ("number", "POSITIONAL_OR_KEYWORD", "<required>"),
     )
     assert _parameter_shape(Page.image) == (
-        ("width", "KEYWORD_ONLY", 1000),
+        ("region", "KEYWORD_ONLY", None),
+        ("width", "KEYWORD_ONLY", None),
+        ("height", "KEYWORD_ONLY", None),
         ("fmt", "KEYWORD_ONLY", "jpg"),
     )
 

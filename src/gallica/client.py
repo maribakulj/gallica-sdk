@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import math
 import re
-import threading
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from dataclasses import replace
@@ -12,6 +11,7 @@ from typing import Literal, Self, cast
 
 import httpx
 
+from ._cache import ExpiringCache
 from ._checks import check_date, check_int, check_optional_int, check_text
 from .agent import CapabilitySpec
 from .agent import capabilities as capability_contracts
@@ -37,6 +37,7 @@ from .geometry import (
     Evidence,
     GeometryError,
     Region,
+    tiles,
 )
 from .identity import (
     IdentityEvidence,
@@ -175,13 +176,14 @@ def _validate_image(
     service: str,
     expected_format: ImageFormat | None = None,
     requested_width: int | None = None,
+    requested_height: int | None = None,
 ) -> bytes:
     """Return the image bytes once their own headers prove they are what was asked.
 
     The content type is not trusted: the signature, the header carrying the
     dimensions and the end of the stream are read (without decoding the image).
-    For an IIIF ``w,`` request, the width must be the one requested, unless the
-    gateway scaled the image down to its published 1500 px per side.
+    For an IIIF ``w,`` or ``,h`` request, that side must be the one requested, unless
+    the gateway scaled the image down to its published 1500 px per side.
     """
     content = response.content
     if not content:
@@ -200,12 +202,16 @@ def _validate_image(
         raise GallicaResponseError(
             f"{service} returned {header.format.upper()} instead of {expected_format.upper()}"
         )
-    if requested_width is not None and abs(header.width - requested_width) > 1:
-        longest = max(header.width, header.height)
-        scaled_down = header.width < requested_width and abs(longest - IIIF_MAX_SIDE) <= 1
-        if not scaled_down:
+    longest = max(header.width, header.height)
+    for requested, obtained, side in (
+        (requested_width, header.width, "wide"),
+        (requested_height, header.height, "high"),
+    ):
+        if requested is None or abs(obtained - requested) <= 1:
+            continue
+        if obtained > requested or abs(longest - IIIF_MAX_SIDE) > 1:
             raise GallicaResponseError(
-                f"{service} returned an image {header.width} px wide instead of {requested_width}"
+                f"{service} returned an image {obtained} px {side} instead of {requested}"
             )
     return content
 
@@ -470,6 +476,11 @@ def _validate_iiif_info(response: httpx.Response) -> IIIFImageInfo:
 
 
 _ISSUES_CACHE_SIZE = 64
+_IMAGE_SPACES_CACHE_SIZE = 1024
+#: How long the issues of a year and the size of an image are kept, in seconds.
+_CACHE_LIFETIME = 600.0
+#: Width of a whole view when none is given, in pixels.
+DEFAULT_IMAGE_WIDTH = 1000
 
 
 class Gallica:
@@ -497,8 +508,10 @@ class Gallica:
         #: does not is refused (:class:`~gallica.GallicaIdentityError`).
         self.strict = strict
         self._transport = transport or Transport(application=application)
-        self._issues_cache: dict[tuple[str, int], tuple[tuple[date, str], ...]] = {}
-        self._issues_cache_lock = threading.Lock()
+        self._issues_cache: ExpiringCache[tuple[str, int], tuple[tuple[date, str], ...]]
+        self._issues_cache = ExpiringCache(_ISSUES_CACHE_SIZE, _CACHE_LIFETIME)
+        self._image_spaces: ExpiringCache[tuple[str, int], CoordinateSpace]
+        self._image_spaces = ExpiringCache(_IMAGE_SPACES_CACHE_SIZE, _CACHE_LIFETIME)
 
     @property
     def routes(self) -> Routes:
@@ -838,8 +851,7 @@ class Gallica:
     def _issues_for_year(self, ark: str, year: int) -> tuple[tuple[date, str], ...]:
         year = check_int("year", year, maximum=9999)
         key = (normalize_ark(ark), year)
-        with self._issues_cache_lock:
-            cached = self._issues_cache.get(key)
+        cached = self._issues_cache.get(key)
         if cached is not None:
             return cached
         issues: list[tuple[date, str]] = []
@@ -863,10 +875,7 @@ class Gallica:
                 issues.append(entry)
                 seen.add(entry)
         result = tuple(issues)
-        with self._issues_cache_lock:
-            while len(self._issues_cache) >= _ISSUES_CACHE_SIZE:
-                self._issues_cache.pop(next(iter(self._issues_cache)))
-            self._issues_cache[key] = result
+        self._issues_cache.set(key, result)
         return result
 
     def _issue_for_date(self, ark: str, when: date) -> str | None:
@@ -903,9 +912,8 @@ class Gallica:
         if not boxes:
             return ()
         info = self._iiif_info(normalized, view)
-        if info.width is None or info.height is None:
-            raise GallicaResponseError(f"info.json of view {view} gives no image size")
         image = CoordinateSpace(info.width, info.height)
+        self._image_spaces.set((normalized, view), image)  # for Page.image(region=…)
         status = weakest(
             IdentityStatus.UNVERIFIABLE if evidence is None else evidence.status
             for evidence in (results.identity, info.identity)
@@ -957,37 +965,81 @@ class Gallica:
             )
         return evidence
 
-    def _image(self, ark: str, view: int, *, width: int = 1000, fmt: str = "jpg") -> bytes:
-        return self._fetch_image(ark, view, width=width, fmt=fmt).value
+    def _image_space(self, ark: str, view: int) -> CoordinateSpace:
+        """Size of the view's full image. Kept a few minutes: cutting a page into regions
+        would otherwise ask for it before each one."""
+        key = (ark, view)
+        space = self._image_spaces.get(key)
+        if space is None:
+            info = self._iiif_info(ark, view)
+            space = CoordinateSpace(info.width, info.height)
+            self._image_spaces.set(key, space)
+        return space
+
+    def _tiles(self, ark: str, view: int) -> tuple[Region, ...]:
+        return tiles(self._image_space(normalize_ark(ark), check_int("view", view)))
 
     def _fetch_image(
-        self, ark: str, view: int, *, width: int = 1000, fmt: str = "jpg"
+        self,
+        ark: str,
+        view: int,
+        *,
+        region: Region | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        fmt: str = "jpg",
     ) -> Fetched[bytes]:
-        view = check_int("view", view)
-        width = check_int("width", width)
+        ark, view = normalize_ark(ark), check_int("view", view)
+        width, height = check_optional_int("width", width), check_optional_int("height", height)
+        if width is not None and height is not None:
+            raise ValueError("give width or height, not both: the image would be distorted")
         if not isinstance(fmt, str):
             raise TypeError(f"fmt must be a string, not {type(fmt).__name__}")
         if fmt not in IIIF_FORMATS:
             raise ValueError(f"fmt must be one of {', '.join(IIIF_FORMATS)}")
-        base = f"{self._routes.iiif_image(normalize_ark(ark), view)}/full"
+        area = "full"
+        if region is not None:
+            if not isinstance(region, Region):
+                raise TypeError(f"region must be a Region, not {type(region).__name__}")
+            region = region.scaled_to(self._image_space(ark, view))
+            area = region.iiif_region
+            _, _, native_width, native_height = region.pixel_box()
+            if width is not None:
+                width = min(width, native_width)
+            elif height is not None:
+                height = min(height, native_height)
+            else:
+                width = int(region.iiif_size.rstrip(","))
+        elif width is None and height is None:
+            width = DEFAULT_IMAGE_WIDTH
+
+        def get() -> httpx.Response:
+            size = f"{width}," if width is not None else f",{height}"
+            url = f"{self._routes.iiif_image(ark, view)}/{area}/{size}/0/default.{fmt}"
+            return self._transport.get(url, bucket="iiif_image")
+
         try:
-            response = self._transport.get(f"{base}/{width},/0/default.{fmt}", bucket="iiif_image")
+            response = get()
         except GallicaHTTPError as exc:
             # The gateway never enlarges: HTTP 400, "w must not be greater than the width
             # of the extracted region" (observed, December 2026).
-            if exc.status_code != 400:
+            if exc.status_code != 400 or region is not None:
                 raise
-            native = self._iiif_info(ark, view).width
-            if native >= width:
+            native = self._iiif_info(ark, view)
+            if width is not None and native.width < width:
+                width = native.width
+            elif height is not None and native.height < height:
+                height = native.height
+            else:
                 raise
-            width = native
-            response = self._transport.get(f"{base}/{width},/0/default.{fmt}", bucket="iiif_image")
+            response = get()
         at = now()
         content = _validate_image(
             response,
             service="IIIF image",
             expected_format=IIIF_FORMATS[fmt],
             requested_width=width,
+            requested_height=height,
         )
         return fetched(content, response, at=at)
 

@@ -179,8 +179,8 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "page_fetch_image", "Page.fetch_image", "Page.image with the response it comes from.",
-        (f"{_IIIF_IMAGE}/full/{{width}},/0/default.{{fmt}}",),
-        ("returns a Fetched; url gives the width obtained",),
+        (f"{_IIIF_IMAGE}/{{region}}/{{size}}/0/default.{{fmt}}",),
+        ("returns a Fetched; url gives the region and the size obtained",),
     ),
     (
         "page_iiif_alto", "Page.iiif_alto", "Return the ALTO published with the IIIF manifest.",
@@ -201,9 +201,14 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
         (f"{_IIIF_IMAGE}/info.json",), (),
     ),
     (
-        "page_image", "Page.image", "Return one view as an image through IIIF.",
-        (f"{_IIIF_IMAGE}/full/{{width}},/0/default.{{fmt}}",),
-        ("width defaults to 1000 px", "IIIF transfers share a byte budget per minute"),
+        "page_image", "Page.image", "Return one view, or a region of it, as an image through IIIF.",
+        (f"{_IIIF_IMAGE}/{{region}}/{{size}}/0/default.{{fmt}}",),
+        ("a whole view defaults to 1000 px wide, a region to full resolution up to 1500 px per side",
+         "a region costs one info.json request per view", "IIIF transfers share a byte budget per minute"),
+    ),
+    (
+        "page_tiles", "Page.tiles", "Return the regions that cover one view at full resolution.",
+        (f"{_IIIF_IMAGE}/info.json",), ("pass each region to Page.image",),
     ),
     (
         "page_precomputed_image", "Page.precomputed_image", "Return a precomputed image of one view.",

@@ -231,7 +231,7 @@ for evidence in page.evidence("Etretat"):
     print(evidence.alto_id, evidence.identity, evidence.retrieved_at)
 ```
 
-Deux requêtes : ContentSearch avec positions, puis `info.json` pour la taille de l'image (aucune s'il n'y a pas d'occurrence). Les boîtes ContentSearch sont exprimées dans l'espace de la page (`p_width` × `p_height`) ; le SDK les ramène dans l'espace de l'image et **refuse** la conversion si les deux espaces n'ont pas le même rapport d'aspect (à 1 % près) : ils ne décriraient pas la même surface. `evidence.identity` vaut `verified` seulement si la recherche et `info.json` nomment tous deux la vue demandée.
+Deux requêtes : ContentSearch avec positions, puis `info.json` pour la taille de l'image (aucune s'il n'y a pas d'occurrence). Les boîtes ContentSearch sont exprimées dans l'espace de la page (`p_width` × `p_height`) ; le SDK les ramène dans l'espace de l'image et **refuse** la conversion si les deux espaces n'ont pas le même rapport d'aspect (à 1 % près) : ils ne décriraient pas la même surface. `evidence.identity` est le plus faible des deux statuts : au mieux `partial`, car ContentSearch ne nomme que la vue.
 
 `Region` et `CoordinateSpace` (module `gallica.geometry`) servent aussi directement : une région connaît son espace, ne peut pas en sortir, et ne change d'espace que par `scaled_to()`.
 
@@ -283,10 +283,30 @@ Le JSON d'origine est dans `info.raw_json`. Si les marqueurs de version (`@conte
 
 ```python
 jpeg = page.image(width=1000)          # largeur en pixels, hauteur proportionnelle
-png = page.image(width=600, fmt="png")
+haut = page.image(height=1400)         # ou la hauteur
+png = page.image(width=600, fmt="png") # jpg, png ou webp
 ```
 
 1000 px est la largeur par défaut. La passerelle n'agrandit jamais : pour une vue plus étroite que la largeur demandée, le SDK lit son `info.json` (une requête de plus) et rend l'image à sa largeur d'origine. Les images IIIF partagent un budget de 13,5 Mo par minute (90 % des 15 Mo publiés) : une série d'images en haute résolution ralentit d'elle-même (voir [`quotas.md`](quotas.md)).
+
+**Une région, en pleine résolution.** La passerelle sert au plus 1500 px par côté : une page entière arrive donc réduite, mais pas une région. `region=` accepte une `Region`, dans l'espace de n'importe quelle version de la page :
+
+```python
+from gallica import Region
+
+for evidence in page.evidence("Etretat"):          # une occurrence
+    crop = page.image(region=evidence.region.padded(20))
+
+alto = page.alto()                                  # un mot, une ligne ou un bloc de l'ALTO
+word = alto.words[0]
+if word.box is not None:
+    crop = page.image(region=Region.from_alto(alto, word.box))
+
+for tile in page.tiles():                           # toute la page, sans réduction
+    content = page.image(region=tile)               # à placer en (tile.x, tile.y)
+```
+
+Le SDK lit la taille de l'image (`info.json`, une requête, gardée dix minutes) et ramène la région dans cet espace. Il refuse une région dont l'espace n'a pas le même rapport d'aspect que l'image (`GeometryError`). La rotation et les niveaux de gris ne sont pas proposés : faites-les après téléchargement, depuis la même source.
 
 ### Images précalculées
 

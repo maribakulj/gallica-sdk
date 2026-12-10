@@ -15,7 +15,7 @@ from typing import Literal
 ImageFormat = Literal["jpeg", "png", "webp", "gif"]
 
 #: IIIF format extensions accepted by the SDK and the payload format each one names.
-IIIF_FORMATS: dict[str, ImageFormat] = {"jpg": "jpeg", "png": "png", "webp": "webp", "gif": "gif"}
+IIIF_FORMATS: dict[str, ImageFormat] = {"jpg": "jpeg", "png": "png", "webp": "webp"}
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _PNG_END = b"\x00\x00\x00\x00IEND\xaeB`\x82"

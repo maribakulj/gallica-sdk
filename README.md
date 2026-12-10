@@ -118,11 +118,12 @@ Page.text() -> str
 Page.alto() -> AltoPage
 Page.fetch_text() -> Fetched[str]
 Page.fetch_alto() -> Fetched[AltoPage]
-Page.fetch_image(*, width=1000, fmt='jpg') -> Fetched[bytes]
+Page.fetch_image(*, region=None, width=None, height=None, fmt='jpg') -> Fetched[bytes]
 Page.iiif_alto() -> AltoPage
 Page.evidence(query) -> tuple[Evidence, ...]
 Page.iiif_info() -> IIIFImageInfo
-Page.image(*, width=1000, fmt='jpg') -> bytes
+Page.image(*, region=None, width=None, height=None, fmt='jpg') -> bytes
+Page.tiles() -> tuple[Region, ...]
 Page.precomputed_image(size='thumbnail') -> bytes
 SearchResults.write_jsonl(path) -> Path
 Periodical.years() -> tuple[int, ...]
