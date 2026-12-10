@@ -64,6 +64,15 @@ def test_every_response_is_kept_as_received(tmp_path: Path) -> None:
         "alto": "partial",
         "image": "unverifiable",
     }
+    # What the ALTO says of its OCR, and nothing for the others.
+    ocr = {record.kind: (record.ocr_date, record.ocr_software) for record in item.artifacts}
+    date, software = ocr.pop("alto")
+    assert date == "2009-10-02" and software is not None and software.startswith("Isako")
+    assert set(ocr.values()) == {(None, None)}
+    journal = _lines(tmp_path / JOURNAL_NAME)
+    assert [line["artifact"]["ocr_date"] for line in journal].count("2009-10-02") == 1
+    again = _gallica(Replay()).corpus([DOC]).fetch(tmp_path, alto=True, views=[10])
+    assert {record.ocr_date for record in again.items[0].artifacts if record.kind == "alto"} == {date}
     assert "raw_xml" not in json.loads(Path(str(item.metadata_path)).read_text(encoding="utf-8"))
 
 

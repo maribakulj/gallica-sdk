@@ -163,12 +163,14 @@ La reprise est éprouvée par un test de propriétés (`tests/test_corpus_interr
     "identity_scopes": [],
     "encoding": null,
     "encoding_declared": null,
+    "ocr_date": null,
+    "ocr_software": null,
     "headers": {"content-type": "image/jpeg"}
   }
 }
 ```
 
-Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse qui a répondu.
+Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse qui a répondu. Pour un ALTO, `ocr_date` et `ocr_software` reprennent la date et le logiciel d'océrisation écrits dans le fichier : un corpus peut mêler des pages océrisées à des années d'écart, dont les textes et les scores de confiance ne se comparent pas sans précaution.
 
 ## Exécutions et plan
 

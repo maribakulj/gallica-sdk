@@ -53,7 +53,7 @@ from ._version import __version__
 from .ark import normalize_ark
 from .exceptions import GallicaError, GallicaHTTPError, GallicaRateLimitError
 from .formats._json import load_json
-from .formats.alto import AltoFormatError, read_alto
+from .formats.alto import AltoFormatError, AltoPage, read_alto
 from .formats.image import ImageFormatError, read_image_header
 from .identity import (
     IdentityEvidence,
@@ -147,6 +147,9 @@ class CorpusArtifactRecord:
     #: Encoding used to decode a text, and whether the response declared it.
     encoding: str | None = None
     encoding_declared: bool | None = None
+    #: What an ALTO file says of its OCR: processing date and software, as written.
+    ocr_date: str | None = None
+    ocr_software: str | None = None
     #: ``etag``, ``last-modified`` and ``content-type`` of the response.
     headers: dict[str, str] = field(default_factory=dict)
 
@@ -534,6 +537,8 @@ def _artifact_record(raw: dict[str, Any]) -> CorpusArtifactRecord | None:
             identity_scopes=tuple(raw.get("identity_scopes") or ()),
             encoding=raw.get("encoding"),
             encoding_declared=raw.get("encoding_declared"),
+            ocr_date=raw.get("ocr_date"),
+            ocr_software=raw.get("ocr_software"),
             headers=dict(raw.get("headers") or {}),
         )
     except (KeyError, TypeError, ValueError, OverflowError):
@@ -1098,6 +1103,7 @@ class Corpus:
         version: str | None,
     ) -> CorpusArtifactRecord:
         unchanged = content == source.content
+        alto = source.value if isinstance(source.value, AltoPage) else None
         beside = request.relative_path
         if not unchanged:
             beside = f"{beside.rpartition('/')[0]}/{_RECEIVED_NAMES[request.kind]}"
@@ -1124,6 +1130,8 @@ class Corpus:
             identity_scopes=tuple(str(scope) for scope in source.identity.scopes),
             encoding=source.encoding,
             encoding_declared=source.encoding_declared,
+            ocr_date=alto.processing_date if alto else None,
+            ocr_software=alto.software if alto else None,
             headers=dict(source.headers),
         )
 

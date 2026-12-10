@@ -219,6 +219,8 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "identity_scopes",
             "encoding",
             "encoding_declared",
+            "ocr_date",
+            "ocr_software",
             "headers",
         ),
     ),
