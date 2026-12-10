@@ -126,25 +126,34 @@ def _page(order: str) -> str:
     return f"<page><ordre>{order}</ordre></page>"
 
 
+@pytest.mark.parametrize(
+    ("views", "orders", "anomaly"),
+    [
+        ("0", (), "no image or sound view is announced"),
+        ("2", (1, 1), "the same rank is given to several pages"),
+        ("2", (1, 3), "the ranks are not the sequence 1, 2, 3…"),
+        ("3", (1, 2), "2 pages are listed but 3 views announced"),
+    ],
+)
+def test_an_irregular_pagination_keeps_its_counts(
+    views: str, orders: tuple[int, ...], anomaly: str
+) -> None:
+    """No page number is attached to a view that may not be its own."""
+    body = _pagination(f"<nbVueImages>{views}</nbVueImages>", "".join(_page(str(o)) for o in orders))
+    pagination = parse_pagination(body)
+    assert pagination.anomalies == (anomaly,)
+    assert pagination.image_views == int(views) and pagination.pages == ()
+
+
 def test_pagination_refusals() -> None:
     with pytest.raises(
         GallicaResponseError, match="^Pagination response does not contain structure$"
     ):
         parse_pagination("<livre><pages/></livre>")
     with pytest.raises(
-        GallicaResponseError, match="^Pagination response announces no image or sound view$"
-    ):
-        parse_pagination(_pagination("<nbVueImages>0</nbVueImages>"))
-    with pytest.raises(
         GallicaResponseError, match="^Pagination page does not contain a valid ordre$"
     ):
         parse_pagination(_pagination("<nbVueImages>1</nbVueImages>", _page("0")))
-    with pytest.raises(GallicaResponseError, match="^Pagination lists the same view order twice$"):
-        parse_pagination(_pagination("<nbVueImages>2</nbVueImages>", _page("1") + _page("1")))
-    with pytest.raises(
-        GallicaResponseError, match=r"^Pagination view orders are not the sequence 1, 2, 3…$"
-    ):
-        parse_pagination(_pagination("<nbVueImages>2</nbVueImages>", _page("1") + _page("3")))
     with pytest.raises(GallicaResponseError, match="^Pagination hasToc is not a boolean$"):
         parse_pagination(
             _pagination("<nbVueImages>1</nbVueImages><hasToc>oui</hasToc>", _page("1"))

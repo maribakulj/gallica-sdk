@@ -26,9 +26,10 @@ Adding things is compatible: new methods, new optional keyword arguments, new da
 | Group | Names |
 |---|---|
 | Client and handles | `Gallica`, `Document`, `Page`, `Periodical`, `Issue`, `IssueList`, `Corpus` |
-| Search models | `SearchResults`, `SearchRecord`, `SearchWalk`, `SearchReport`, `SearchStatus`, `DublinCoreRecord`, `Categories`, `CategoryValue`, `CATEGORY_CQL_FIELDS` |
+| Search models | `SearchResults`, `SearchRecord`, `SearchWalk`, `SearchReport`, `SearchStatus`, `DublinCoreRecord`, `Categories`, `CategoryValue` |
 | Document models | `DocumentMetadata`, `Pagination`, `PaginationPage`, `TocDocument`, `TocEntry`, `TocTarget`, `ContentSearchResults`, `ContentSearchItem`, `ContentSearchMatch`, `IIIFPresentationManifest`, `IIIFCanvas`, `Rights`, `IIIFImageInfo`, `ResourceRef` |
 | OCR | `AltoPage`, `AltoBlock`, `AltoLine`, `AltoWord`, `AltoBox` |
+| Queries | `cql_quote`, `CATEGORY_CQL_FIELDS` |
 | Responses and identity | `Fetched`, `IdentityEvidence`, `IdentityStatus`, `IdentityScope` |
 | Geometry and citation | `Evidence`, `Region`, `CoordinateSpace` |
 | Corpus | `CorpusRun`, `CorpusReport`, `CorpusItemResult`, `CorpusArtifactRecord`, `CorpusAbsence`, `CorpusArtifactFailure`, `CorpusStatusReport`, `CorpusDocumentStatus`, `CorpusArtifactState`, `CorpusLockedError` |

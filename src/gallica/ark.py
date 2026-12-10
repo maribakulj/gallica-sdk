@@ -7,10 +7,13 @@ import re
 # A Gallica ARK name: a lowercase letter prefix, then a digit, then at least one
 # lowercase letter or digit (bpt6k5738219s, btv1b8427279v, cb344551004).
 _NAME = r"[a-z]{2,}[0-9][a-z0-9]+"
+# After ``ark:/12148/`` there is no doubt that it is an ARK: a name of another form
+# (a new series) is the service's to refuse, not ours.
+_ANY_NAME = r"[a-z0-9]{3,}"
 _BARE_RE = re.compile(rf"(?P<id>{_NAME})(?:[/.?#].*)?")
-_ARK_RE = re.compile(rf"ark:/12148/(?P<id>{_NAME})(?:[/.?#].*)?")
+_ARK_RE = re.compile(rf"ark:/12148/(?P<id>{_ANY_NAME})(?:[/.?#].*)?")
 _URL_RE = re.compile(
-    rf"https?://(?:gallica\.bnf\.fr|openapi\.bnf\.fr(?:/[^?#]*?)?)/ark:/12148/(?P<id>{_NAME})"
+    rf"https?://(?:gallica\.bnf\.fr|openapi\.bnf\.fr(?:/[^?#]*?)?)/ark:/12148/(?P<id>{_ANY_NAME})"
     r"(?:[/.?#].*)?"
 )
 

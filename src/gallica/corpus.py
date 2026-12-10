@@ -920,6 +920,7 @@ class Corpus:
                             "title": value.title,
                             "provenance": value.provenance,
                             "link": value.link,
+                            "problem": value.problem,
                         }
                     )
                 else:

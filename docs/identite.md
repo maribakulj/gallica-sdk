@@ -70,4 +70,5 @@ En mode strict, une réponse `unverifiable` est refusée quand elle aurait dû n
 | notice, pagination, table TEI, manifeste, `info.json`, ALTO, fascicules, ContentSearch avec `page=` | refusée si elle ne nomme rien (`partial` est accepté) |
 | ContentSearch sans résultat | acceptée : rien trouvé, donc rien à identifier |
 | ContentSearch sans `page=`, table HTML, texte brut, images | aucun effet : ces réponses ne nomment jamais le document |
-| recherche SRU, catégories | aucun effet : elles ne portent pas sur un document ; chaque notice SRU est contrôlée contre elle-même |
+| recherche SRU | refusée si une notice se contredit (sinon cette notice est rendue sans ARK, avec `problem`) |
+| catégories | aucun effet : elles ne portent pas sur un document |

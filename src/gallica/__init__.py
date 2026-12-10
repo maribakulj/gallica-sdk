@@ -14,6 +14,7 @@ from .corpus import (
     CorpusRun,
     CorpusStatusReport,
 )
+from .cql import cql_quote
 from .document import Document, Page
 from .exceptions import (
     GallicaAccessError,
@@ -137,5 +138,6 @@ __all__ = [
     "Transport",
     "__version__",
     "capabilities",
+    "cql_quote",
     "shared_rate_limiter",
 ]

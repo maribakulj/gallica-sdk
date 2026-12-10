@@ -12,8 +12,10 @@ PROVENANCE = json.loads((FIXTURES / "PROVENANCE.json").read_text(encoding="utf-8
 
 
 def _key(url: httpx.URL) -> tuple[str, frozenset[tuple[str, str]]]:
-    # startRecord=1 is SRU's default: a capture without it answers the same request.
-    params = frozenset(item for item in url.params.multi_items() if item != ("startRecord", "1"))
+    # The service's defaults: a capture without them answers the same request (same totals
+    # with and without collapsing=true, observed in December 2026).
+    defaults = {("startRecord", "1"), ("collapsing", "true")}
+    params = frozenset(item for item in url.params.multi_items() if item not in defaults)
     return url.path, params
 
 

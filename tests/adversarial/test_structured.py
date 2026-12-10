@@ -51,17 +51,17 @@ def test_infinite_ocr_quality_is_rejected() -> None:
         client(respond(body, "text/xml")).document(DOC).metadata()
 
 
-def test_duplicate_view_order_is_rejected() -> None:
+def test_duplicate_view_order_gives_no_page_number() -> None:
     body = PAGINATION.replace(b"<ordre>2</ordre>", b"<ordre>1</ordre>", 1)
-    with pytest.raises(GallicaResponseError):
-        client(respond(body, "text/xml")).document(DOC).pagination()
+    pagination = client(respond(body, "text/xml")).document(DOC).pagination()
+    assert pagination.pages == () and pagination.anomalies and pagination.image_views == 374
 
 
-def test_gap_in_view_sequence_is_rejected() -> None:
+def test_gap_in_view_sequence_gives_no_page_number() -> None:
     pages = re.findall(rb"<page>.*?</page>", PAGINATION, flags=re.DOTALL)
     body = PAGINATION.replace(pages[1], b"", 1)
-    with pytest.raises(GallicaResponseError):
-        client(respond(body, "text/xml")).document(DOC).pagination()
+    pagination = client(respond(body, "text/xml")).document(DOC).pagination()
+    assert pagination.pages == () and pagination.anomalies and pagination.image_views == 374
 
 
 def test_sound_only_document_is_accepted() -> None:

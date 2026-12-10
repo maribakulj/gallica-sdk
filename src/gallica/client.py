@@ -563,30 +563,41 @@ class Gallica:
         *,
         start_record: int = 1,
         maximum_records: int = 50,
-        collapsing: bool | None = None,
+        collapsing: bool = True,
     ) -> SearchResults:
         """One page of SRU results.
 
-        ``collapsing`` is the gateway's grouping of results (volumes of a set under
-        one record): ``None`` keeps the service default, ``False`` lists every
-        record. ``total_uncollapsed`` gives the total without grouping.
+        ``collapsing`` groups some results under one record (the volumes of a set, the
+        issues of a periodical), as Gallica does: ``total`` then counts groups, not
+        documents, and ``total_uncollapsed`` the records without grouping. ``False``
+        lists every record: choose it to count documents or to build a corpus.
+
+        The query is sent as it is: sort with ``… sortby dc.date/sort.ascending``, and
+        write values that come from elsewhere with :func:`gallica.cql_quote`.
         """
         check_text("query", query)
         start_record = check_int("start_record", start_record)
         maximum_records = check_int("maximum_records", maximum_records, maximum=50)
-        if collapsing is not None and not isinstance(collapsing, bool):
-            raise TypeError("collapsing must be a boolean or None")
+        if not isinstance(collapsing, bool):
+            raise TypeError("collapsing must be a boolean")
         params = {
             "operation": "searchRetrieve",
             "version": "1.2",
             "query": query,
             "startRecord": str(start_record),
             "maximumRecords": str(maximum_records),
+            "collapsing": "true" if collapsing else "false",
         }
-        if collapsing is not None:
-            params["collapsing"] = "true" if collapsing else "false"
         response = self._transport.get(self._routes.sru, params=params, bucket="search")
-        return parse_sru(response.content, fallback_query=query, start_record=start_record)
+        results = parse_sru(response.content, fallback_query=query, start_record=start_record)
+        if self.strict:
+            for record in results:
+                if record.problem:
+                    raise GallicaIdentityError(
+                        f"SRU record {record.position}: {record.problem} (strict mode)",
+                        evidence=IdentityEvidence(IdentityStatus.CONTRADICTED, (record.problem,)),
+                    )
+        return results
 
     def categories(self, query: str) -> Categories:
         """Return Categories refinements for an SRU/CQL query."""
@@ -604,7 +615,7 @@ class Gallica:
         *,
         limit: int | None = None,
         page_size: int = 50,
-        collapsing: bool | None = None,
+        collapsing: bool = True,
         start_record: int = 1,
     ) -> SearchWalk:
         """Iterate over every record of an SRU query, page by page, lazily.
@@ -622,8 +633,8 @@ class Gallica:
         limit = check_optional_int("limit", limit)
         page_size = check_int("page_size", page_size, maximum=50)
         start_record = check_int("start_record", start_record)
-        if collapsing is not None and not isinstance(collapsing, bool):
-            raise TypeError("collapsing must be a boolean or None")
+        if not isinstance(collapsing, bool):
+            raise TypeError("collapsing must be a boolean")
 
         def fetch(start_record: int, maximum_records: int) -> SearchResults:
             return self.search(

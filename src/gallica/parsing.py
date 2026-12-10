@@ -154,6 +154,7 @@ def _sru_record(element: ET.Element, *, start_record: int, rank: int) -> SearchR
         )
     uri = extra.get("uri")
     ark = None if uri else record.ark
+    problem: str | None = None
     if uri and uri.startswith("oai:") and "ark:/" not in uri:
         # A partner's record (provenance other than Gallica): its uri is the OAI
         # identifier of the partner's repository and ``link`` the document there; it
@@ -162,29 +163,17 @@ def _sru_record(element: ET.Element, *, start_record: int, rank: int) -> SearchR
     if uri:
         try:
             ark = normalize_ark(uri)
-        except ValueError as exc:
-            raise GallicaResponseError(f"SRU record uri is not an ARK: {uri!r}") from exc
+        except ValueError:
+            problem = f"uri is not an ARK: {uri!r}"
         # A press issue cites its title's list of issues (``cb…/date``) besides, or
         # instead of, its own ARK: only identifiers naming a document can contradict.
         own = record.document_arks
-        if own and ark not in own:
-            evidence = IdentityEvidence(
-                IdentityStatus.CONTRADICTED,
-                (f"uri={ark}", f"dc:identifier={','.join(own)}"),
-            )
-            raise GallicaIdentityError(
-                f"SRU record {start_record + rank}: uri {ark} and dc:identifier disagree",
-                evidence=evidence,
-            )
-    quality = extra.get("nqamoyen")
-    if quality:
-        try:
-            value = float(quality)
-        except ValueError as exc:
-            raise GallicaResponseError(f"SRU nqamoyen is not a number: {quality!r}") from exc
-        if not (math.isfinite(value) and 0 <= value <= 100):
-            raise GallicaResponseError(f"SRU nqamoyen is not a percentage: {quality!r}")
-    return SearchRecord(position=start_record + rank, ark=ark, dublin_core=record, extra=extra)
+        if ark is not None and own and ark not in own:
+            problem = f"uri {ark} and dc:identifier {', '.join(own)} disagree"
+            ark = None  # neither can be trusted
+    return SearchRecord(
+        position=start_record + rank, ark=ark, dublin_core=record, extra=extra, problem=problem
+    )
 
 
 def parse_sru(xml: str | bytes, *, fallback_query: str, start_record: int = 1) -> SearchResults:
@@ -542,8 +531,9 @@ def parse_pagination(xml: str | bytes) -> Pagination:
     audio_views = _pagination_optional_int(structure, "nbVueAudio")
     if image_views is None or image_views < 0 or (audio_views is not None and audio_views < 0):
         raise GallicaResponseError("Pagination response does not contain a valid nbVueImages")
+    anomalies: list[str] = []
     if image_views == 0 and not audio_views:
-        raise GallicaResponseError("Pagination response announces no image or sound view")
+        anomalies.append("no image or sound view is announced")
 
     pages: list[PaginationPage] = []
     for element in root.iter():
@@ -564,27 +554,25 @@ def parse_pagination(xml: str | bytes) -> Pagination:
             )
         )
 
-    if pages and not audio_views and len(pages) != image_views:
-        raise GallicaResponseError(
-            f"Pagination lists {len(pages)} views but nbVueImages announces {image_views}"
-        )
+    # A page is attached to its view only when the ranks and the counts agree.
     orders = sorted(page.order for page in pages)
     if len(set(orders)) != len(orders):
-        raise GallicaResponseError("Pagination lists the same view order twice")
-    if audio_views:
+        anomalies.append("the same rank is given to several pages")
+    elif audio_views:
         # The ranks count the sound views, which are not listed: a record and its sleeve
         # answer ranks 3 and 4 for the images, which are requested as f1 and f2 (the
         # gateway refuses f3: "the document has 2 view(s)").
         last = image_views + audio_views
-        if orders and (len(orders) != image_views or orders[0] < 1 or orders[-1] > last):
-            raise GallicaResponseError(
-                f"Pagination image ranks {orders} do not fit {image_views} images "
-                f"and {audio_views} sound views"
+        if orders and (len(orders) != image_views or orders[-1] > last):
+            anomalies.append(
+                f"image ranks {orders} do not fit {image_views} images and {audio_views} sound views"
             )
         views = {order: view for view, order in enumerate(orders, start=1)}
         pages = [replace(page, view=views[page.order]) for page in pages]
-    elif orders and orders != list(range(1, len(orders) + 1)):
-        raise GallicaResponseError("Pagination view orders are not the sequence 1, 2, 3…")
+    elif pages and len(pages) != image_views:
+        anomalies.append(f"{len(pages)} pages are listed but {image_views} views announced")
+    elif orders != list(range(1, len(orders) + 1)):
+        anomalies.append("the ranks are not the sequence 1, 2, 3…")
 
     return Pagination(
         first_displayed_page=_pagination_optional_int(structure, "firstDisplayedPage"),
@@ -594,7 +582,8 @@ def parse_pagination(xml: str | bytes) -> Pagination:
         digital_id=_pagination_optional_text(structure, "idUPN"),
         image_views=image_views,
         audio_views=audio_views,
-        pages=tuple(pages),
+        pages=() if anomalies else tuple(pages),
         raw_xml=_xml_text(xml),
         raw_content=xml if isinstance(xml, bytes) else xml.encode("utf-8"),  # pragma: no mutate
+        anomalies=tuple(anomalies),
     )

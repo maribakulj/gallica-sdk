@@ -233,3 +233,22 @@ def test_toc_index_entries_and_nested_lists() -> None:
     assert (book.title, book.level, len(book.targets)) == ("Livre I", 1, 1)
     assert (chapter.title, chapter.level, chapter.view) == ("Chapitre 1", 2, 4)
     assert toc.unread_links == 1  # the link of the paragraph belongs to no entry
+
+
+def test_views_of_a_page_or_folio() -> None:
+    """Numbers as served: pages (``A``), folios (``F``, btv1b60007960), ``NP``."""
+    from gallica.parsing import parse_pagination
+
+    numbers = ["Plat supérieur", "Ir", "Iv", "1r", "1v", "NP", "1r"]
+    pages = "".join(
+        f"<page><numero>{number}</numero><ordre>{rank}</ordre>"
+        "<pagination_type>F</pagination_type></page>"
+        for rank, number in enumerate(numbers, start=1)
+    )
+    pagination = parse_pagination(
+        f"<livre><structure><nbVueImages>7</nbVueImages></structure><pages>{pages}</pages></livre>"
+    )
+    assert pagination.views_of("Iv") == (3,)
+    assert pagination.views_of(" 1 R ") == (4, 7)
+    assert pagination.views_of("plat supérieur") == (1,)
+    assert pagination.views_of("2r") == ()

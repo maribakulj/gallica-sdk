@@ -36,7 +36,7 @@ class SearchStatus(StrEnum):
 @dataclass(frozen=True, slots=True)
 class SearchReport:
     query: str
-    collapsing: bool | None
+    collapsing: bool
     limit: int | None
     #: UTC times, ISO 8601.
     started_at: str
@@ -46,6 +46,8 @@ class SearchReport:
     total_at_end: int | None
     received: int
     status: SearchStatus
+    #: Why the status is not ``complete``, and the records with a
+    #: :attr:`~gallica.SearchRecord.problem`, which are given without an ARK.
     anomalies: tuple[str, ...] = ()
     #: ``startRecord`` of the first record asked for.
     start_record: int = 1
@@ -85,7 +87,7 @@ class SearchWalk(Iterator[SearchRecord]):
         fetch: Fetch,
         *,
         query: str,
-        collapsing: bool | None,
+        collapsing: bool,
         limit: int | None,
         page_size: int,
         start_record: int = 1,
@@ -101,6 +103,7 @@ class SearchWalk(Iterator[SearchRecord]):
         self._announced: int | None = None
         self._received = 0
         self._seen: set[str] = set()
+        self._problems: list[str] = []
         self._page: deque[SearchRecord] = deque()
         self._last_page_read = False
         self._ended = False
@@ -145,7 +148,7 @@ class SearchWalk(Iterator[SearchRecord]):
             total_at_end=total_at_end,
             received=self._received,
             status=status,
-            anomalies=anomalies,
+            anomalies=(*self._problems, *anomalies),
             start_record=self._first,
             next_record=position if announced is None or position <= announced else None,
         )
@@ -201,6 +204,9 @@ class SearchWalk(Iterator[SearchRecord]):
             )
         self._seen |= keys
         self._page.extend(page.records)
+        self._problems.extend(
+            f"record {item.position}: {item.problem}" for item in page.records if item.problem
+        )
         self._start_record += len(page.records)
         self._last_page_read = not page.records or self._start_record > announced
 

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
-from gallica import ResourceRef
+from gallica import Gallica, GallicaNotFoundError, ResourceRef, Transport
+from gallica.ark import normalize_ark
 from gallica.ids import check_character_is_valid, noid_check_character
 
 # ARK names observed on gallica.bnf.fr and on the gateway.
@@ -35,6 +37,13 @@ def test_real_arks_have_a_valid_check_character(ark: str) -> None:
         "https://gallica.bnf.fr/ark:/12148/cb344551004/date",
         "https://gallica.bnf.fr/ark:/12148/cb344551004/date1840",
         "https://gallica.bnf.fr/ark:/12148/cb344551004/date18400102.item",
+        "https://gallica.bnf.fr/ark:/12148/cb344551004/date184001",
+        # What the address bar shows once a search is made or the zoom is open.
+        "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item.r=Etretat",
+        "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item.zoom",
+        "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item.texteImage",
+        "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.image.r=plage%20d'Etretat?rk=21459;2",
+        "https://gallica.bnf.fr/ark:/12148/bpt6k5738219s/f10.item#haut",
     ],
 )
 def test_permalinks_round_trip(link: str) -> None:
@@ -91,3 +100,25 @@ def test_the_ark_repeated_in_the_query_is_kept_in_the_query() -> None:
     ref = ResourceRef.parse(link)
     assert (ref.view, ref.suffix, ref.query) == (2, ".item", "?ref=bpt6k5738219s")
     assert ref.permalink() == link
+
+
+def test_a_name_of_another_form_is_accepted_after_ark() -> None:
+    """The form of the names is not published: an explicit ARK is the service's to judge."""
+    assert normalize_ark("ark:/12148/0abc9") == "0abc9"
+    assert normalize_ark("https://gallica.bnf.fr/ark:/12148/0abc9/f1.item") == "0abc9"
+    for word in ("0abc9", "hello", "ark:/12148/", "ark:/12149/bpt6k5738219s"):
+        with pytest.raises(ValueError, match="Invalid Gallica ARK"):
+            normalize_ark(word)
+
+
+def test_a_document_not_found_under_a_mistyped_ark_says_so() -> None:
+    body = {"status": 404, "message": "unknown"}
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(404, json=body))
+    )
+    gallica = Gallica(transport=Transport(client=client, intervals={}))
+    with pytest.raises(GallicaNotFoundError, match="bpt6k5738219t is not its check character"):
+        gallica.document("bpt6k5738219t").pagination()
+    with pytest.raises(GallicaNotFoundError) as raised:
+        gallica.document("bpt6k5738219s").pagination()
+    assert "check character" not in str(raised.value)

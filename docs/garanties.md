@@ -15,7 +15,7 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 | Une erreur JSON, XML ou HTML servie comme texte est refusée ; un texte en Latin-1 non déclaré est décodé sans caractère de remplacement | `tests/adversarial/test_text.py::test_json_error_is_rejected`, `tests/adversarial/test_text.py::test_xml_error_is_rejected`, `tests/adversarial/test_text.py::test_html_content_type_is_rejected`, `tests/adversarial/test_text.py::test_undeclared_latin1_is_decoded_without_replacement` |
 | Un ALTO UTF-8 déclaré ISO-8859-1 est corrigé dans sa seule déclaration ; un vrai ISO-8859-1 est gardé tel quel | `tests/test_gateway_fixtures.py::test_alto_declared_encoding_is_corrected`, `tests/test_gateway_fixtures.py::test_iiif_alto_keeps_genuine_latin1` |
 | ContentSearch : coordonnées négatives, boîte hors de la page, résultat d'une autre vue, score non numérique refusés | `tests/adversarial/test_structured.py::test_negative_coordinates_are_rejected`, `tests/adversarial/test_structured.py::test_box_outside_the_page_is_rejected`, `tests/adversarial/test_structured.py::test_hit_on_another_view_is_rejected`, `tests/adversarial/test_structured.py::test_nan_score_is_rejected` |
-| Pagination : ordre des vues dupliqué ou lacunaire refusé ; un document seulement sonore est accepté | `tests/adversarial/test_structured.py::test_duplicate_view_order_is_rejected`, `tests/adversarial/test_structured.py::test_gap_in_view_sequence_is_rejected`, `tests/adversarial/test_structured.py::test_sound_only_document_is_accepted` |
+| Pagination dont les rangs et les comptes se contredisent : aucun numéro de page n'est attribué à une vue, l'anomalie est dite, le document reste accessible ; un document seulement sonore est accepté | `tests/adversarial/test_structured.py::test_duplicate_view_order_gives_no_page_number`, `tests/adversarial/test_structured.py::test_gap_in_view_sequence_gives_no_page_number`, `tests/adversarial/test_structured.py::test_sound_only_document_is_accepted` |
 | Chaque analyseur rend un modèle valide ou sa propre erreur typée, quelle que soit la réponse (Hypothesis) | `tests/test_properties.py` |
 
 ## Identité
@@ -31,6 +31,7 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 
 | Garantie | Preuve |
 |---|---|
+| Une notice SRU défectueuse est rendue sans ARK et signalée ; les autres notices de la page restent lisibles | `tests/test_sru_records.py::test_uri_and_identifier_must_agree`, `tests/test_sru_records.py::test_a_walk_goes_on_past_a_bad_record_and_says_so` |
 | Un parcours SRU dit s'il est complet ; une répétition de pages est détectée | `tests/test_sru_records.py::test_complete_walk_and_report`, `tests/adversarial/test_search.py::test_non_adjacent_repetition_is_detected` |
 | Un total qui change pendant le parcours est signalé comme une dérive | `tests/test_sru_records.py::test_total_changed_at_the_end_is_drift`, `tests/test_correctness_regressions.py::test_search_all_rejects_a_total_that_changes` |
 

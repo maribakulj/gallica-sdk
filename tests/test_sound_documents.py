@@ -81,8 +81,9 @@ def test_image_ranks_must_fit_with_the_sound_views() -> None:
     assert _views(_pagination(structure, _pages(3, 4))) == [(3, 1), (4, 2)]
     assert _views(_pagination(structure, _pages(4, 1))) == [(4, 2), (1, 1)]
     for orders in ((4, 5), (3,), (2, 3, 4)):
-        with pytest.raises(GallicaResponseError, match="do not fit 2 images and 2 sound views"):
-            parse_pagination(_pagination(structure, _pages(*orders)))
+        pagination = parse_pagination(_pagination(structure, _pages(*orders)))
+        assert pagination.pages == ()
+        assert "do not fit 2 images and 2 sound views" in pagination.anomalies[0]
 
 
 def test_without_sound_the_rank_is_the_view() -> None:
