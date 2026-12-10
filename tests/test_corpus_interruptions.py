@@ -106,10 +106,10 @@ def _faulty(
 
 @settings(max_examples=500, deadline=None)
 @given(
-    crash_at=st.integers(min_value=0, max_value=16),
+    crash_at=st.integers(min_value=0, max_value=20),
     mode=st.sampled_from(["before", "during", "after"]),
     cut=st.floats(min_value=0.0, max_value=1.0, allow_nan=False),
-    second_crash=st.integers(min_value=0, max_value=16) | st.none(),
+    second_crash=st.integers(min_value=0, max_value=20) | st.none(),
 )
 def test_resume_after_any_crash(
     crash_at: int, mode: str, cut: float, second_crash: int | None
@@ -172,6 +172,6 @@ def test_crash_points_cover_every_primitive_call() -> None:
         patch.setattr(corpus_module, "_write_atomic", write)
         patch.setattr(corpus_module, "_append_line", append)
         _gallica(Replay()).corpus([ARK]).fetch(Path(directory) / "corpus", **FETCH)
-    # The strategy draws crash points 0..16: every call of a run is a possible crash point.
-    assert len(calls) <= 17, calls
+    # The strategy draws crash points 0..20: every call of a run is a possible crash point.
+    assert len(calls) <= 21, calls
     assert {"write", "append"} == set(calls)

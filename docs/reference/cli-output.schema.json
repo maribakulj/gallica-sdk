@@ -92,6 +92,7 @@
         "kind": {
           "enum": [
             "metadata",
+            "iiif-manifest",
             "pagination",
             "text",
             "alto",
@@ -124,6 +125,8 @@
         "state": {
           "enum": [
             "stored",
+            "empty",
+            "absent",
             "failed",
             "damaged",
             "missing"
@@ -165,8 +168,9 @@
         },
         "temporal": {
           "enum": [
-            "consistent",
-            "mixed",
+            "one-run",
+            "same-notice",
+            "notice-changed",
             "unknown"
           ]
         }
@@ -223,13 +227,25 @@
             "type": "array"
           },
           "type": "array"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "additionalProperties": {},
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "plan_id",
         "plan",
         "runs",
-        "documents"
+        "documents",
+        "selection"
       ],
       "type": "object"
     },

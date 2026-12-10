@@ -131,12 +131,12 @@ Une requête CQL que le service refuse lève `GallicaQueryError` quand la passer
 ```python
 with Gallica() as gallica:
     results = gallica.search('gallica all "Verdun"', maximum_records=20)
-    report = gallica.corpus(results.arks).fetch(
+    report = gallica.corpus(results).fetch(
         "./verdun-corpus",
     )
 ```
 
-`results.arks` donne les documents de Gallica de la page, fascicules de presse compris. Vérifiez `results.without_ark` si la requête peut ramener des notices de partenaires.
+Le corpus prend les documents de Gallica de la page, fascicules de presse compris, et garde la trace de la requête. Les notices de partenaires, dont le document n'est pas dans Gallica, sont listées dans `corpus.selection["without_ark"]` et dans `results.without_ark`. `gallica.corpus(gallica.search_all(…))` prend toute une recherche.
 
 ## Export JSONL
 

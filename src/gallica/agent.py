@@ -54,7 +54,10 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "corpus", "Gallica.corpus", "Create a resumable corpus from ARKs (no request).", (),
-        ("ARKs are normalized and deduplicated, first-seen order kept",),
+        (
+            "ARKs are normalized and deduplicated, first-seen order kept",
+            "also takes the result of search or search_all: the query and its report are recorded",
+        ),
     ),
     (
         "search", "Gallica.search", "Run one SRU (CQL) query and return one page of records.",
@@ -236,10 +239,13 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
             _TEXT_VIEW,
             _ALTO,
             f"{_IIIF_IMAGE}/full/{{width}},/0/default.jpg",
+            f"{_PRESENTATION}/manifest.json",
         ),
         (
             "text, ALTO and images need views: view numbers or 'all'",
             "page-level artifacts first read the pagination; views beyond it fail as ViewNotFound",
+            "a document without OCR has its text and ALTO recorded as absent, without a request",
+            "the response as received is stored beside what is derived from it",
             "if the pagination fails, no page of that document is requested; resume retries",
             "files are fsynced and journaled one by one; resume checks size and SHA-256",
             "service errors are recorded per artifact; other exceptions propagate",
@@ -255,6 +261,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
             _TEXT_VIEW,
             _ALTO,
             f"{_IIIF_IMAGE}/full/{{width}},/0/default.jpg",
+            f"{_PRESENTATION}/manifest.json",
         ),
         (
             "same artifacts, journal and resume as Corpus.fetch",

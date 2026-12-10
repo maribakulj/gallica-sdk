@@ -59,6 +59,7 @@ from .models import (
     IIIFImageInfo,
     IIIFPresentationManifest,
     Pagination,
+    SearchRecord,
     SearchResults,
     TocDocument,
 )
@@ -525,8 +526,19 @@ class Gallica:
     def periodical(self, ark: str) -> Periodical:
         return Periodical(self, normalize_ark(ark))
 
-    def corpus(self, arks: Iterable[str]) -> Corpus:
+    def corpus(self, arks: Iterable[str | SearchRecord] | SearchResults) -> Corpus:
+        """A resumable corpus of documents.
+
+        ``arks`` is a list of ARKs, a page of results (:meth:`search`) or a walk
+        (:meth:`search_all`, which is consumed here). From a search, the query, its
+        report and the records without a document on Gallica are kept with the corpus.
+        """
         return Corpus(self, arks)
+
+    def _policy(self) -> dict[str, object]:
+        """How requests are sent, recorded with each run of a corpus."""
+        # Not the User-Agent: it may name a person, and a corpus is made to be shared.
+        return {"intervals": dict(self._transport.limiter.intervals)}
 
     def search(
         self,

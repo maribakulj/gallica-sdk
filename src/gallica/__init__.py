@@ -3,6 +3,7 @@ from .agent import CapabilitySpec, capabilities
 from .client import Gallica
 from .corpus import (
     Corpus,
+    CorpusAbsence,
     CorpusArtifactFailure,
     CorpusArtifactRecord,
     CorpusArtifactState,
@@ -68,6 +69,7 @@ __all__ = [
     "ContentSearchResults",
     "CoordinateSpace",
     "Corpus",
+    "CorpusAbsence",
     "CorpusArtifactFailure",
     "CorpusArtifactRecord",
     "CorpusArtifactState",
