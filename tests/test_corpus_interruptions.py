@@ -86,12 +86,12 @@ def _faulty(
             path.with_name(f".{path.name}.dead.tmp").write_bytes(content[: int(len(content) * cut)])
         raise Killed
 
-    def append(path: Path, payload: dict[str, object]) -> None:
+    def append(path: Path, payload: dict[str, object], *, sync: bool = True) -> None:
         if not due():
-            REAL_APPEND(path, payload)
+            REAL_APPEND(path, payload, sync=sync)
             return
         if mode == "after":
-            REAL_APPEND(path, payload)
+            REAL_APPEND(path, payload, sync=sync)
         elif mode == "during":
             with tempfile.TemporaryDirectory() as scratch:
                 full = Path(scratch) / "line"
@@ -164,9 +164,9 @@ def test_crash_points_cover_every_primitive_call() -> None:
         calls.append("write")
         REAL_WRITE(path, content)
 
-    def append(path: Path, payload: dict[str, object]) -> None:
+    def append(path: Path, payload: dict[str, object], *, sync: bool = True) -> None:
         calls.append("append")
-        REAL_APPEND(path, payload)
+        REAL_APPEND(path, payload, sync=sync)
 
     with tempfile.TemporaryDirectory() as directory, pytest.MonkeyPatch.context() as patch:
         patch.setattr(corpus_module, "_write_atomic", write)

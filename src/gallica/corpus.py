@@ -44,6 +44,7 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -295,7 +296,7 @@ def _identity_of(kind: str, received: bytes, ark: str, view: int | None) -> Iden
     if kind == "metadata":
         parse_oai_record(received, ark=ark)
     elif kind == "pagination":
-        return pagination_identity(parse_pagination(received).digital_id, ark)
+        return pagination_identity(_last_pagination(received).digital_id, ark)
     elif kind == "iiif-manifest":
         manifest = load_json(received)
         if not isinstance(manifest, dict):
@@ -311,6 +312,10 @@ def _identity_of(kind: str, received: bytes, ark: str, view: int | None) -> Iden
     else:
         received.decode("utf-8")
     return None
+
+
+#: The pagination just validated is read again at once for the number of views.
+_last_pagination = lru_cache(maxsize=1)(parse_pagination)
 
 
 def revalidate_content(kind: str, content: bytes, ark: str, view: int | None = None) -> str | None:
@@ -339,7 +344,9 @@ def _read_intact(root: Path, record: CorpusArtifactRecord) -> tuple[bytes, bytes
 
     def read(path: str, sha256: str, size: int | None) -> bytes | None:
         try:
-            content = (root / path).read_bytes()
+            # Not Path.read_bytes: a resume reads two million files.
+            with open(f"{root}/{path}", "rb", buffering=0) as stream:
+                content = stream.read()
         except OSError:
             return None
         same = len(content) == size and hashlib.sha256(content).hexdigest() == sha256
@@ -447,17 +454,32 @@ def _write_atomic(path: Path, content: bytes) -> None:
     _fsync_directory(path.parent)
 
 
-def _relative_to(root: Path, value: object) -> object:
-    """Express manifest paths relative to the corpus directory."""
-    if isinstance(value, str):
-        return Path(value).relative_to(root).as_posix()
-    if isinstance(value, (list, tuple)):
-        return [Path(item).relative_to(root).as_posix() for item in value]
-    return value
+def _flat(value: CorpusArtifactRecord | CorpusArtifactFailure | CorpusAbsence) -> dict[str, object]:
+    """``dataclasses.asdict`` without its deep copies, for objects written at once."""
+    return {item.name: getattr(value, item.name) for item in fields(value)}
 
 
-def _append_line(path: Path, payload: dict[str, object]) -> None:
-    """Append one JSON line and flush it to disk; a torn last line is isolated."""
+def _manifest_line(root: Path, item: CorpusItemResult) -> dict[str, object]:
+    """One document of ``manifest.jsonl``, its paths relative to the corpus directory."""
+    prefix = len(str(root)) + 1
+
+    def relative(path: str) -> str:
+        return path[prefix:].replace(os.sep, "/")
+
+    payload: dict[str, object] = {entry.name: getattr(item, entry.name) for entry in fields(item)}
+    for name in ("metadata_path", "iiif_manifest_path"):
+        path = getattr(item, name)
+        payload[name] = None if path is None else relative(path)
+    for name in ("text_paths", "alto_paths", "image_paths"):
+        payload[name] = [relative(path) for path in getattr(item, name)]
+    for name in ("artifacts", "failure_details", "absences"):
+        payload[name] = [_flat(value) for value in getattr(item, name)]
+    return payload
+
+
+def _append_line(path: Path, payload: dict[str, object], *, sync: bool = True) -> None:
+    """Append one JSON line and flush it to disk (``sync``: not just to the system); a
+    torn last line is isolated."""
     line = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8") + b"\n"
     with path.open("a+b") as stream:
         stream.seek(0, os.SEEK_END)
@@ -467,7 +489,8 @@ def _append_line(path: Path, payload: dict[str, object]) -> None:
                 line = b"\n" + line
         stream.write(line)
         stream.flush()
-        os.fsync(stream.fileno())
+        if sync:
+            os.fsync(stream.fileno())
 
 
 def _stored_record(raw_line: bytes | str) -> CorpusArtifactRecord | None:
@@ -479,8 +502,10 @@ def _stored_record(raw_line: bytes | str) -> CorpusArtifactRecord | None:
     if not isinstance(payload, dict) or payload.get("event") != "stored":
         return None
     raw = payload.get("artifact")
-    if not isinstance(raw, dict):
-        return None
+    return _artifact_record(raw) if isinstance(raw, dict) else None
+
+
+def _artifact_record(raw: dict[str, Any]) -> CorpusArtifactRecord | None:
     try:
         parameters = raw["parameters"]
         if not isinstance(parameters, dict):
@@ -623,7 +648,7 @@ class _JournalIndex:
         row = self._db.execute("SELECT record FROM records WHERE path = ?", (path,)).fetchone()
         if row is None:
             return None
-        return _stored_record(json.dumps({"event": "stored", "artifact": json.loads(row[0])}))
+        return _artifact_record(json.loads(row[0]))
 
     def close(self) -> None:
         self._db.close()
@@ -1341,15 +1366,15 @@ class Corpus:
                         revalidate=revalidate,
                         max_pause=max_pause,
                     )
-                    payload = asdict(item)
-                    for key in ("metadata_path", "iiif_manifest_path", "text_paths", "alto_paths", "image_paths"):
-                        payload[key] = _relative_to(root, payload[key])
+                    payload = _manifest_line(root, item)
                     payload["_manifest_version"] = _MANIFEST_VERSION
                     payload["_sdk_version"] = __version__
                     payload["_written_at"] = _now()
                     payload["run_id"] = run_id
                     payload["plan_id"] = plan_id(plan)
-                    _append_line(manifest, payload)
+                    # Nothing new was stored for a document reused whole: a power cut may
+                    # lose this line, not an artifact.
+                    _append_line(manifest, payload, sync=item.status != "skipped")
                     documents += 1
                     failed += item.status == "error"
                     yield item
@@ -1478,7 +1503,7 @@ class Corpus:
             )
             record = obtain(pagination_request)
             if record is not None:
-                pages = parse_pagination((root / record.path).read_bytes())
+                pages = _last_pagination((root / record.path).read_bytes())
                 existing = range(1, pages.image_views + 1)
                 if views == "all":
                     document_views = tuple(existing)
