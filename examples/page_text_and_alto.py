@@ -14,7 +14,9 @@ with Gallica() as gallica:
             print("Etretat at", match.hpos, match.vpos, match.width, match.height)
 
     alto = page.alto()
-    print(len(alto), "bytes of ALTO")
+    print(len(alto.words), "words, OCR of", alto.processing_date)
+    for word in alto.words[:3]:
+        print(word.text, word.confidence, word.box)
 
     info = page.iiif_info()
     print("full size:", info.width, "x", info.height)

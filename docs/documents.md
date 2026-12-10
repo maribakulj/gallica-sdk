@@ -254,11 +254,18 @@ Texte simple UTF-8 : les fins de ligne du service (`<br/>`) deviennent des sauts
 ### ALTO
 
 ```python
-alto_xml = page.alto()        # service OCR (RequestDigitalElement)
-iiif_alto = page.iiif_alto()  # ALTO publié avec le manifeste IIIF
+alto = page.alto()            # service OCR (RequestDigitalElement)
+print(alto.text())            # le texte, mots coupés réunis
+for word in alto.words:
+    print(word.text, word.confidence, word.box)
+open("f10.xml", "wb").write(alto.xml)
 ```
 
-Les deux renvoient des octets XML, sans modèle ALTO intermédiaire. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue qui n'existe pas lève `GallicaNotFoundError`.
+`page.alto()` rend un `AltoPage` : le fichier (`xml`), ses blocs, lignes et mots (`blocks`, `lines`, `words`), les dimensions et l'unité de la page, la date et le logiciel de l'océrisation (`processing_date`, `software`). `page.iiif_alto()` lit de la même façon l'ALTO publié avec le manifeste IIIF. Une déclaration `ISO-8859-1` erronée sur un contenu UTF-8 est corrigée. Une vue qui n'existe pas lève `GallicaNotFoundError`.
+
+- **Mots coupés en fin de ligne.** `text()` écrit le mot entier sur la première ligne, tel que le donne le fichier (`SUBS_CONTENT`). `text(join_hyphens=False)` rend les lignes telles qu'imprimées. Un mot dont l'autre moitié est sur une autre page reste coupé. Dans l'ALTO de la BnF, `CONTENT` contient déjà le trait d'union que l'élément `HYP` répète : il n'est écrit qu'une fois.
+- **Ordre de lecture.** Celui du fichier. Sur une page de presse, l'ordre des colonnes choisi par l'océrisation peut être faux ; les boîtes (`box`) permettent d'en reconstruire un autre.
+- **Confiance.** `confidence` (`WC`, de 0 à 1) et `mean_confidence` viennent du logiciel d'océrisation. Ce ne sont pas des taux d'exactitude, et deux logiciels ne les calculent pas de la même façon : ne comparez pas deux documents océrisés à des dates différentes sur cette base. La même réserve vaut pour `nqamoyen`, dont la BnF ne publie pas la définition.
 
 Un document sans OCR lève `GallicaNoOcrError`. `document.pagination().has_content` le dit d'avance : dans le banc documentaire de décembre 2026 (16 types de documents), il vaut `False` exactement pour ceux dont aucune vue n'a d'ALTO (images, cartes, manuscrits, partitions, microfilms, disques, imprimés non océrisés). Dans un document avec OCR, une vue sans texte (page blanche) a un ALTO valide, sans mot.
 

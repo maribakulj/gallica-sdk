@@ -31,7 +31,6 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from gallica import Gallica, GallicaError
-from gallica.formats.alto import AltoFormatError, read_alto
 from gallica.identity import IdentityEvidence, alto_identity
 
 T = TypeVar("T")
@@ -185,15 +184,8 @@ def observe_document(
 
         alto = record.run(f"alto:{view}", page.alto)
         if alto is not None:
-            try:
-                parsed = read_alto(alto)
-            except AltoFormatError as exc:
-                record.note(f"alto:{view}", issue="AltoFormatError", detail=str(exc))
-            else:
-                evidence = alto_identity(
-                    parsed.alto_id, parsed.file_name, parsed.page_id, ark, view
-                )
-                record.note(f"alto:{view}", identity=_identity(evidence), words=parsed.words)
+            evidence = alto_identity(alto.alto_id, alto.file_name, alto.page_id, ark, view)
+            record.note(f"alto:{view}", identity=_identity(evidence), words=len(alto.words))
 
         info = record.run(f"info:{view}", page.iiif_info)
         if info is not None:

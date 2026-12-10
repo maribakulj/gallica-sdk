@@ -11,9 +11,10 @@ import pytest
 from fake_alto import alto as fake_alto
 from fake_images import jpeg
 
-from gallica import Gallica, Transport
+from gallica import AltoPage, Gallica, Transport
 from gallica.corpus import JOURNAL_NAME, MANIFEST_NAME, Corpus, CorpusLockedError, _directory_lock
 from gallica.exceptions import GallicaNotFoundError, GallicaResponseError, GallicaServerError
+from gallica.formats.alto import read_alto
 from gallica.identity import IdentityEvidence, IdentityStatus
 from gallica.models import DocumentMetadata, Pagination
 from gallica.parsing import parse_oai_record, parse_pagination
@@ -61,9 +62,9 @@ class FakePage:
         text = f"Texte de la vue {self.number}"
         return self.document.serve(f"text:{self.number}", text, f"{text}<br/>".encode())
 
-    def fetch_alto(self) -> Fetched[bytes]:
+    def fetch_alto(self) -> Fetched[AltoPage]:
         content = fake_alto(self.number)
-        return self.document.serve(f"alto:{self.number}", content, content)
+        return self.document.serve(f"alto:{self.number}", read_alto(content), content)
 
     def fetch_image(self, *, width: int = 1000, fmt: str = "jpg") -> Fetched[bytes]:
         content = image_bytes(self.number, width)

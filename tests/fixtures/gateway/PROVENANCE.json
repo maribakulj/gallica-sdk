@@ -117,6 +117,15 @@
     "captured_at": "2026-12-04T23:33:40Z"
   },
   {
+    "file": "alto_hyphens.xml",
+    "url": "https://openapi.bnf.fr/texte/ocr/gallica/1.0.0/RequestDigitalElement?O=bpt6k5738219s&E=ALTO&Deb=60",
+    "status": 200,
+    "content_type": "application/xml;charset=UTF-8",
+    "size": 43360,
+    "sha256": "d285af0b8a6c60d8c1103e549d95134062603a7689665f3965f9f40e91e3bd34",
+    "captured_at": "2026-12-10T18:20:00Z"
+  },
+  {
     "file": "iiif_info.json",
     "url": "https://openapi.bnf.fr/image/iiif/gallica/1.0.0/image/v3/ark:/12148/bpt6k5738219s/f10/info.json",
     "status": 200,

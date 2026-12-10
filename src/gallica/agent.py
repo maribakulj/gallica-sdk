@@ -163,7 +163,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
         ),
     ),
     (
-        "page_alto", "Page.alto", "Return the ALTO XML of one view, as bytes.",
+        "page_alto", "Page.alto", "Return the OCR of one view: text, lines, words with their place, and the ALTO XML.",
         (_ALTO,),
         ("a mislabelled ISO-8859-1 declaration is corrected", "a document without OCR raises GallicaNoOcrError", "a view that does not exist raises GallicaNotFoundError"),
     ),
@@ -183,7 +183,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
         ("returns a Fetched; url gives the width obtained",),
     ),
     (
-        "page_iiif_alto", "Page.iiif_alto", "Return the ALTO published with the IIIF manifest, as bytes.",
+        "page_iiif_alto", "Page.iiif_alto", "Return the ALTO published with the IIIF manifest.",
         (f"{_PRESENTATION}/f{{view}}/alto.xml",), (),
     ),
     (

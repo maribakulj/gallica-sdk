@@ -60,7 +60,7 @@ def test_document_and_page_vertical_slice() -> None:
     assert doc.page_count() == 374
 
     page = doc.page(3)
-    assert page.alto() == fake_alto(3)
+    assert page.alto().xml == fake_alto(3)
     info = page.iiif_info()
     assert info.width == 10784
     assert info.height == 7200

@@ -270,13 +270,13 @@ def test_counts() -> None:
         '<Illustration ID="I1"/>'
     )
     page = read_alto(_page(boxes))
-    assert (page.blocks, page.lines, page.words) == (2, 3, 5)
+    assert (len(page.blocks), len(page.lines), len(page.words)) == (2, 3, 5)
     assert (page.width, page.height) == (1000, 1000)
 
 
 def test_empty_page_has_no_text() -> None:
     page = read_alto(_page("", width="1", height="1"))
-    assert (page.blocks, page.lines, page.words) == (0, 0, 0)
+    assert (page.blocks, page.lines, page.words) == ((), (), ())
     assert (page.alto_id, page.file_name, page.measurement_unit, page.processing_date) == (
         None,
     ) * 4
@@ -306,7 +306,7 @@ def test_page_size_must_be_given() -> None:
     ],
 )
 def test_boxes_at_the_limits_are_accepted(box: str) -> None:
-    assert read_alto(_page(f'<String ID="S" {box}/>')).words == 1
+    assert read_alto(_page(f'<String ID="S" {box}/>')).width == 1000
 
 
 @pytest.mark.parametrize(

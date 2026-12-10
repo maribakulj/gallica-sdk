@@ -1080,7 +1080,7 @@ class Corpus:
             return text.value.encode("utf-8"), text
         if request.kind == "alto":
             alto = page.fetch_alto()
-            return alto.value, alto
+            return alto.value.xml, alto
         image = page.fetch_image(width=int(str(request.parameters["width"])), fmt="jpg")
         return image.value, image
 
