@@ -35,7 +35,8 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -e '.[dev]'
+      # fakeredis: without it the tests of the Redis backend are skipped.
+      - run: python -m pip install -e '.[dev]' 'fakeredis[lua]>=2.26,<3'
       - name: Check generated documentation is current
         run: python scripts/generate_docs.py --check
       - name: Enforce deterministic non-live coverage floor
@@ -52,7 +53,8 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -e '.[dev]'
+      # Every cited test has to run: third-party validators and fakeredis included.
+      - run: python -m pip install -e '.[dev,validation]' 'fakeredis[lua]>=2.26,<3'
       - run: python scripts/planted_faults.py
 
   platform-smoke:
