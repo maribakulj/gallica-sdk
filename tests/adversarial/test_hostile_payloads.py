@@ -15,13 +15,23 @@ DEEP_JSON = b"[" * 100_000 + b"]" * 100_000
 
 
 def test_json_nested_too_deeply() -> None:
+    # Some versions of Python refuse this depth, others read it: typed error either way.
     gallica = client(respond(DEEP_JSON, "application/json"))
-    with pytest.raises(GallicaResponseError, match="not valid JSON"):
+    with pytest.raises(GallicaResponseError):
         gallica.categories("x")
-    with pytest.raises(GallicaResponseError, match="not valid JSON"):
+    with pytest.raises(GallicaResponseError):
         gallica.document(DOC).iiif_manifest()
     with pytest.raises(GallicaResponseError):
         gallica.document(DOC).page(1).iiif_info()
+
+
+def test_recursion_errors_are_value_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    def too_deep(*args: object, **kwargs: object) -> object:
+        raise RecursionError
+
+    monkeypatch.setattr("gallica.formats._json.json.loads", too_deep)
+    with pytest.raises(ValueError, match="nested too deeply"):
+        load_json(b"[]")
 
 
 @pytest.mark.parametrize("constant", [b"NaN", b"Infinity", b"-Infinity"])
