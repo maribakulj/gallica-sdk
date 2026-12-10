@@ -71,6 +71,11 @@ class GallicaAccessError(GallicaHTTPError):
     """Access to the document is restricted (HTTP 401 or 403)."""
 
 
+class GallicaNoOcrError(GallicaHTTPError):
+    """The document has no OCR, so no ALTO: the service answers HTTP 500 and the
+    pagination says ``hasContent=false``. Not an incident: asking again is useless."""
+
+
 class GallicaBlockedError(GallicaAccessError):
     """The request was intercepted by an anti-bot challenge instead of the service."""
 
@@ -104,9 +109,10 @@ class GallicaRateLimitError(GallicaHTTPError):
 class GallicaServerError(GallicaHTTPError):
     """The service failed with an HTTP 5xx status.
 
-    Only 502, 503 and 504 are transient and ``retryable``. The gateway answers a
-    missing view or an invalid query with a 500 that does not change on retry,
-    so a 500 is not ``retryable``.
+    Only 502, 503 and 504 are transient and ``retryable``. The gateway also answers
+    with a 500 an invalid query, or the ALTO of a document without OCR
+    (:class:`GallicaNoOcrError`): those do not change on retry, so a 500 is not
+    ``retryable``.
     """
 
     @property

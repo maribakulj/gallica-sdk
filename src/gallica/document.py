@@ -20,6 +20,7 @@ from .models import (
 
 if TYPE_CHECKING:
     from .client import Gallica
+    from .received import Fetched
     from .routes import PrecomputedSize
 
 
@@ -33,6 +34,18 @@ class Document:
     def metadata(self) -> DocumentMetadata:
         """Return typed Dublin Core and technical OAIRecord metadata."""
         return self._gallica._metadata(self.ark)
+
+    def fetch_metadata(self) -> Fetched[DocumentMetadata]:
+        """:meth:`metadata` with the response it comes from."""
+        return self._gallica._fetch_metadata(self.ark)
+
+    def fetch_pagination(self) -> Fetched[Pagination]:
+        """:meth:`pagination` with the response it comes from."""
+        return self._gallica._fetch_pagination(self.ark)
+
+    def fetch_iiif_manifest(self) -> Fetched[IIIFPresentationManifest]:
+        """:meth:`iiif_manifest` with the response it comes from."""
+        return self._gallica._fetch_iiif_manifest(self.ark)
 
     def pagination(self) -> Pagination:
         """Return the complete typed Pagination structure for this document."""
@@ -163,6 +176,18 @@ class Page:
     ark: str
     number: int
 
+    def fetch_text(self) -> Fetched[str]:
+        """:meth:`text` with the response it comes from and the encoding used."""
+        return self._gallica._fetch_text(self.ark, view=self.number)
+
+    def fetch_alto(self) -> Fetched[bytes]:
+        """:meth:`alto` with the response it comes from and what it identifies."""
+        return self._gallica._fetch_alto(self.ark, self.number)
+
+    def fetch_image(self, *, width: int = 1000, fmt: str = "jpg") -> Fetched[bytes]:
+        """:meth:`image` with the response it comes from; ``url`` gives the size obtained."""
+        return self._gallica._fetch_image(self.ark, self.number, width=width, fmt=fmt)
+
     def text(self) -> str:
         """Return the OCR text of this view as plain text (``""`` when it has none).
 
@@ -176,6 +201,10 @@ class Page:
 
         When the service declares ISO-8859-1 for UTF-8 content, the XML declaration
         is corrected to UTF-8; the content itself is never modified.
+
+        A document without OCR raises :class:`GallicaNoOcrError` (one more request, for
+        the pagination that says so), a view that does not exist
+        :class:`GallicaNotFoundError`.
         """
         return self._gallica._alto(self.ark, self.number)
 

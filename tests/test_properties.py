@@ -218,7 +218,7 @@ def test_identity_of_a_view_is_the_view(name: str, asked: int, served: int) -> N
     assert status is (IdentityStatus.VERIFIED if asked == served else IdentityStatus.CONTRADICTED)
     alto_status = alto_identity(None, f"{served:08d}.tif", None, name, asked).status
     assert alto_status is (
-        IdentityStatus.VERIFIED if asked == served else IdentityStatus.CONTRADICTED
+        IdentityStatus.PARTIAL if asked == served else IdentityStatus.CONTRADICTED
     )
 
 

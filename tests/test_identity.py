@@ -10,6 +10,7 @@ from fake_alto import alto
 
 from gallica import Gallica, GallicaIdentityError, Transport
 from gallica.identity import (
+    IdentityScope,
     IdentityStatus,
     alto_identity,
     ark_number,
@@ -19,10 +20,16 @@ from gallica.identity import (
     manifest_identity,
     pagination_identity,
     record_identity,
+    weakest,
 )
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "gateway"
-V, U, C = IdentityStatus.VERIFIED, IdentityStatus.UNVERIFIABLE, IdentityStatus.CONTRADICTED
+V, P, U, C = (
+    IdentityStatus.VERIFIED,
+    IdentityStatus.PARTIAL,
+    IdentityStatus.UNVERIFIABLE,
+    IdentityStatus.CONTRADICTED,
+)
 
 
 @pytest.mark.parametrize(
@@ -51,7 +58,7 @@ def test_pagination() -> None:
     assert pagination_identity("bpt6k5738219s", "bpt6k5738219s").status is V
     assert pagination_identity("bpt6k1", "bpt6k5738219s").status is C
     assert pagination_identity(None, "bpt6k5738219s").status is U
-    assert pagination_identity("NUMM-5738219", "bpt6k5738219s").status is V
+    assert pagination_identity("NUMM-5738219", "bpt6k5738219s").status is P
     assert pagination_identity("NUMM-1", "bpt6k5738219s").status is C
     assert pagination_identity("NUMM-1", "cb344551004").status is U
 
@@ -88,16 +95,17 @@ def test_issues() -> None:
 
 def test_alto_never_uses_physical_image_number() -> None:
     page = alto_identity("alto.5738219", "00000010.tif", "PAG_00000010", "bpt6k5738219s", 10)
-    assert page.status is V and len(page.signals) == 3
+    assert page.status is P and len(page.signals) == 3
+    assert page.scopes == (IdentityScope.DOCUMENT_NUMBER, IdentityScope.PART)
     assert alto_identity("alto.5738219", "00000011.tif", None, "bpt6k5738219s", 10).status is C
     assert alto_identity("alto.1", None, None, "bpt6k5738219s", 10).status is C
     assert alto_identity(None, None, None, "bpt6k5738219s", 10).status is U
     # An ARK whose numeric part cannot be read: the document part is not compared.
-    assert alto_identity("alto.1", "00000010.tif", None, "cb344551004", 10).status is V
+    assert alto_identity("alto.1", "00000010.tif", None, "cb344551004", 10).status is P
 
 
 def test_content_search() -> None:
-    assert content_search_identity(("PAG_10", "PAG_10"), 10).status is V
+    assert content_search_identity(("PAG_10", "PAG_10"), 10).scopes == (IdentityScope.PART,)
     assert content_search_identity(("PAG_10", "PAG_11"), 10).status is C
     assert content_search_identity((None,), 10).status is U
 
@@ -134,3 +142,23 @@ def test_strict_mode_refuses_what_cannot_be_verified() -> None:
 def test_strict_must_be_a_boolean() -> None:
     with pytest.raises(TypeError):
         Gallica(strict="yes")  # type: ignore[arg-type]
+
+
+def test_marks_shared_with_another_document_do_not_verify() -> None:
+    # Same number, another prefix: the ALTO cannot tell the two documents apart.
+    other = alto_identity("alto.5738219", "00000010.tif", "PAG_00000010", "btv1b5738219z", 10)
+    assert other.status is P
+    # Every view 10 of every document is PAG_00000010.
+    assert alto_identity(None, None, "PAG_00000010", "bpt6k5738219s", 10).scopes == (
+        IdentityScope.PART,
+    )
+
+
+def test_the_part_asked_must_be_named_to_verify() -> None:
+    assert issues_identity("cb344551004/date", None, "cb344551004", 1840).status is P
+    assert issues_identity("cb344551004/date", None, "cb344551004", None).status is V
+
+
+def test_weakest() -> None:
+    assert weakest((V, P)) is P and weakest((U, P, V)) is U and weakest((V, C)) is C
+    assert weakest(()) is U

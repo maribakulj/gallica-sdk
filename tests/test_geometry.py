@@ -98,7 +98,8 @@ def test_evidence_from_real_responses() -> None:
         "https://openapi.bnf.fr/presentation/iiif/gallica/1.0.0/presentation/v3/ark:/12148/"
         "bpt6k5738219s/f10/canvas#xywh=447,882,471,70"
     )
-    assert evidence.identity is IdentityStatus.VERIFIED
+    # ContentSearch names the view, never the document.
+    assert evidence.identity is IdentityStatus.PARTIAL
     assert evidence.retrieved_at.endswith("+00:00")
     assert len(seen) == 2
 

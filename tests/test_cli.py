@@ -94,7 +94,7 @@ def test_evidence_command(run: Any) -> None:
     assert code == 0
     (evidence,) = payload["data"]["evidence"]
     assert evidence["permalink"].endswith("/bpt6k5738219s/f10.item")
-    assert evidence["region"]["x"] == 447 and evidence["identity"] == "verified"
+    assert evidence["region"]["x"] == 447 and evidence["identity"] == "partial"
 
 
 def test_periodical_commands(run: Any) -> None:

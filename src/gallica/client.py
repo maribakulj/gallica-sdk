@@ -22,13 +22,15 @@ from .exceptions import (
     GallicaError,
     GallicaHTTPError,
     GallicaIdentityError,
+    GallicaNoOcrError,
     GallicaResponseError,
+    GallicaServerError,
 )
 from .formats._json import load_json
 from .formats.alto import AltoFormatError, AltoPage, read_alto
 from .formats.iiif import IIIFCanvas, IIIFFormatError, Rights, read_canvas, read_rights
 from .formats.image import IIIF_FORMATS, ImageFormat, ImageFormatError, read_image_header
-from .formats.text import TextFormatError, decode_text
+from .formats.text import DecodedText, TextFormatError, decode_text
 from .formats.toc import TeiToc, TocFormatError, read_tei_toc
 from .geometry import (
     CoordinateSpace,
@@ -47,6 +49,7 @@ from .identity import (
     pagination_identity,
     record_identity,
     toc_identity,
+    weakest,
 )
 from .models import (
     Categories,
@@ -70,6 +73,7 @@ from .parsing import (
 )
 from .periodical import Periodical
 from .quotas import IIIF_MAX_SIDE
+from .received import Fetched, fetched, now
 from .routes import GATEWAY_URL, PRECOMPUTED_SIZES, PrecomputedSize, Routes, permalink
 from .search import SearchWalk
 from .transport import Transport
@@ -207,15 +211,14 @@ def _validate_image(
     return content
 
 
-def _validate_text(response: httpx.Response) -> str:
-    """Return plain text; an empty body means the view has no OCR text."""
+def _validate_text(response: httpx.Response) -> DecodedText | None:
+    """Decode a plain text body; ``None`` when it is empty (no OCR text)."""
     if not response.content:
-        return ""
+        return None
     try:
-        decoded = decode_text(response.content, response.headers.get("Content-Type"))
+        return decode_text(response.content, response.headers.get("Content-Type"))
     except TextFormatError as exc:
         raise GallicaResponseError(f"plain OCR text request did not return text: {exc}") from exc
-    return plain_text(decoded.text)
 
 
 def _looks_like_tei(content: bytes) -> bool:
@@ -491,8 +494,8 @@ class Gallica:
         if transport is not None and application is not None:
             raise ValueError("pass application to the Transport you give, not to Gallica")
         self._routes = Routes(base_url)
-        #: In strict mode, a response that does not say which resource it describes
-        #: is refused (:class:`~gallica.GallicaIdentityError`).
+        #: In strict mode, a response that should say which resource it describes and
+        #: does not is refused (:class:`~gallica.GallicaIdentityError`).
         self.strict = strict
         self._transport = transport or Transport(application=application)
         self._issues_cache: dict[tuple[str, int], tuple[tuple[date, str], ...]] = {}
@@ -607,7 +610,6 @@ class Gallica:
             collapsing=collapsing,
             limit=limit,
             page_size=page_size,
-            strict=self.strict,
             start_record=start_record,
         )
 
@@ -616,26 +618,42 @@ class Gallica:
         return f"ark:/12148/{normalize_ark(ark)}"
 
     def _metadata(self, ark: str) -> DocumentMetadata:
+        return self._fetch_metadata(ark).value
+
+    def _fetch_metadata(self, ark: str) -> Fetched[DocumentMetadata]:
         normalized = normalize_ark(ark)
         response = self._transport.get(
             self._routes.oai_record, params={"ark": self._ark_param(normalized)}, bucket="document"
         )
+        at = now()
         metadata = parse_oai_record(response.content, ark=normalized)
         evidence = record_identity(
             oai_header_identifier(response.content), metadata.record.gallica_arks, normalized
         )
-        return replace(metadata, identity=self._accept(evidence, f"OAIRecord of {normalized}"))
+        metadata = replace(metadata, identity=self._accept(evidence, f"OAIRecord of {normalized}"))
+        return fetched(
+            metadata, response, at=at, identity=metadata.identity, transformation="oai-record"
+        )
 
     def _pagination(self, ark: str) -> Pagination:
+        return self._fetch_pagination(ark).value
+
+    def _fetch_pagination(self, ark: str) -> Fetched[Pagination]:
         response = self._transport.get(
             self._routes.pagination, params={"ark": self._ark_param(ark)}, bucket="document"
         )
+        at = now()
         if _looks_like_html(response.content):
             raise GallicaResponseError("Pagination returned HTML instead of XML")
         pagination = parse_pagination(response.content)
         normalized = normalize_ark(ark)
         evidence = pagination_identity(pagination.digital_id, normalized)
-        return replace(pagination, identity=self._accept(evidence, f"Pagination of {normalized}"))
+        pagination = replace(
+            pagination, identity=self._accept(evidence, f"Pagination of {normalized}")
+        )
+        return fetched(
+            pagination, response, at=at, identity=pagination.identity, transformation="pagination"
+        )
 
     def _page_count(self, ark: str) -> int:
         return self._pagination(ark).image_views
@@ -652,16 +670,26 @@ class Gallica:
         return replace(document, identity=self._accept(evidence, f"Toc of {normalized}"))
 
     def _iiif_manifest(self, ark: str) -> IIIFPresentationManifest:
+        return self._fetch_iiif_manifest(ark).value
+
+    def _fetch_iiif_manifest(self, ark: str) -> Fetched[IIIFPresentationManifest]:
         response = self._transport.get(
             f"{self._routes.iiif_presentation(normalize_ark(ark))}/manifest.json",
             bucket="iiif_manifest",
         )
+        at = now()
         manifest = _validate_iiif_manifest(response)
         normalized = normalize_ark(ark)
         evidence = manifest_identity(manifest.identifier, _canvas_ids(manifest), normalized)
-        return replace(manifest, identity=self._accept(evidence, f"manifest of {normalized}"))
+        manifest = replace(manifest, identity=self._accept(evidence, f"manifest of {normalized}"))
+        return fetched(
+            manifest, response, at=at, identity=manifest.identity, transformation="iiif-manifest"
+        )
 
     def _text(self, ark: str, *, view: int | None = None) -> str:
+        return self._fetch_text(ark, view=view).value
+
+    def _fetch_text(self, ark: str, *, view: int | None = None) -> Fetched[str]:
         normalized = normalize_ark(ark)
         if view is None:
             url = self._routes.text_document(normalized)
@@ -671,7 +699,19 @@ class Gallica:
                 raise ValueError("view must be >= 1")
             url = self._routes.text_view(normalized, view)
             bucket = "text_view"
-        return _validate_text(self._transport.get(url, bucket=bucket))
+        response = self._transport.get(url, bucket=bucket)
+        at = now()
+        decoded = _validate_text(response)
+        if decoded is None:
+            return fetched("", response, at=at)
+        return fetched(
+            plain_text(decoded.text),
+            response,
+            at=at,
+            transformation="plain-text",
+            encoding=decoded.encoding,
+            encoding_declared=decoded.declared,
+        )
 
     def _content_search(
         self,
@@ -694,21 +734,44 @@ class Gallica:
         response = self._transport.get(url, params=params, bucket="document")
         results = parse_content_search(response.content, fallback_query=query)
         _check_content_search_geometry(results)
-        if page is None:
-            return results
+        if page is None or not results.items:
+            return results  # nothing found: nothing to identify
         evidence = content_search_identity(tuple(item.page_id for item in results.items), page)
         what = f"ContentSearch of {normalize_ark(ark)} view {page}"
         return replace(results, identity=self._accept(evidence, what))
 
     def _alto(self, ark: str, view: int) -> bytes:
+        return self._fetch_alto(ark, view).value
+
+    def _fetch_alto(self, ark: str, view: int) -> Fetched[bytes]:
         if view < 1:
             raise ValueError("view must be >= 1")
-        response = self._transport.get(
-            self._routes.alto,
-            params={"O": normalize_ark(ark), "E": "ALTO", "Deb": str(view)},
-            bucket="alto",
-        )
-        return self._checked_alto(response, normalize_ark(ark), view)
+        ark = normalize_ark(ark)
+        try:
+            response = self._transport.get(
+                self._routes.alto,
+                params={"O": ark, "E": "ALTO", "Deb": str(view)},
+                bucket="alto",
+            )
+        except GallicaServerError as exc:
+            # HTTP 500 is also how the service says that a document has no OCR
+            # (observed, December 2026): the pagination tells the two apart.
+            if exc.status_code == 500 and self._has_no_ocr(ark):
+                raise GallicaNoOcrError(
+                    f"{ark} has no OCR (Pagination: hasContent=false)",
+                    status_code=500,
+                    url=exc.url,
+                    reference=exc.reference,
+                    detail=exc.detail,
+                ) from exc
+            raise
+        return self._checked_alto(response, ark, view)
+
+    def _has_no_ocr(self, ark: str) -> bool:
+        try:
+            return self._pagination(ark).has_content is False
+        except GallicaError:
+            return False
 
     def _iiif_alto(self, ark: str, view: int) -> bytes:
         if view < 1:
@@ -717,13 +780,19 @@ class Gallica:
             f"{self._routes.iiif_presentation(normalize_ark(ark))}/f{view}/alto.xml",
             bucket="iiif_alto",
         )
-        return self._checked_alto(response, normalize_ark(ark), view)
+        return self._checked_alto(response, normalize_ark(ark), view).value
 
-    def _checked_alto(self, response: httpx.Response, ark: str, view: int) -> bytes:
+    def _checked_alto(self, response: httpx.Response, ark: str, view: int) -> Fetched[bytes]:
+        at = now()
         content, page = _validate_alto(response)
         evidence = alto_identity(page.alto_id, page.file_name, page.page_id, ark, view)
-        self._accept(evidence, f"ALTO of {ark} view {view}")
-        return content
+        return fetched(
+            content,
+            response,
+            at=at,
+            identity=self._accept(evidence, f"ALTO of {ark} view {view}"),
+            transformation=None if content == response.content else "xml-declaration-utf-8",
+        )
 
     def _issues_root(self, ark: str, year: int | None) -> ET.Element:
         params = {"ark": f"{self._ark_param(ark)}/date"}
@@ -827,15 +896,9 @@ class Gallica:
         if info.width is None or info.height is None:
             raise GallicaResponseError(f"info.json of view {view} gives no image size")
         image = CoordinateSpace(info.width, info.height)
-        statuses = {
-            evidence.status
+        status = weakest(
+            IdentityStatus.UNVERIFIABLE if evidence is None else evidence.status
             for evidence in (results.identity, info.identity)
-            if evidence is not None
-        }
-        status = (
-            IdentityStatus.VERIFIED
-            if statuses == {IdentityStatus.VERIFIED}
-            else IdentityStatus.UNVERIFIABLE
         )
         retrieved_at = datetime.now(UTC).isoformat(timespec="seconds")
         found: list[Evidence] = []
@@ -884,14 +947,12 @@ class Gallica:
             )
         return evidence
 
-    def _image(
-        self,
-        ark: str,
-        view: int,
-        *,
-        width: int = 1000,
-        fmt: str = "jpg",
-    ) -> bytes:
+    def _image(self, ark: str, view: int, *, width: int = 1000, fmt: str = "jpg") -> bytes:
+        return self._fetch_image(ark, view, width=width, fmt=fmt).value
+
+    def _fetch_image(
+        self, ark: str, view: int, *, width: int = 1000, fmt: str = "jpg"
+    ) -> Fetched[bytes]:
         view = check_int("view", view)
         width = check_int("width", width)
         if not isinstance(fmt, str):
@@ -911,12 +972,14 @@ class Gallica:
                 raise
             width = native
             response = self._transport.get(f"{base}/{width},/0/default.{fmt}", bucket="iiif_image")
-        return _validate_image(
+        at = now()
+        content = _validate_image(
             response,
             service="IIIF image",
             expected_format=IIIF_FORMATS[fmt],
             requested_width=width,
         )
+        return fetched(content, response, at=at)
 
     def _precomputed_image(self, ark: str, view: int, size: PrecomputedSize) -> bytes:
         if view < 1:

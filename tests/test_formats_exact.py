@@ -244,7 +244,7 @@ def test_decoding_order() -> None:
     utf8 = decode_text("é".encode(), None)
     assert (utf8.text, utf8.encoding, utf8.declared) == ("é", "utf-8", False)
     cp = decode_text(b"\x80 \xe9", None)
-    assert (cp.text, cp.encoding) == ("€ é", "cp1252")
+    assert (cp.text, cp.encoding) == ("€ é", "windows-1252")
     latin = decode_text(b"\x81\xe9", None)
     assert (latin.text, latin.encoding) == ("\x81é", "iso-8859-1")
     declared = decode_text(b"\xe9", "text/plain; charset=iso-8859-1")
@@ -426,7 +426,7 @@ def test_issues_signals() -> None:
 
 
 def test_alto_file_name_extension_case() -> None:
-    assert alto_identity(None, "00000010.TIF", None, "bpt6k5738219s", 10).status is V
+    assert alto_identity(None, "00000010.TIF", None, "bpt6k5738219s", 10).status is IdentityStatus.PARTIAL
     assert alto_identity(None, "00000010.jp2", None, "bpt6k5738219s", 11).status is C
     assert alto_identity(None, "page10.tif", None, "bpt6k5738219s", 10).status is U
 

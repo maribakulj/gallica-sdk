@@ -58,10 +58,10 @@ def test_unknown_sizes_do_not_refuse_the_document(gallica: Gallica) -> None:
 def test_padded_tei_id_is_the_same_document(gallica: Gallica) -> None:
     toc = gallica.document(SOUND).toc()
     assert toc.format == "tei"
-    assert toc.identity is not None and toc.identity.status is IdentityStatus.VERIFIED
-    assert toc_identity("0127780", (), SOUND).status is IdentityStatus.VERIFIED
+    assert toc.identity is not None and toc.identity.status is IdentityStatus.PARTIAL
+    assert toc_identity("0127780", (), SOUND).status is IdentityStatus.PARTIAL
     assert toc_identity("0127781", (), SOUND).status is IdentityStatus.CONTRADICTED
-    assert toc_identity(None, ("0127780",), SOUND).status is IdentityStatus.VERIFIED
+    assert toc_identity(None, ("0127780",), SOUND).status is IdentityStatus.PARTIAL
 
 
 def _pagination(structure: str, pages: str) -> str:

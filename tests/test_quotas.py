@@ -100,7 +100,10 @@ class RecordingTransport:
 
 
 def _xml(body: bytes, content_type: str = "application/xml") -> httpx.Response:
-    return httpx.Response(200, content=body, headers={"content-type": content_type})
+    request = httpx.Request("GET", "https://openapi.bnf.fr/")
+    return httpx.Response(
+        200, content=body, headers={"content-type": content_type}, request=request
+    )
 
 
 def test_iiif_presentation_resources_use_their_own_envelopes() -> None:

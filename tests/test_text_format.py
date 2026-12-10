@@ -27,7 +27,7 @@ def test_declared_charset_is_applied_strictly() -> None:
 
 
 def test_undeclared_text_falls_back_to_windows_1252_then_latin1() -> None:
-    assert decode_text("œuvre — Été".encode("cp1252"), None).encoding == "cp1252"
+    assert decode_text("œuvre — Été".encode("windows-1252"), None).encoding == "windows-1252"
     assert decode_text(b"\x81", None).encoding == "iso-8859-1"
 
 

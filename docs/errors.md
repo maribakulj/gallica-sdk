@@ -9,6 +9,7 @@ GallicaError                        base de toutes les erreurs du SDK
 ├── GallicaConnectionError          service injoignable (DNS, TLS, coupure, délai)   retryable
 ├── GallicaHTTPError                statut HTTP d'erreur : status_code, url, reference, detail
 │   ├── GallicaNotFoundError        404 : document ou ressource inexistants (vue inexistante : voir le tableau)
+│   ├── GallicaNoOcrError           document sans OCR, donc sans ALTO
 │   ├── GallicaGoneError            410 : document retiré de la consultation en ligne
 │   ├── GallicaAccessError          401 ou 403 : accès restreint
 │   │   └── GallicaBlockedError     page de blocage anti-robot au lieu du service
@@ -53,7 +54,9 @@ with Gallica() as gallica:
 | argument du mauvais type (vue, largeur, nombre de résultats non entiers, requête qui n'est pas une chaîne, date qui n'est pas une `date`) | `TypeError` avant toute requête |
 | valeur hors limites (vue ou largeur inférieure à 1, `maximum_records` hors de 1 à 50, requête vide) | `ValueError` avant toute requête |
 | requête CQL invalide | `GallicaQueryError`, ou `GallicaServerError` (500) selon la réponse de la passerelle |
-| vue sans ALTO, ou vue qui n'existe pas, avec `Page.alto()` | `GallicaServerError` (500, non `retryable`) : le service ne distingue pas les deux cas ; vérifiez le numéro avec `page_count()` |
+| `Page.alto()` sur un document sans OCR | `GallicaNoOcrError`. Le service répond par un 500 générique ; le SDK lit alors la pagination (une requête de plus), dont `hasContent` vaut `false` |
+| `Page.alto()` sur une vue qui n'existe pas | `GallicaNotFoundError` |
+| `Page.alto()`, autre réponse 500 | `GallicaServerError` : panne du service |
 | vue sans texte | pas d'erreur : `Page.text()` renvoie `""` |
 | vue qui n'existe pas, avec `Page.text()` | `""` aussi : le service ne distingue pas ce cas ; vérifiez avec `page_count()` (`Corpus` le fait) |
 | document à accès restreint | `GallicaAccessError` |
