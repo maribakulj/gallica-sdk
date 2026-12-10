@@ -477,17 +477,40 @@
         "artifacts": {
           "type": "integer"
         },
+        "complete": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "missing": {
+          "type": "integer"
+        },
         "path": {
           "type": "string"
         },
         "payload_bytes": {
+          "type": "integer"
+        },
+        "without_rights_statement": {
           "type": "integer"
         }
       },
       "required": [
         "path",
         "artifacts",
-        "payload_bytes"
+        "payload_bytes",
+        "complete",
+        "failed",
+        "missing",
+        "without_rights_statement"
       ],
       "type": "object"
     },
