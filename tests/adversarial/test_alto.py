@@ -32,8 +32,11 @@ def test_unknown_namespace_is_rejected() -> None:
         client(respond(body, "text/xml")).document(DOC).page(VIEW).alto()
 
 
-def test_alto_of_another_view_is_rejected() -> None:
-    body = ALTO.replace(b"00000010.tif", b"00000011.tif").replace(b"PAG_00000010", b"PAG_00000011")
+@pytest.mark.parametrize("name", [b"00000010.tif", b"PAG_00000010"])
+def test_alto_of_another_view_is_rejected(name: bytes) -> None:
+    """Either name of the view is enough to refuse the page."""
+    assert name in ALTO
+    body = ALTO.replace(name, name.replace(b"10", b"11"))
     with pytest.raises(GallicaResponseError):
         client(respond(body, "text/xml")).document(DOC).page(VIEW).alto()
 

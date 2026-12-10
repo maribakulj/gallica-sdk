@@ -73,4 +73,4 @@ def test_sound_only_document_is_accepted() -> None:
         b"</structure><pages/></livre>"
     )
     pagination = client(respond(body, "text/xml")).document(DOC).pagination()
-    assert pagination.audio_views == 2
+    assert pagination.audio_views == 2 and pagination.anomalies == ()

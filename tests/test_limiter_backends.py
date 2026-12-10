@@ -190,12 +190,12 @@ def test_byte_budget_waits_for_the_window(name: str) -> None:
     _with_backend(name, check)
 
 
-SIZES = st.lists(st.integers(1, 5_000_000), min_size=1, max_size=40)
+SIZES = st.lists(st.integers(1_000_000, 5_000_000), min_size=1, max_size=40)
 
 
 @pytest.mark.parametrize("name", sorted(BACKENDS))
 @settings(max_examples=60, deadline=None)
-@given(sizes=SIZES, threads=st.integers(1, 6), duration=st.floats(0.1, 20))
+@given(sizes=SIZES, threads=st.integers(1, 12), duration=st.floats(0.1, 20))
 def test_transfers_under_way_count_against_the_byte_budget(
     name: str, sizes: list[int], threads: int, duration: float
 ) -> None:

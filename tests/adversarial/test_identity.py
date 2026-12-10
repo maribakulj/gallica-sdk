@@ -24,11 +24,14 @@ PERIODICAL = "cb344551004"
 
 
 def test_control_real_record_pagination_info_manifest_issues_are_accepted() -> None:
-    assert client(respond(OAI, "text/xml")).document(DOC).metadata().ark == DOC
-    assert client(respond(PAGINATION, "text/xml")).document(DOC).pagination().digital_id == DOC
-    assert client(respond(INFO, "application/json")).document(DOC).page(VIEW).iiif_info().width
+    notice = client(respond(OAI, "text/xml")).document(DOC).metadata()
+    pagination = client(respond(PAGINATION, "text/xml")).document(DOC).pagination()
+    info = client(respond(INFO, "application/json")).document(DOC).page(VIEW).iiif_info()
+    assert notice.ark == pagination.digital_id == DOC
     manifest = client(respond(MANIFEST, "application/json")).document(MANIFEST_DOC).iiif_manifest()
     assert manifest.canvas_count == 36
+    for answer in (notice, pagination, info, manifest):
+        assert answer.identity is not None and answer.identity.verified
     assert client(respond(ISSUES, "text/xml")).periodical(PERIODICAL).issues(1840)
 
 
