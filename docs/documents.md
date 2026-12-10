@@ -11,6 +11,17 @@ with Gallica() as gallica:
 
 `gallica.document()` normalise l'ARK (forme nue, `ark:/12148/...` ou URL) et ne fait aucune requête. Un ARK mal formé lève `ValueError`.
 
+## Vocabulaire
+
+| Mot | Sens dans le SDK |
+|---|---|
+| vue | une image du document, `f10` dans un lien Gallica. `Page` et `document.page(10)` désignent une **vue** : le nom suit l'usage des programmes (« page d'un document numérisé »), pas celui des catalogueurs |
+| page, folio | ce qui est imprimé ou écrit sur l'objet : `pagination().pages[…].number`, et `views_of("12r")` dans l'autre sens |
+| `page_count()` | le nombre de vues qui ont une image, reliure comprise ; pas un nombre de pages imprimées |
+| `verified` | la réponse nomme l'ARK demandé (et la vue). Cela ne dit rien de la qualité de l'OCR ou de la notice |
+| `complete` (recherche) | autant de notices reçues que le service en a annoncé ; il peut en oublier sans le dire |
+| `complete` (corpus) | tout ce que le plan demandait est stocké, ou connu comme inexistant |
+
 ## Garder tout un lien Gallica : ResourceRef
 
 `gallica.document()` ne garde que le nom de l'ARK. Pour conserver ce que dit un lien (vue `f10`, plage `f1n10`, format `.item` ou `.texteBrut`, termes cherchés `.item.r=Etretat`, dates d'un périodique `/date1840`, paramètres), utilisez `ResourceRef` : la lecture est sans perte et `permalink()` rend le lien, en `https`.
@@ -149,14 +160,13 @@ La table d'un disque est lue de la même façon : une entrée par étiquette et 
 
 ```python
 manifest = document.iiif_manifest()
-print(manifest.version)        # "3" pour la passerelle
 print(manifest.identifier)
 print(manifest.canvas_count)   # nombre de vues décrites
 ```
 
-Le manifeste vient du service IIIF Presentation 3 de la passerelle. `manifest.version` est lu dans le `@context` et la structure du document (`"2"`, `"3"` ou `"unknown"`) ; un manifeste qui mélange les marqueurs des deux versions est rejeté avec `GallicaResponseError`. Le SDK ne convertit pas d'une version à l'autre : le JSON d'origine est dans `manifest.raw_json`.
+Le manifeste vient du service IIIF Presentation 3 de la passerelle ; toute autre version est refusée (`GallicaResponseError`). Le JSON d'origine est dans `manifest.raw_json`.
 
-Pour un manifeste v3, `manifest.canvases` décrit chaque vue : `view` (lu dans l'id `…/f<n>/canvas`), `label`, `width`, `height` (ou `duration` pour une vue sonore) et `image_service`, le service IIIF Image de l'image peinte. Les canvas doivent être les vues 1, 2, 3… dans l'ordre, avec un id et une taille positive.
+`manifest.canvases` décrit chaque vue : `view` (lu dans l'id `…/f<n>/canvas`), `label`, `width`, `height` (ou `duration` pour une vue sonore) et `image_service`, le service IIIF Image de l'image peinte. Les canvas doivent être les vues 1, 2, 3… dans l'ordre, avec un id et une taille positive.
 
 ### Droits et mention de source
 
@@ -284,17 +294,17 @@ open("f10.xml", "wb").write(alto.xml)
 - **Ordre de lecture.** Celui du fichier. Sur une page de presse, l'ordre des colonnes choisi par l'océrisation peut être faux ; les boîtes (`box`) permettent d'en reconstruire un autre.
 - **Confiance.** `confidence` (`WC`, de 0 à 1) et `mean_confidence` viennent du logiciel d'océrisation. Ce ne sont pas des taux d'exactitude, et deux logiciels ne les calculent pas de la même façon : ne comparez pas deux documents océrisés à des dates différentes sur cette base. La même réserve vaut pour `nqamoyen`, dont la BnF ne publie pas la définition.
 
-Un document sans OCR lève `GallicaNoOcrError`. `document.pagination().has_content` le dit d'avance : dans le banc documentaire de décembre 2026 (16 types de documents), il vaut `False` exactement pour ceux dont aucune vue n'a d'ALTO (images, cartes, manuscrits, partitions, microfilms, disques, imprimés non océrisés). Dans un document avec OCR, une vue sans texte (page blanche) a un ALTO valide, sans mot.
+Un document sans OCR lève `GallicaNoOcrError`. `document.pagination().has_content` l'annonce presque toujours : dans le banc documentaire de décembre 2026, il vaut `False` pour tous les documents sans ALTO (images, cartes, manuscrits, partitions, disques, microfilms et imprimés non océrisés), mais aussi pour un document dont l'ALTO est servi (`bpt6k426164t`). Un `False` ne prouve donc pas l'absence d'OCR ; demandez l'ALTO d'une vue pour en être sûr. Pour certains documents (enregistrements sonores, presse sous conditions d'utilisation particulières), la passerelle refuse l'ALTO : `GallicaAccessError` (403), parfois pour certaines vues seulement. Dans un document avec OCR, une vue sans texte (page blanche) a un ALTO valide, sans mot.
 
 ### IIIF info.json
 
 ```python
 info = page.iiif_info()
 print(info.width, info.height)  # dimensions de l'image en pleine résolution
-print(info.version, info.identifier, info.profiles)
+print(info.identifier, info.profile)   # profile : niveau de conformité IIIF ("level2")
 ```
 
-Le JSON d'origine est dans `info.raw_json`. Si les marqueurs de version (`@context`, `profile`) se contredisent, la réponse est rejetée.
+La réponse doit se déclarer IIIF Image 3 (`@context`). Le JSON d'origine est dans `info.raw_json`.
 
 ### Image IIIF
 

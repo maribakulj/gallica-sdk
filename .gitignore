@@ -9,6 +9,7 @@ dist/
 .mypy_cache/
 .ruff_cache/
 .coverage
+.coverage.*
 coverage.xml
 coverage.json
 htmlcov/

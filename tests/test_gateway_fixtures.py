@@ -163,7 +163,7 @@ def test_iiif_alto_keeps_genuine_latin1(gallica: Gallica) -> None:
 def test_iiif_image_info(gallica: Gallica) -> None:
     info = gallica.document(DOC).page(10).iiif_info()
 
-    assert info.version == "3"
+    assert info.profile == "level2"
     assert info.width > 0 and info.height > 0
     assert info.identifier and info.identifier.endswith(f"{DOC}/f10")
 
@@ -178,7 +178,6 @@ def test_iiif_image(gallica: Gallica, replay: Replay) -> None:
 def test_iiif_manifest(gallica: Gallica) -> None:
     manifest = gallica.document(IMAGES_DOC).iiif_manifest()
 
-    assert manifest.version == "3"
     assert manifest.canvas_count and manifest.canvas_count > 0
     assert manifest.identifier and IMAGES_DOC in manifest.identifier
 

@@ -204,7 +204,8 @@ def test_iiif_info_rejects_invalid_json_and_non_object_payloads() -> None:
 
 
 def test_iiif_info_requires_dimensions() -> None:
-    payload = json.dumps({"width": 1000}).encode()
+    context = "http://iiif.io/api/image/3/context.json"
+    payload = json.dumps({"@context": context, "id": "https://x", "width": 1000}).encode()
     gallica = Gallica(transport=StaticTransport(_response(payload, content_type="application/json")))  # type: ignore[arg-type]
     with pytest.raises(GallicaResponseError, match="width/height"):
         gallica.document("bpt6k1").page(1).iiif_info()

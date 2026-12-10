@@ -1,47 +1,49 @@
-ark,stratum,title,source,query
-bpt6k5738219s,monographie-ocr,,manuel,
-bpt6k6547512m,monographie-ocr,"M. d'Alais, curé de Paray-le-Monial, sa vie et ses derniers moments : nécrologie / par M. F. Cucherat,...",sru,"dc.type all ""monographie"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890"""
-bpt6k6255634g,monographie-ocr,Étude géologique de la Serrania de Ronda / par MM. Michel Lévy et Bergeron ; Mission d'Andalousie,sru,"dc.type all ""monographie"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890"""
-bpt6k57889489,monographie-ocr,"Étude juridique. Historique d'une erreur judiciaire : la partie civile et les frais criminels, par Gustave Chrétien...",sru,"dc.type all ""monographie"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890"""
-bpt6k850287v,monographie-sans-ocr,Traduction de la lettre de M. l'evêque de S. Pons a nôtre S. Pere le pape Clement XI.,sru,"dc.type all ""monographie"" and gallicapublication_date>=""1700"" and gallicapublication_date<""1720"""
-bpt6k840111m,monographie-sans-ocr,"Relacion individual de la toma de la ciudad y castillo de Caller, y de todo el reyno de Cerdeña, con las capitulaciones ",sru,"dc.type all ""monographie"" and gallicapublication_date>=""1700"" and gallicapublication_date<""1720"""
-btv1b10883060v,monographie-microfilm,"La protection des auteurs photographes en matière de reproduction photographique / Marguerite-Marie Barbou Des Places, M",sru,"dc.type all ""monographie"" and gallica all ""microfilm"""
-bpt6k59323n,monographie-microfilm,[Compilatio Decretalium Gregorii IX cum glossa Bernardi Bottoni. Edita a Francisco de Monelia],sru,"dc.type all ""monographie"" and gallica all ""microfilm"""
-bpt6k6361334q,presse-fascicule,Mémoires de l'Académie de médecine (Paris),sru,"dc.type all ""fascicule"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890"""
-bpt6k57499955,presse-fascicule,Revue de l'enseignement secondaire et de l'enseignement supérieur,sru,"dc.type all ""fascicule"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890"""
-bpt6k6430075q,presse-fascicule,Bulletin de correspondance hellénique,sru,"dc.type all ""fascicule"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890"""
-bpt6k223162t,presse-grand-format,Le Temps (Paris. 1861),sru,"dc.type all ""fascicule"" and dc.title all ""Le Temps"""
-bpt6k9481959,presse-grand-format,Le Bon temps,sru,"dc.type all ""fascicule"" and dc.title all ""Le Temps"""
-bpt6k6373217r,presse-grand-format,Affaires du temps,sru,"dc.type all ""fascicule"" and dc.title all ""Le Temps"""
-btv1b53150051j,manuscrit-codex,"[Lettre de Gaetano Donizetti à Monsieur Dolci, 1837] (manuscrit autographe)",sru,"dc.type all ""manuscrit"""
-btv1b530777388,manuscrit-codex,"[Lettre de Adolphe Adam à un collaborateur, (sans date)] (manuscrit autographe)",sru,"dc.type all ""manuscrit"""
-btv1b53021474c,manuscrit-codex,"[Lettre de Jules Massenet à Marie Trélat, Paris, 19 mai 1888] (manuscrit autographe)",sru,"dc.type all ""manuscrit"""
-btv1b53155425b,manuscrit-rouleau,"Fonds d'archives Jaffrennou, Michel. 2007 : Desert blues. Séquencier [rouleau]",sru,"dc.type all ""manuscrit"" and gallica all ""rouleau"""
-btv1b108480320,image-photographie,[Album de portraits-cartes de visite autour de la famille Simon],sru,"dc.type all ""image"" and gallica all ""photographie"""
-btv1b10551268r,image-photographie,Fabrique de cartes à jouer au XVIIme siècle. Photographie d'une gouache du musée Carnavalet : [photographie positive],sru,"dc.type all ""image"" and gallica all ""photographie"""
-btv1b53109372h,image-photographie,Marengo [tableau] par Sigriste : [photographie de presse] / [Agence Rol],sru,"dc.type all ""image"" and gallica all ""photographie"""
-btv1b8427279v,image-estampe,,manuel,
-btv1b55002296j,image-estampe,Tombeaux des Zamet. 2.e Projet. Aux Célestins de Paris : [estampe],sru,"dc.type all ""image"" and gallica all ""estampe"""
-btv1b8414623n,image-estampe,"Vue du Pont de la Grève, au coin de l'île S.t Louis : [estampe]",sru,"dc.type all ""image"" and gallica all ""estampe"""
-btv1b106637879,image-album,Album théâtral,sru,"dc.type all ""image"" and dc.title all ""album"""
-btv1b531461380,image-album,"Album Ziesenis. ,",sru,"dc.type all ""image"" and dc.title all ""album"""
-btv1b8432521d,image-album,Album chinois,sru,"dc.type all ""image"" and dc.title all ""album"""
-btv1b101007676,carte,3 Üsküdar : Selimiye- Ihsaniye- Nuh-Kuyu : Index Général / Jacq. Pervititch,sru,"dc.type all ""carte"""
-btv1b10100836w,carte,Şile,sru,"dc.type all ""carte"""
-btv1b10100851g,carte,Istanbul,sru,"dc.type all ""carte"""
-btv1b52506613f,partition,Différents morceaux // d'harmonie contrepoint // canons et fugue (manuscrit en partie autographe),sru,"dc.type all ""partition"""
-btv1b9064116d,partition,"Racolta dell'harmonia, collezione ottava del Magazino musicale. Sei quartetti per flauto, violino, alto viola e violonce",sru,"dc.type all ""partition"""
-btv1b9082930c,partition,Ariette du Tableau parlant,sru,"dc.type all ""partition"""
-bpt6k127780h,sonore,"[Archives de la Parole]. , Bidil / David Ipoâtov, chant. Savti Čala / Kori Nadž Midin, chant ; s akk. dejrâ",sru,"dc.type all ""sonore"""
-bpt6k1080651r,sonore,"Néron. Queste ad un lido... : Acte I ; Néron. Ecco la Dea si china / Boito, comp ; Aureliano Pertile, T [acc orch]",sru,"dc.type all ""sonore"""
-bpt6k1276149,sonore,"[Archives de la Parole]. , Bezbiletnyi passažir ; Učitel i učenik : evrejskij rasskaz / Vladimir Henkin, voix",sru,"dc.type all ""sonore"""
-bpt6k5340265v,partenaire,"(Torah, Nebhiim, Ketubhim) = Biblia Hebraica accuratissima, notis hebraicis et lemmatibus latinis illustrata a Johanne L",sru,"dc.type all ""monographie"" and dc.source all ""municipale"""
-bpt6k5340638b,partenaire,"Biblia Sacra polyglotta, complectentia textus originales, hebraicum cum Pentateucho samaritano, chaldaicum, graecum... c",sru,"dc.type all ""monographie"" and dc.source all ""municipale"""
-bpt6k5340637x,partenaire,"Biblia Sacra polyglotta, complectentia textus originales, hebraicum cum Pentateucho samaritano, chaldaicum, graecum... c",sru,"dc.type all ""monographie"" and dc.source all ""municipale"""
-bpt6k906190w,multivolume,@. Tome 3,sru,"dc.type all ""monographie"" and dc.title all ""tome"""
-bpt6k87120325,multivolume,Oeuvres de Racine. Tome premier. [Tome second.]. Tome 2,sru,"dc.type all ""monographie"" and dc.title all ""tome"""
-bpt6k5849430b,multivolume,Oeuvres de Gresset. Tome premier [- tome second.]. Tome 2,sru,"dc.type all ""monographie"" and dc.title all ""tome"""
-bpt6k5738219s,table-des-matieres,,manuel,
-bpt6k106869s,planches,"Les ruines de Pompéi. Partie 3 / par F. Mazois,... ; continué par M. Gau,...",sru,"dc.type all ""monographie"" and gallica all ""planches"""
-bpt6k86629f,planches,"Paris : monuments élevés par la ville, 1850-1880. Volume 3 / ouvrage publié... par Félix Narjoux,...",sru,"dc.type all ""monographie"" and gallica all ""planches"""
-bpt6k99999999j,ark-inconnu,,manuel,
+ark,stratum,title,source,query,drawn
+bpt6k5738219s,monographie-ocr,,manuel,,
+bpt6k5469392p,monographie-ocr,La pieuvre moderne ou L'athéisme social / par un travailleur,sru,"dc.type all ""monographie"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890""",20261210:9436/56151
+bpt6k54088236,monographie-ocr,Recueil des lois et règlements sur l'enseignement supérieur : comprenant les décisions de la jurisprudence et les avis d,sru,"dc.type all ""monographie"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890""",20261210:27699/56151
+bpt6k9667811n,monographie-ocr,"M. Alfred de Courcy, né le 9 novembre 1816 à Brest, mort le 18 octobre 1888 au château de Boiscorbon / [signé : E. de Ke",sru,"dc.type all ""monographie"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890""",20261210:7587/56151
+bd6t57763182,monographie-sans-ocr,"De Nieuwe groote verbeterde lootsmans weg-wÿzer, of ligtende zee-fakkel, inhoudende alle de zee-kusten van de Zuiderzee,",sru,"dc.type all ""monographie"" and gallicapublication_date>=""1700"" and gallicapublication_date<""1720""",20261210:18382/19692
+btv1b8603337j,monographie-sans-ocr,Projet d'une bibliothèque des jurisconsultes françois qui ont écrit sur le droit ecclésiastique et civil. Par M.*** avoc,sru,"dc.type all ""monographie"" and gallicapublication_date>=""1700"" and gallicapublication_date<""1720""",20261210:1411/19692
+bpt6k81426n,monographie-ocr-partiel,Des épidémies sous les rapports de l'hygiène publique / Louis René Villermé,sru,"dc.type all ""monographie"" and gallicapublication_date>=""1800"" and gallicapublication_date<""1830""",20261210:34723/71100
+bpt6k426164t,monographie-ocr-partiel,"Esprit du Code Napoléon, tiré de la discussion, ou Conférence... du projet de Code civil, des observations des tribunaux",sru,"dc.type all ""monographie"" and gallicapublication_date>=""1800"" and gallicapublication_date<""1830""",20261210:33092/71100
+bpt6k58026m,monographie-microfilm,Abrege du theatre d'Ortelius : contenant la description des principales parties & regions du monde : representees en pet,sru,"dc.type all ""monographie"" and gallica all ""microfilm""",20261210:21668/29165
+bpt6k546505,monographie-microfilm,D. Aurelii Augustini Hipponensis episcopi Meditationum libellus plane pijissimus. Hunc alii Anselmo Cantuariensi archiep,sru,"dc.type all ""monographie"" and gallica all ""microfilm""",20261210:19041/29165
+bpt6k6792966v,presse-fascicule,"L'Entr'acte : revue-programme : théâtre, littérature, arts",sru,"dc.type all ""fascicule"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890""",20261210:400752/889007
+bpt6k2579264x,presse-fascicule,Le Soir : feuille de nouvelles ne paraissant qu'à sept heures et demie,sru,"dc.type all ""fascicule"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890""",20261210:846678/889007
+bpt6k7187972m,presse-fascicule,"Le Réveil des Ardennes : journal démocratique, populaire et quotidien (les dimanches et fêtes exceptés) [""puis"" journal ",sru,"dc.type all ""fascicule"" and gallicapublication_date>=""1880"" and gallicapublication_date<""1890""",20261210:37362/889007
+bpt6k2642678,presse-grand-format,Le Temps,sru,"dc.type all ""fascicule"" and dc.title all ""Le Temps""",20261210:23178/39819
+bpt6k2432753,presse-grand-format,Le Temps,sru,"dc.type all ""fascicule"" and dc.title all ""Le Temps""",20261210:12245/39819
+bpt6k2363873,presse-grand-format,Le Temps,sru,"dc.type all ""fascicule"" and dc.title all ""Le Temps""",20261210:23823/39819
+btv1b90661962,manuscrit-codex,"collectio inscriptionum veterum in diversis Italiae urbibus repertarum : authore Michaële Ferrarino, Regiensi Carmelita.",sru,"dc.type all ""manuscrit""",20261210:93000/205950
+btv1b10087447v,manuscrit-codex,Copie du Tonalamatl du Codex Borbonicus,sru,"dc.type all ""manuscrit""",20261210:45006/205950
+btv1b10875076b,manuscrit-codex,"[Heinrich Barth]. 8 lettres à Jomard, 1855-1860, analysées et partiellement reproduites dans le n° 69-70 (1967) d'""Acta ",sru,"dc.type all ""manuscrit""",20261210:158911/205950
+btv1b8301717t,manuscrit-rouleau,Pelliot chinois 2832 A,sru,"dc.type all ""manuscrit"" and gallica all ""rouleau""",20261210:658/4098
+btv1b53224612b,image-photographie,"Fénoux. Comédie-Française. Phèdre : [photographie, tirage de démonstration] / [Atelier Nadar]",sru,"dc.type all ""image"" and gallica all ""photographie""",20261210:116106/521876
+btv1b101016601,image-photographie,"[Médamoud : chantier archéologique, transport du linteau en granit de Sésostris III (Inv. 62)]",sru,"dc.type all ""image"" and gallica all ""photographie""",20261210:265267/521876
+btv1b53185796r,image-photographie,"21/7/27, Parc des Princes [vue générale] : [photographie de presse] / [Agence Rol]",sru,"dc.type all ""image"" and gallica all ""photographie""",20261210:123382/521876
+btv1b8427279v,image-estampe,,manuel,,
+btv1b6929534q,image-estampe,L'Auto [un collaborateur à son bureau de travail dans un salon du journal sportif] : [photographie de presse] / [Agence ,sru,"dc.type all ""image"" and gallica all ""estampe""",20261210:297804/396208
+btv1b10508428q,image-estampe,A. B. C. : Alphabet des petits poissons et des gros : [abécédaire] / imagé de A jusqu'à Z par Maurice Lorrain,sru,"dc.type all ""image"" and gallica all ""estampe""",20261210:223595/396208
+btv1b53146097n,image-album,"Album Ziesenis. , [Uit 't blyspel, de Gewaande onnozel juffer, 2de bedrijf 4de toneel] / dessin de l'atelier Ziesenis",sru,"dc.type all ""image"" and dc.title all ""album""",20261210:640/1745
+btv1b532727220,image-album,Quelques aspects de la vie de Paris : [couverture de l'Album] : [estampe] / Pierre Bonnard,sru,"dc.type all ""image"" and dc.title all ""album""",20261210:444/1745
+btv1b7702458s,image-album,"[Album de 267 phot. du voyage de J. Chanel en 1894: canal de Suez, Obock, Aden, Tanganyika, Kenya, Zanzibar. Portraits d",sru,"dc.type all ""image"" and dc.title all ""album""",20261210:1692/1745
+btv1b532331863,carte,Pianta della Regia Citta di Mantova Rilevata sopra luogo dal sottoscritto Ingre. Al Municipale Consiglio della Regia Cit,sru,"dc.type all ""carte""",20261210:11362/100563
+btv1b531759269,carte,"Lyon / E. Fonné, dess.",sru,"dc.type all ""carte""",20261210:75348/100563
+btv1b5972977v,carte,Descriptio Veromanduorum / Auctore Joanne Suthonio,sru,"dc.type all ""carte""",20261210:57465/100563
+btv1b10786799j,partition,Reviens chéri : slow : chant et piano / musique de Olga d' Anevi Altieri ; paroles de Paul Dave,sru,"dc.type all ""partition""",20261210:80570/86262
+btv1b10791527k,partition,La Belle amazone : boléro / musique de Nico Jimenez ; paroles de Nico Jimenez ; trad. de Jacques Mareuil,sru,"dc.type all ""partition""",20261210:79214/86262
+bpt6k316246r,partition,"Oberto Conte di S. Bonifacio, dramma in 2 atti",sru,"dc.type all ""partition""",20261210:36645/86262
+bpt6k88152766,sonore,"Schelomo = (Salomon), Rhapsodie hébraïque pour violoncelle et orchestre / Ernest BLOCH ; Zara NELSOVA et The London Phil",sru,"dc.type all ""sonore""",20261210:37736/54818
+bpt6k8825463j,sonore,"TORQUAY / Tomsco (George). CRY BAY / Tharp (Chuck), Tomsco (G.), Tharp (Gene). BULLDOG / Tomsco (G.). NEARLY SUNRISE / P",sru,"dc.type all ""sonore""",20261210:18439/54818
+bpt6k8816932r,sonore,"Ella : vol. 2 / Fitzgerald (Ella), chant ; avec accompagnement d'orchestre",sru,"dc.type all ""sonore""",20261210:10568/54818
+bpt6k89980r,partenaire,"Le project des principaux articles de la paix, et le choix du lieu désigné pour la tenüe des prochains Estats",sru,"dc.type all ""monographie"" and dc.source all ""municipale"" and provenance adj ""bnf.fr""",20261210:2874/5954
+bpt6k99943r,partenaire,Le pasquil de la Cour : en vers,sru,"dc.type all ""monographie"" and dc.source all ""municipale"" and provenance adj ""bnf.fr""",20261210:2873/5954
+bpt6k79689t,partenaire,"Responce aux justifications pretendues par Henry de Valois, sur les meurtres et assassinats, de feu Monseigneur le Cardi",sru,"dc.type all ""monographie"" and dc.source all ""municipale"" and provenance adj ""bnf.fr""",20261210:4842/5954
+bpt6k1156050j,multivolume,Histoire de l'architecture... [Édition entièrement revué et corrigée.]. Tome 2 / Auguste Choisy,sru,"dc.type all ""monographie"" and dc.title all ""tome""",20261210:12742/56571
+bpt6k30400814,multivolume,Memoires pour servir a l'histoire universelle de l'Europe. Depuis 1600. jusqu'en 1716. Tome 3 / . Avec des reflexions & ,sru,"dc.type all ""monographie"" and dc.title all ""tome""",20261210:12159/56571
+bpt6k5738651c,multivolume,"La Famille Vanpol, ou les Effets de la démoralisation, par M. Letournel.... Tome 2",sru,"dc.type all ""monographie"" and dc.title all ""tome""",20261210:14739/56571
+bpt6k5738219s,table-des-matieres,,manuel,,
+bpt6k5492933j,planches,"Mes rêveries : contenant Erato et l'Amour, poème ; suivi des Riens",sru,"dc.type all ""monographie"" and gallica all ""planches""",20261210:31787/211309
+bpt6k5811789p,planches,Les trois Rohan. Tome 2 / par Roger de Beauvoir,sru,"dc.type all ""monographie"" and gallica all ""planches""",20261210:65757/211309
+bpt6k99999999j,ark-inconnu,,manuel,,

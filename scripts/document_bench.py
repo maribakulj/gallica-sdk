@@ -255,7 +255,9 @@ def observe_document(
 
         alto = record.run(f"alto:{view}", page.alto)
         outcome = record.artifacts[f"alto:{view}"]["issue"]
-        if pagination is not None and pagination.has_content is not None and outcome != TRANSIENT:
+        # A refusal (403) says nothing of the existence of the OCR.
+        undecided = outcome in (TRANSIENT, "GallicaAccessError")
+        if pagination is not None and pagination.has_content is not None and not undecided:
             checks[f"alto:{view}: served = hasContent"] = (alto is not None) == (
                 pagination.has_content
             )
@@ -274,6 +276,10 @@ def observe_document(
     return {"ark": ark, "artifacts": record.artifacts, "checks": checks}
 
 
+def _incidents(observed: dict[str, Any]) -> int:
+    return sum(got["issue"] == TRANSIENT for got in observed["artifacts"].values())
+
+
 def observe(gallica: Gallica, rows: list[dict[str, str]]) -> dict[str, Any]:
     documents: dict[str, Any] = {}
     for row in rows:
@@ -284,6 +290,12 @@ def observe(gallica: Gallica, rows: list[dict[str, str]]) -> dict[str, Any]:
         observed["strata"] = [row["stratum"]]
         documents[row["ark"]] = observed
         print(f"{row['ark']}: {len(observed['artifacts'])} artifacts", file=sys.stderr)
+    # An incident of the first pass is often over by now (502 on images, observed).
+    for ark in [ark for ark, observed in documents.items() if _incidents(observed)]:
+        again = observe_document(gallica, ark)
+        print(f"{ark}: observed again, {_incidents(again)} incidents left", file=sys.stderr)
+        if _incidents(again) < _incidents(documents[ark]):
+            documents[ark] = {**again, "strata": documents[ark]["strata"]}
     return {
         "observed_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "documents": documents,
@@ -309,9 +321,15 @@ def propose(observation: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     return oracle, refused
 
 
-def check(oracle: dict[str, Any] | None, observation: dict[str, Any]) -> dict[str, Any]:
+def check(
+    oracle: dict[str, Any] | None,
+    observation: dict[str, Any],
+    explained: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """The rates of § 6, every difference with the oracle (when there is one), and every
-    cross-check that fails. ``undecided``: passing incidents, to observe again."""
+    cross-check that fails, apart from those whose cause is known (``explained``:
+    ``"<ark> <check>"`` → reason). ``undecided``: passing incidents, to observe again."""
+    explained = explained or {}
     differences: list[str] = []
     undecided: list[str] = []
     compared = conforming = 0
@@ -360,7 +378,9 @@ def check(oracle: dict[str, Any] | None, observation: dict[str, Any]) -> dict[st
         "not_verified": unnamed,
         "cross_checks_holding": (checks - len(failed)) / checks if checks else None,
         "cross_checks": checks,
-        "cross_checks_failed": failed,
+        "cross_checks_failed": [name for name in failed if name not in explained],
+        "cross_checks_explained": {name: explained[name] for name in failed if name in explained},
+        "incidents": sum(_incidents(observed) for observed in observation["documents"].values()),
         "undecided": undecided,
         "differences": differences,
     }
@@ -394,6 +414,7 @@ def main(argv: list[str] | None = None) -> int:
     oracle_command.add_argument("--output", type=Path, default=Path("bench/oracle.json"))
     three = commands.add_parser("check")
     three.add_argument("--oracle", type=Path, default=Path("bench/oracle.json"))
+    three.add_argument("--explained", type=Path, default=Path("bench/explained.json"))
     three.add_argument("--observation", type=Path, required=True)
     three.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -421,7 +442,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"left out, to observe again: {line}", file=sys.stderr)
         return 0
     oracle = json.loads(args.oracle.read_text(encoding="utf-8")) if args.oracle.exists() else None
-    report = check(oracle, observation)
+    explained = (
+        json.loads(args.explained.read_text(encoding="utf-8")) if args.explained.exists() else None
+    )
+    report = check(oracle, observation, explained)
     _write_json(args.output, report)
     lists = ("differences", "not_verified", "cross_checks_failed", "undecided")
     print(json.dumps({k: v for k, v in report.items() if k not in lists}), file=sys.stderr)

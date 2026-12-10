@@ -72,7 +72,7 @@ En 0.2, le SDK attendait aussi longtemps que `Retry-After` le demandait. En 1.0,
 
 ## IIIF
 
-`Document.iiif_manifest()` renvoie le manifeste IIIF Presentation 3 de la passerelle (`manifest.version == "3"`), au lieu du manifeste Presentation 2 de `gallica.bnf.fr`. Les champs du modèle ne changent pas.
+`Document.iiif_manifest()` renvoie le manifeste IIIF Presentation 3 de la passerelle au lieu du manifeste Presentation 2 de `gallica.bnf.fr`. Le champ `version` disparaît de `IIIFPresentationManifest` et d'`IIIFImageInfo` : seule la version 3 est acceptée. `IIIFImageInfo.profiles` devient `profile` (une chaîne).
 
 Nouveautés : `Page.iiif_alto()` et `Page.precomputed_image(size)`.
 

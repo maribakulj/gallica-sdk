@@ -121,7 +121,7 @@ def test_iiif_image(gallica: Gallica) -> None:
     info = page.iiif_info()
     image = page.image(width=200)
 
-    assert info.version == "3"
+    assert info.profile == "level2"
     assert info.width > 200
     assert image.startswith(b"\xff\xd8\xff")
 
@@ -132,7 +132,6 @@ def test_iiif_manifest_and_precomputed_image(gallica: Gallica) -> None:
     manifest = document.iiif_manifest()
     thumbnail = document.page(1).precomputed_image("thumbnail")
 
-    assert manifest.version == "3"
     assert manifest.canvas_count and manifest.canvas_count > 0
     assert thumbnail.startswith(b"\xff\xd8\xff")
 

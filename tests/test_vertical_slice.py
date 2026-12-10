@@ -29,7 +29,7 @@ class FakeTransport:
         if url.endswith("/RequestDigitalElement"):
             return httpx.Response(200, content=fake_alto(int(request.url.params["Deb"])), request=request)
         if url.endswith("/info.json"):
-            return httpx.Response(200, content=json.dumps({"width": 10784, "height": 7200}).encode(), headers={"Content-Type": "application/json"}, request=request)
+            return httpx.Response(200, content=json.dumps({"@context": "http://iiif.io/api/image/3/context.json", "id": url.removesuffix("/info.json"), "width": 10784, "height": 7200}).encode(), headers={"Content-Type": "application/json"}, request=request)
         if "/image/v3/" in url:
             width = int(url.split("/full/")[1].split(",")[0])
             return httpx.Response(200, content=fake_jpeg(min(width, 1500), 1000), headers={"Content-Type": "image/jpeg"}, request=request)
@@ -64,7 +64,7 @@ def test_document_and_page_vertical_slice() -> None:
     info = page.iiif_info()
     assert info.width == 10784
     assert info.height == 7200
-    assert info.version == "unknown"
+    assert info.identity is not None and info.identity.verified
     assert page.image() == fake_jpeg(1000, 1000)
 
     image_call = next(call for call in transport.calls if "/image/v3/" in call[0] and not call[0].endswith("info.json"))

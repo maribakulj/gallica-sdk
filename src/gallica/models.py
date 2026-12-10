@@ -466,30 +466,32 @@ class TocDocument:
 
 @dataclass(frozen=True, slots=True)
 class IIIFPresentationManifest:
-    """Minimal typed IIIF Presentation manifest with the upstream JSON preserved."""
+    """An IIIF Presentation 3 manifest, with its JSON as received."""
 
-    version: Literal["2", "3", "unknown"]
-    identifier: str | None
+    identifier: str
     context: tuple[str, ...]
-    canvas_count: int | None
     raw_json: str
     #: Whether the response names the requested resource (see :mod:`gallica.identity`).
     identity: IdentityEvidence | None = None
-    #: Canvases of a v3 manifest, in order (empty for v2).
+    #: Canvases (views, and the sound of recordings), in order.
     canvases: tuple[IIIFCanvas, ...] = ()
-    #: ``rights``, ``requiredStatement`` and ``provider`` of a v3 manifest.
+    #: ``rights``, ``requiredStatement`` and ``provider``.
     rights: Rights | None = None
+
+    @property
+    def canvas_count(self) -> int:
+        return len(self.canvases)
 
 
 @dataclass(frozen=True, slots=True)
 class IIIFImageInfo:
-    """Minimal typed IIIF Image info.json with the upstream JSON preserved."""
+    """An IIIF Image 3 ``info.json``, with its JSON as received."""
 
-    version: Literal["2", "3", "unknown"]
-    identifier: str | None
+    identifier: str
     context: tuple[str, ...]
     protocol: str | None
-    profiles: tuple[str, ...]
+    #: Compliance level (``level2``).
+    profile: str | None
     width: int
     height: int
     raw_json: str

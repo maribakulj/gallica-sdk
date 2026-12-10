@@ -267,6 +267,8 @@ def test_absences_are_exported(tmp_path: Path) -> None:
         if "Pagination" in request.url.path:
             body = response.content.replace(b"<hasContent>true", b"<hasContent>false")
             return httpx.Response(200, content=body, headers={"Content-Type": "text/xml"})
+        if "RequestDigitalElement" in request.url.path:
+            return httpx.Response(500, json={"status": 500})
         return response
 
     root = _with(tmp_path, handler, ["bpt6k5738219s"], alto=True, views=[10])
@@ -276,7 +278,7 @@ def test_absences_are_exported(tmp_path: Path) -> None:
     (absent,) = [row for row in rows if row["outcome"] == "absent"]
     assert (absent["kind"], absent["error"], absent["path"]) == (
         "alto",
-        "no-ocr: Pagination hasContent=false",
+        "no-ocr: Pagination hasContent=false; ALTO of view 10: HTTP 500",
         "",
     )
 

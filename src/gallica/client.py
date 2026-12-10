@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import json
 import math
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
-from typing import Literal, Self, cast
+from typing import Any, Self, cast
 
 import httpx
 
@@ -29,7 +28,7 @@ from .exceptions import (
 )
 from .formats._json import load_json
 from .formats.alto import AltoFormatError, AltoPage, read_alto
-from .formats.iiif import IIIFCanvas, IIIFFormatError, Rights, read_canvas, read_rights
+from .formats.iiif import IIIFFormatError, read_canvas, read_rights
 from .formats.image import IIIF_FORMATS, ImageFormat, ImageFormatError, read_image_header
 from .formats.text import DecodedText, TextFormatError, decode_text
 from .formats.toc import TeiToc, TocFormatError, read_tei_toc
@@ -146,17 +145,6 @@ def _validate_alto(response: httpx.Response) -> AltoPage:
         raise GallicaResponseError(f"ALTO response {message}") from exc
 
 
-def _canvas_ids(manifest: IIIFPresentationManifest) -> tuple[str, ...]:
-    """Return the ``id`` of every canvas (``@id`` for v2)."""
-    if manifest.version == "3":
-        return tuple(canvas.id for canvas in manifest.canvases)
-    if manifest.version != "2":
-        return ()
-    payload = json.loads(manifest.raw_json)
-    canvases = [c for s in payload.get("sequences", []) for c in s.get("canvases", [])]
-    return tuple(str(c.get("@id", "")) for c in canvases if isinstance(c, dict))
-
-
 def _check_content_search_geometry(results: ContentSearchResults) -> None:
     """Scores must be finite and boxes inside their page when its size is given."""
     for item in results.items:
@@ -267,215 +255,75 @@ def _validate_toc(response: httpx.Response) -> tuple[TocDocument, TeiToc | None]
     ), toc
 
 
-def _iiif_contexts(raw_context: object) -> tuple[str, ...]:
-    if raw_context is None:
-        return ()
-    if isinstance(raw_context, str):
-        return (raw_context,)
-    if isinstance(raw_context, list) and all(isinstance(item, str) for item in raw_context):
-        return tuple(raw_context)
-    raise GallicaResponseError("IIIF Presentation manifest has invalid @context")
+#: End of the ``@context`` of each IIIF 3 API (``http`` or ``https``).
+_PRESENTATION_3 = "://iiif.io/api/presentation/3/context.json"
+_IMAGE_3 = "://iiif.io/api/image/3/context.json"
 
 
-def _iiif_version_from_context(
-    contexts: tuple[str, ...],
-) -> Literal["2", "3"] | None:
-    versions: set[Literal["2", "3"]] = set()
-    for context in contexts:
-        lowered = context.lower()
-        if "/presentation/2/" in lowered:
-            versions.add("2")
-        if "/presentation/3/" in lowered:
-            versions.add("3")
-    if len(versions) > 1:
-        raise GallicaResponseError("IIIF Presentation manifest mixes v2 and v3 contexts")
-    return next(iter(versions), None)
-
-
-def _iiif_version_from_structure(
-    payload: dict[str, object],
-) -> Literal["2", "3"] | None:
-    is_v2 = payload.get("@type") == "sc:Manifest" or "sequences" in payload
-    is_v3 = payload.get("type") == "Manifest" or "items" in payload
-    if is_v2 and is_v3:
-        raise GallicaResponseError("IIIF Presentation manifest mixes v2 and v3 structure")
-    if is_v2:
-        return "2"
-    if is_v3:
-        return "3"
-    return None
-
-
-def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifest:
-    _reject_html(response, service="IIIF Presentation manifest")
+def _iiif_object(response: httpx.Response, *, service: str, context: str) -> dict[str, Any]:
+    """The JSON object of an IIIF 3 response, whose ``@context`` must say so."""
+    _reject_html(response, service=service)
     try:
         payload = load_json(response.content)
     except ValueError as exc:
-        raise GallicaResponseError("IIIF Presentation manifest is not valid JSON") from exc
+        raise GallicaResponseError(f"{service} is not valid JSON") from exc
     if not isinstance(payload, dict):
-        raise GallicaResponseError("IIIF Presentation manifest is not a JSON object")
+        raise GallicaResponseError(f"{service} is not a JSON object")
+    if not any(value.endswith(context) for value in _iiif_contexts(payload)):
+        raise GallicaResponseError(f"{service} does not declare the context http{context}")
+    if not isinstance(payload.get("id"), str) or not payload["id"]:
+        raise GallicaResponseError(f"{service} lacks a valid id")
+    return payload
 
-    manifest = cast(dict[str, object], payload)
-    contexts = _iiif_contexts(manifest.get("@context"))
-    context_version = _iiif_version_from_context(contexts)
-    structure_version = _iiif_version_from_structure(manifest)
-    if context_version is not None and structure_version is not None and context_version != structure_version:
-        raise GallicaResponseError("IIIF Presentation manifest context conflicts with its structure")
-    version: Literal["2", "3", "unknown"]
-    if context_version is not None:
-        version = context_version
-    elif structure_version is not None:
-        version = structure_version
-    else:
-        version = "unknown"
 
-    identifier: str | None
-    canvas_count: int | None
-    canvases: tuple[IIIFCanvas, ...] = ()
-    rights: Rights | None = None
-    if version == "2":
-        raw_identifier = manifest.get("@id")
-        if not isinstance(raw_identifier, str) or not raw_identifier:
-            raise GallicaResponseError("IIIF Presentation v2 manifest lacks a valid @id")
-        identifier = raw_identifier
-        sequences = manifest.get("sequences")
-        if not isinstance(sequences, list):
-            raise GallicaResponseError("IIIF Presentation v2 manifest lacks a sequences array")
-        canvas_count = 0
-        for index, sequence in enumerate(sequences):
-            if not isinstance(sequence, dict):
-                raise GallicaResponseError(f"IIIF Presentation v2 sequence {index} is not an object")
-            v2_canvases = sequence.get("canvases")
-            if not isinstance(v2_canvases, list):
-                raise GallicaResponseError(f"IIIF Presentation v2 sequence {index} lacks canvases")
-            canvas_count += len(v2_canvases)
-    elif version == "3":
-        raw_identifier = manifest.get("id")
-        if not isinstance(raw_identifier, str) or not raw_identifier:
-            raise GallicaResponseError("IIIF Presentation v3 manifest lacks a valid id")
-        identifier = raw_identifier
-        items = manifest.get("items")
-        if not isinstance(items, list):
-            raise GallicaResponseError("IIIF Presentation v3 manifest lacks an items array")
-        try:
-            canvases = tuple(read_canvas(index, item) for index, item in enumerate(items))
-            rights = read_rights(manifest)
-        except IIIFFormatError as exc:
-            raise GallicaResponseError(f"IIIF Presentation v3 {exc}") from exc
-        views = [canvas.view for canvas in canvases]
-        if all(view is not None for view in views) and views != list(range(1, len(views) + 1)):
-            raise GallicaResponseError("IIIF Presentation v3 canvases are not views 1, 2, 3… in order")
-        canvas_count = len(items)
-    else:
-        raw_identifier = manifest.get("id", manifest.get("@id"))
-        if raw_identifier is not None and not isinstance(raw_identifier, str):
-            raise GallicaResponseError("IIIF Presentation manifest has an invalid identifier")
-        if not contexts and raw_identifier is None:
-            raise GallicaResponseError("JSON payload is not recognizable as an IIIF Presentation manifest")
-        identifier = raw_identifier
-        canvas_count = None
+def _iiif_contexts(payload: Mapping[str, object]) -> tuple[str, ...]:
+    """``@context``: one URL, or several (IIIF gives its own last)."""
+    raw = payload.get("@context")
+    values = raw if isinstance(raw, list) else [raw]
+    return tuple(value for value in values if isinstance(value, str))
 
+
+def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifest:
+    service = "IIIF Presentation manifest"
+    manifest = _iiif_object(response, service=service, context=_PRESENTATION_3)
+    items = manifest.get("items")
+    if manifest.get("type") != "Manifest" or not isinstance(items, list):
+        raise GallicaResponseError(f"{service} lacks its type or its items array")
+    try:
+        canvases = tuple(read_canvas(index, item) for index, item in enumerate(items))
+        rights = read_rights(manifest)
+    except IIIFFormatError as exc:
+        raise GallicaResponseError(f"{service}: {exc}") from exc
+    views = [canvas.view for canvas in canvases]
+    if all(view is not None for view in views) and views != list(range(1, len(views) + 1)):
+        raise GallicaResponseError(f"{service}: canvases are not views 1, 2, 3… in order")
     return IIIFPresentationManifest(
-        version=version,
-        identifier=identifier,
-        context=contexts,
-        canvas_count=canvas_count,
+        identifier=manifest["id"],
+        context=_iiif_contexts(manifest),
         raw_json=response.text,
         canvases=canvases,
         rights=rights,
     )
 
 
-def _iiif_image_contexts(raw_context: object) -> tuple[str, ...]:
-    if raw_context is None:
-        return ()
-    if isinstance(raw_context, str):
-        return (raw_context,)
-    if isinstance(raw_context, list) and all(isinstance(item, str) for item in raw_context):
-        return tuple(raw_context)
-    raise GallicaResponseError("IIIF Image info response has invalid @context")
-
-
-def _iiif_image_profiles(raw_profile: object) -> tuple[str, ...]:
-    if raw_profile is None:
-        return ()
-    if isinstance(raw_profile, str):
-        return (raw_profile,)
-    if not isinstance(raw_profile, list):
-        raise GallicaResponseError("IIIF Image info response has invalid profile")
-    profiles: list[str] = []
-    for item in raw_profile:
-        if isinstance(item, str):
-            profiles.append(item)
-        elif not isinstance(item, dict):
-            raise GallicaResponseError("IIIF Image info response has invalid profile entry")
-    return tuple(profiles)
-
-
-def _iiif_image_version(
-    contexts: tuple[str, ...], profiles: tuple[str, ...]
-) -> Literal["2", "3", "unknown"]:
-    versions: set[Literal["2", "3"]] = set()
-    for value in (*contexts, *profiles):
-        lowered = value.lower()
-        if "/image/2/" in lowered:
-            versions.add("2")
-        if "/image/3/" in lowered:
-            versions.add("3")
-    if len(versions) > 1:
-        raise GallicaResponseError("IIIF Image info response mixes v2 and v3 indicators")
-    if not versions:
-        return "unknown"
-    return next(iter(versions))
-
-
 def _validate_iiif_info(response: httpx.Response) -> IIIFImageInfo:
-    _reject_html(response, service="IIIF info.json")
-    try:
-        payload = load_json(response.content)
-    except ValueError as exc:
-        raise GallicaResponseError("IIIF info response is not valid JSON") from exc
-    if not isinstance(payload, dict):
-        raise GallicaResponseError("IIIF info response is not a JSON object")
-
-    info = cast(dict[str, object], payload)
-    width = info.get("width")
-    height = info.get("height")
-    if isinstance(width, bool) or not isinstance(width, int) or width < 1:
-        raise GallicaResponseError("IIIF info response lacks positive integer width/height")
-    if isinstance(height, bool) or not isinstance(height, int) or height < 1:
-        raise GallicaResponseError("IIIF info response lacks positive integer width/height")
-
-    contexts = _iiif_image_contexts(info.get("@context"))
-    profiles = _iiif_image_profiles(info.get("profile"))
-    version = _iiif_image_version(contexts, profiles)
-
-    protocol = info.get("protocol")
-    if protocol is not None and not isinstance(protocol, str):
-        raise GallicaResponseError("IIIF info response has invalid protocol")
-
-    raw_identifier: object
-    if version == "2":
-        raw_identifier = info.get("@id")
-        if not isinstance(raw_identifier, str) or not raw_identifier:
-            raise GallicaResponseError("IIIF Image v2 info response lacks a valid @id")
-    elif version == "3":
-        raw_identifier = info.get("id")
-        if not isinstance(raw_identifier, str) or not raw_identifier:
-            raise GallicaResponseError("IIIF Image v3 info response lacks a valid id")
-    else:
-        raw_identifier = info.get("id", info.get("@id"))
-        if raw_identifier is not None and not isinstance(raw_identifier, str):
-            raise GallicaResponseError("IIIF info response has an invalid identifier")
-
+    service = "IIIF info.json"
+    info = _iiif_object(response, service=service, context=_IMAGE_3)
+    width, height = info.get("width"), info.get("height")
+    for size in (width, height):
+        if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+            raise GallicaResponseError(f"{service} lacks positive integer width/height")
+    profile, protocol = info.get("profile"), info.get("protocol")
+    for name, value in (("profile", profile), ("protocol", protocol)):
+        if value is not None and not isinstance(value, str):
+            raise GallicaResponseError(f"{service} has an invalid {name}")
     return IIIFImageInfo(
-        version=version,
-        identifier=raw_identifier,
-        context=contexts,
+        identifier=info["id"],
+        context=_iiif_contexts(info),
         protocol=protocol,
-        profiles=profiles,
-        width=width,
-        height=height,
+        profile=profile,
+        width=cast(int, width),
+        height=cast(int, height),
         raw_json=response.text,
     )
 
@@ -720,7 +568,7 @@ class Gallica:
         at = now()
         manifest = _validate_iiif_manifest(response)
         normalized = normalize_ark(ark)
-        evidence = manifest_identity(manifest.identifier, _canvas_ids(manifest), normalized)
+        evidence = manifest_identity(manifest.identifier, tuple(canvas.id for canvas in manifest.canvases), normalized)
         manifest = replace(manifest, identity=self._accept(evidence, f"manifest of {normalized}"))
         return fetched(
             manifest, response, at=at, identity=manifest.identity, transformation="iiif-manifest"

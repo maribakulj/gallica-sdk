@@ -1,6 +1,6 @@
 # Erreurs
 
-Une panne, un document absent ou une réponse incohérente ne passent pas pour un résultat vide : chacun lève une exception typée. Seule limite, imposée par le service : le texte d'une vue qui n'existe pas arrive vide, comme celui d'une vue sans texte (voir le tableau). Aucune exception `httpx` ne sort de l'API publique.
+Une panne, un document absent ou une réponse incohérente ne passent pas pour un résultat vide : chacun lève une exception typée. Dans l'autre sens, une absence normale ne passe pas pour une panne : un document sans OCR lève `GallicaNoOcrError`, et `Corpus` l'enregistre comme une absence, pas comme un échec. Seule limite, imposée par le service : le texte d'une vue qui n'existe pas arrive vide, comme celui d'une vue sans texte (voir le tableau). Aucune exception `httpx` ne sort de l'API publique.
 
 ## Hiérarchie
 

@@ -71,9 +71,9 @@ Quand le SDK change ce qu'il a reçu (sauts de ligne du texte brut, déclaration
 
 ### Absent, vide ou en échec
 
-- **Document sans OCR** : sa pagination le dit (`hasContent=false`). Le texte et l'ALTO sont notés absents (`item.absences`, `CorpusAbsence`), sans requête, et le document est complet.
+- **Document sans OCR** : sa pagination le dit (`hasContent=false`) **et** la passerelle ne sert pas l'ALTO d'une de ses vues. Le texte et l'ALTO sont alors notés absents (`item.absences`, `CorpusAbsence`, avec la preuve et sa date), et le document est complet. La pagination seule ne suffit pas : en décembre 2026, elle annonce `false` pour `bpt6k426164t`, dont l'ALTO et le texte sont pourtant servis. Cette vérification coûte une requête ALTO par document ; la reprise ne la refait pas, sauf avec `resume=False`, `max_age` dépassé ou une notice changée.
 - **Vue sans texte** dans un document océrisé (page blanche, planche) : `text.txt` est un fichier vide, d'issue `empty`.
-- **Échec** : la réponse n'a pas pu être obtenue ou a été refusée (`item.failure_details`). Le type d'erreur distingue un document inexistant (`GallicaNotFoundError`), retiré (`GallicaGoneError`), à accès restreint (`GallicaAccessError`) ou une panne (`GallicaServerError`). Une erreur 500 sur l'ALTO d'un document océrisé est une panne : `retryable`.
+- **Échec** : la réponse n'a pas pu être obtenue ou a été refusée (`item.failure_details`). Le type d'erreur distingue un document inexistant (`GallicaNotFoundError`), retiré (`GallicaGoneError`), à accès restreint (`GallicaAccessError`) ou une panne (`GallicaServerError`). Une erreur 500 sur l'ALTO d'un document océrisé est une panne : `retryable`. Les images répondent parfois 502 (30 vues sur 112 au premier passage du banc, le 10 décembre 2026) ; la plupart étaient servies quelques minutes plus tard, huit ne l'étaient toujours pas une demi-heure après. Ces échecs sont `retryable` : relancez la même commande, seuls les fichiers manquants sont redemandés.
 
 - Le texte est récupéré vue par vue (service texte brut par vue).
 - Avant les pages d'un document, sa pagination est téléchargée et conservée (`documents/<ark>/pagination.xml`, une requête par document). Une vue demandée qui n'y figure pas est enregistrée comme échec `ViewNotFound`, sans requête : le service renverrait sinon un texte vide, comme pour une vue sans texte. Si la pagination elle-même échoue, aucune page de ce document n'est demandée : seul l'échec de la pagination figure dans le rapport (avec son `retryable`), et une reprise refait la pagination puis les pages.
@@ -163,12 +163,14 @@ La reprise est éprouvée par un test de propriétés (`tests/test_corpus_interr
     "identity_scopes": [],
     "encoding": null,
     "encoding_declared": null,
+    "ocr_date": null,
+    "ocr_software": null,
     "headers": {"content-type": "image/jpeg"}
   }
 }
 ```
 
-Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse qui a répondu.
+Le `fingerprint` identifie la demande ; le `sha256` identifie le contenu écrit ; `source_url` est l'adresse qui a répondu. Pour un ALTO, `ocr_date` et `ocr_software` reprennent la date et le logiciel d'océrisation écrits dans le fichier : un corpus peut mêler des pages océrisées à des années d'écart, dont les textes et les scores de confiance ne se comparent pas sans précaution.
 
 ## Exécutions et plan
 

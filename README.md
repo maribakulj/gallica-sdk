@@ -27,11 +27,11 @@ with Gallica() as gallica:
 
     page = document.page(10)
     text = page.text()               # texte OCR de la vue 10
-    alto = page.alto()               # ALTO XML (octets)
+    alto = page.alto()               # OCR localisé : alto.text(), lignes, mots, confiance
     image = page.image(width=1000)   # JPEG via IIIF
 ```
 
-Un ARK s'écrit sous la forme nue (`bpt6k5738219s`), `ark:/12148/bpt6k5738219s` ou une URL Gallica. Les vues sont numérotées à partir de 1. `gallica.document()` ne fait aucune requête : les requêtes partent quand on demande des données.
+Un ARK s'écrit sous la forme nue (`bpt6k5738219s`), `ark:/12148/bpt6k5738219s` ou une URL Gallica. `Page` désigne une **vue** (une image du document, `f10` dans un lien Gallica), numérotée à partir de 1 : ce n'est pas le numéro imprimé sur la page, que donne `pagination()`. `gallica.document()` ne fait aucune requête : les requêtes partent quand on demande des données.
 
 ## Ce que fait le SDK
 
@@ -54,13 +54,13 @@ print(len(report.successes), "téléchargés,", len(report.skipped), "déjà pr�
 
 ## Une passerelle partagée : le SDK ralentit pour vous
 
-Le SDK espace lui-même ses requêtes d'après les [quotas publiés par la BnF](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica), dont il n'utilise que 90 % : un plafond global, un intervalle par opération et un budget d'octets par minute pour les images IIIF. Les pauses sont partagées par tous les clients d'un même processus, y compris entre fils d'exécution. Les erreurs passagères (connexion, 429, 502, 503, 504) sont réessayées un nombre limité de fois, en respectant `Retry-After`.
+Le SDK espace lui-même ses requêtes d'après les [quotas publiés par la BnF](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica), dont il n'utilise que 90 % : un plafond global, un intervalle par opération et un budget d'octets par minute pour les images IIIF. Les pauses sont partagées par tous les clients d'un même processus, y compris entre fils d'exécution, et par toutes les commandes `gallica` d'un même utilisateur. Les erreurs passagères (connexion, 429, 502, 503, 504) sont réessayées un nombre limité de fois, en respectant `Retry-After`.
 
 Conséquence : un corpus de quelques centaines de pages prend des minutes, pas des secondes. C'est voulu. Détails : [`docs/quotas.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/quotas.md).
 
 ## Erreurs
 
-Les erreurs du service héritent de `GallicaError`, et aucune exception `httpx` ne sort de l'API publique ; un argument invalide lève `ValueError` ou `TypeError` avant toute requête. Une réponse tronquée, en HTML ou concernant un autre document lève une erreur au lieu de passer pour un résultat. Seule exception, imposée par le service : le texte d'une vue sans texte, ou d'une vue qui n'existe pas, arrive vide (`""`) ; vérifiez le numéro avec `page_count()` si besoin. Chaque erreur indique si une nouvelle tentative peut réussir (`retryable`).
+Les erreurs du service héritent de `GallicaError`, et aucune exception `httpx` ne sort de l'API publique ; un argument invalide lève `ValueError` ou `TypeError` avant toute requête. Une réponse tronquée, en HTML ou qui nomme un autre document lève une erreur au lieu de passer pour un résultat. Certaines réponses ne disent pas de quel document elles parlent (le texte brut, les octets d'une image) : le champ `identity` et le mode strict le signalent (voir [`docs/identite.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/identite.md)). Seule exception, imposée par le service : le texte d'une vue sans texte, ou d'une vue qui n'existe pas, arrive vide (`""`) ; vérifiez le numéro avec `page_count()`, le nombre de vues qui ont une image, si besoin. Chaque erreur indique si une nouvelle tentative peut réussir (`retryable`).
 
 ```python
 from gallica import GallicaError, GallicaNotFoundError

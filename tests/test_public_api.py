@@ -173,16 +173,15 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
     (TocDocument, ("format", "raw", "well_formed", "entries", "identity", "unread_links")),
     (
         IIIFPresentationManifest,
-        ("version", "identifier", "context", "canvas_count", "raw_json", "identity", "canvases", "rights"),
+        ("identifier", "context", "raw_json", "identity", "canvases", "rights"),
     ),
     (
         IIIFImageInfo,
         (
-            "version",
             "identifier",
             "context",
             "protocol",
-            "profiles",
+            "profile",
             "width",
             "height",
             "raw_json",
@@ -220,6 +219,8 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "identity_scopes",
             "encoding",
             "encoding_declared",
+            "ocr_date",
+            "ocr_software",
             "headers",
         ),
     ),
@@ -255,7 +256,10 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
             "absences",
         ),
     ),
-    (CorpusAbsence, ("ark", "kind", "reason", "evidence", "views", "run_id")),
+    (
+        CorpusAbsence,
+        ("ark", "kind", "reason", "evidence", "views", "run_id", "checked_at"),
+    ),
     (CorpusReport, ("items", "manifest_path", "journal_path", "run_id", "plan_id")),
     (
         CorpusArtifactState,

@@ -82,7 +82,7 @@ FAULTS = (
     Fault(
         "adversarial/test_alto.py::test_alto_of_another_document_is_rejected",
         "identity.py",
-        'found.append((f"@ID={alto_id}", match[1] == number, IdentityScope.DOCUMENT_NUMBER))',
+        'found.append((f"@ID={alto_id}", same, IdentityScope.DOCUMENT_NUMBER))',
         'found.append((f"@ID={alto_id}", True, IdentityScope.DOCUMENT_NUMBER))',
     ),
     Fault(
@@ -308,10 +308,16 @@ FAULTS = (
         "_write_atomic(root / record.received_path, content)",
     ),
     Fault(
-        "test_corpus_format.py::test_a_document_without_ocr_is_complete_without_asking_for_it",
+        "test_corpus_format.py::test_a_document_without_ocr_is_complete_after_one_alto_request",
         "corpus.py",
-        "if pages.has_content is False and document_views:",
+        "if pages.has_content is False and document_views and wanted:",
         "if False:",
+    ),
+    Fault(
+        "test_corpus_format.py::test_ocr_that_the_pagination_denies_is_fetched",
+        "corpus.py",
+        "for view in views[:_OCR_PROBES]:",
+        "return 'Pagination hasContent=false', _now()\n            for view in []:",
     ),
     Fault(
         "test_corpus_format.py::test_a_server_error_on_a_document_with_ocr_is_a_retryable_failure",
