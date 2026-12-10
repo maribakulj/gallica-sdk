@@ -70,7 +70,7 @@ for record in results:
 - `position` : rang absolu dans l'ensemble des résultats, à partir de 1. La passerelle numérote `recordPosition` à partir de 0 **dans chaque page** (et non sur tout l'ensemble, comme le prévoit SRU 1.2) : le SDK vérifie cette suite et calcule la position absolue à partir de `startRecord`. `nextRecordPosition`, lui, est absolu ; le SDK vérifie qu'il suit la page reçue ;
 - `extra` : `extraRecordData` tel quel ; raccourcis `document_type` (`typedoc`), `ocr_quality` (`nqamoyen`, contrôlé entre 0 et 100), `first_indexation_date` (date de mise en ligne), `provenance` et `link`.
 
-**Partenaires.** Une notice de partenaire (provenance autre que Gallica) décrit un document qui n'est pas dans Gallica : son `uri` est l'identifiant OAI de l'entrepôt du partenaire, `ark` vaut `None` et `link` donne l'adresse du document chez lui. `results.arks` ne contient donc pas ces notices ; `results.without_ark` les liste, pour qu'un corpus tiré d'une recherche dise ce qu'il laisse de côté.
+**Partenaires.** Une notice de partenaire (provenance autre que Gallica) décrit un document qui n'est pas dans Gallica : son `uri` est l'identifiant OAI de l'entrepôt du partenaire, `ark` vaut `None` et `link` donne l'adresse du document chez lui. `results.arks` ne contient donc pas ces notices ; `results.without_ark` les liste, pour qu'un corpus tiré d'une recherche dise ce qu'il laisse de côté. Ces notices peuvent être très majoritaires : en décembre 2026, `dc.type all "monographie" and dc.source all "municipale"` en compte 109 571, dont 5 954 seulement d'un document hébergé dans Gallica. Le critère `provenance adj "bnf.fr"` ne garde que ces dernières.
 
 `recordIdentifier` vaut littéralement `ark` dans les réponses : il n'est pas utilisé.
 

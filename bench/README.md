@@ -38,6 +38,6 @@ Tant que l'oracle n'est pas relu, la comparaison détecte des **changements**, p
 
 Les strates « fascicule avec OLR », « plusieurs fascicules le même jour », « accès anonyme refusé (403) », « vues de reliure », « plus de 1 000 vues », « ARK redirigé (303) », « ressource retirée (410) » et « vidéo » demandent un choix à la main : le SRU ne permet pas de les tirer.
 
-**Sélection versionnée (10 décembre 2026)** : 46 documents dans 18 strates, tirés après la correction ci-dessous ; les 9 strates vides demandent un choix à la main (voir plus haut et les indications de `strata.json`).
+**Sélection versionnée (10 décembre 2026)** : 48 documents dans 19 strates, tirés au hasard (graine 20261210) ; les strates vides demandent un choix à la main (voir plus haut et les indications de `strata.json`). La strate « partenaire » demande `provenance adj "bnf.fr"` : sans ce critère, presque tous les résultats sont des documents hébergés ailleurs.
 
 **Première sélection (9 décembre 2026).** 37 documents dans 15 strates. Elle a révélé deux défauts du SDK, corrigés depuis : une page SRU contenant des fascicules de presse (qui citent la liste des numéros de leur titre, `cb…/date`, comme seul identifiant Gallica) ou des notices de partenaires (dont l'`uri` est un identifiant OAI de leur entrepôt) était refusée en entier. La strate « partenaire » vise désormais des documents de partenaires hébergés dans Gallica, que le banc peut observer par leur ARK. « OCR partiel » reste à compléter à la main : parmi les 50 premiers résultats, `nqamoyen` vaut 0 ou plus de 90.

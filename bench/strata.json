@@ -18,7 +18,7 @@
     {"id": "partition", "group": "Musique et audiovisuel", "label": "partition", "query": "dc.type all \"partition\"", "count": 3},
     {"id": "sonore", "group": "Musique et audiovisuel", "label": "enregistrement sonore", "query": "dc.type all \"sonore\"", "count": 3},
     {"id": "video", "group": "Musique et audiovisuel", "label": "vidéo", "query": null, "count": 1, "hint": "vidéo diffusée dans Gallica ; dc.type all \"vidéo\" ne donne aucun résultat (décembre 2026)"},
-    {"id": "partenaire", "group": "Droits", "label": "document d'un partenaire, hébergé dans Gallica", "query": "dc.type all \"monographie\" and dc.source all \"municipale\"", "count": 3},
+    {"id": "partenaire", "group": "Droits", "label": "document d'un partenaire, hébergé dans Gallica", "query": "dc.type all \"monographie\" and dc.source all \"municipale\" and provenance adj \"bnf.fr\"", "count": 3},
     {"id": "acces-refuse", "group": "Droits", "label": "document dont l'accès anonyme est refusé (403)", "query": null, "count": 1, "hint": "document sous droits ou réservé, refusé sans authentification"},
     {"id": "multivolume", "group": "Structure", "label": "multivolume", "query": "dc.type all \"monographie\" and dc.title all \"tome\"", "count": 3},
     {"id": "table-des-matieres", "group": "Structure", "label": "table des matières", "query": null, "count": 1, "arks": ["bpt6k5738219s"]},
