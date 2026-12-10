@@ -1,0 +1,2729 @@
+{
+ "reviewed": false,
+ "observed_at": "2026-12-10T21:07:19+00:00",
+ "documents": {
+  "bpt6k5738219s": {
+   "strata": [
+    "monographie-ocr",
+    "table-des-matieres"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 374,
+     "audio_views": null,
+     "has_toc": true,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "ok",
+     "identity": "partial",
+     "format": "tei"
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 374
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 0
+    },
+    "text:187": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:187": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:187": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 146
+    },
+    "text:293": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:293": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:293": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 165
+    }
+   }
+  },
+  "bpt6k5469392p": {
+   "strata": [
+    "monographie-ocr"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 106,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 106
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 0
+    },
+    "text:53": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:53": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:53": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 280
+    },
+    "text:68": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:68": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:68": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 247
+    }
+   }
+  },
+  "bpt6k54088236": {
+   "strata": [
+    "monographie-ocr"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 800,
+     "audio_views": null,
+     "has_toc": true,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "ok",
+     "identity": "partial",
+     "format": "tei"
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 800
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 0
+    },
+    "text:400": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:400": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:400": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 293
+    },
+    "text:763": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:763": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:763": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 480
+    }
+   }
+  },
+  "bpt6k9667811n": {
+   "strata": [
+    "monographie-ocr"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 28,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 28
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 0
+    },
+    "text:14": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:14": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:14": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 196
+    }
+   }
+  },
+  "bd6t57763182": {
+   "strata": [
+    "monographie-sans-ocr"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 143,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 143
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:72": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:72": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:72": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:141": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:141": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:141": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b8603337j": {
+   "strata": [
+    "monographie-sans-ocr"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 4
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:2": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:3": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:3": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:3": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "bpt6k81426n": {
+   "strata": [
+    "monographie-ocr-partiel"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 55,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 55
+    },
+    "text:1": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 125
+    },
+    "text:28": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:28": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:28": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 222
+    },
+    "text:49": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:49": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:49": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 286
+    }
+   }
+  },
+  "bpt6k426164t": {
+   "strata": [
+    "monographie-ocr-partiel"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 424,
+     "audio_views": null,
+     "has_toc": true,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "ok",
+     "identity": "partial",
+     "format": "tei"
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 424
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 0
+    },
+    "text:212": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:212": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:212": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 267
+    },
+    "text:290": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:290": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:290": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 324
+    }
+   }
+  },
+  "bpt6k58026m": {
+   "strata": [
+    "monographie-microfilm"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 274,
+     "audio_views": null,
+     "has_toc": true,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "ok",
+     "identity": null,
+     "format": "html"
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 274
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:91": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:91": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:91": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:137": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:137": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:137": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "bpt6k546505": {
+   "strata": [
+    "monographie-microfilm"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 128,
+     "audio_views": null,
+     "has_toc": true,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "ok",
+     "identity": null,
+     "format": "html"
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 128
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:37": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:37": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:37": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:64": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:64": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:64": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "bpt6k6792966v": {
+   "strata": [
+    "presse-fascicule"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 4
+    },
+    "text:1": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 1388
+    },
+    "text:2": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 1813
+    },
+    "text:3": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:3": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:3": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 2123
+    }
+   }
+  },
+  "bpt6k2579264x": {
+   "strata": [
+    "presse-fascicule"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 5,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "GallicaHTTPError",
+     "status": 400
+    },
+    "text:1": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 11
+    },
+    "text:3": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:3": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:3": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    }
+   }
+  },
+  "bpt6k7187972m": {
+   "strata": [
+    "presse-fascicule"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 4
+    },
+    "text:1": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 3327
+    },
+    "text:2": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 3867
+    },
+    "text:3": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:3": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:3": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 3706
+    }
+   }
+  },
+  "bpt6k2642678": {
+   "strata": [
+    "presse-grand-format"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 4
+    },
+    "text:1": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 6885
+    },
+    "text:2": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 7141
+    },
+    "text:3": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:3": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:3": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 8791
+    }
+   }
+  },
+  "bpt6k2432753": {
+   "strata": [
+    "presse-grand-format"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 4
+    },
+    "text:1": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 7112
+    },
+    "text:2": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 8826
+    },
+    "text:3": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:3": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:3": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 8310
+    }
+   }
+  },
+  "bpt6k2363873": {
+   "strata": [
+    "presse-grand-format"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 4
+    },
+    "text:1": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 7826
+    },
+    "text:2": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 8581
+    },
+    "text:3": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:3": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:3": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 8787
+    }
+   }
+  },
+  "btv1b90661962": {
+   "strata": [
+    "manuscrit-codex"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 169,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 169
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:85": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:85": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:85": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:100": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:100": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:100": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b10087447v": {
+   "strata": [
+    "manuscrit-codex"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 63,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 63
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:32": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:32": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:32": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:62": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:62": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:62": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b10875076b": {
+   "strata": [
+    "manuscrit-codex"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 29,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 29
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:12": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:12": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:12": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:15": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:15": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:15": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b8301717t": {
+   "strata": [
+    "manuscrit-rouleau"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 2,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 2
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b53224612b": {
+   "strata": [
+    "image-photographie"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 1,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 1
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b101016601": {
+   "strata": [
+    "image-photographie"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 1,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 1
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b53185796r": {
+   "strata": [
+    "image-photographie"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 1,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 1
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b8427279v": {
+   "strata": [
+    "image-estampe"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 36,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 36
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:2": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:18": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:18": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:18": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b6929534q": {
+   "strata": [
+    "image-estampe"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 1,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 1
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b10508428q": {
+   "strata": [
+    "image-estampe"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 16,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 16
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:8": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:8": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:8": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:10": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:10": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:10": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b53146097n": {
+   "strata": [
+    "image-album"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 2,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 2
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b532727220": {
+   "strata": [
+    "image-album"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 1,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 1
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b7702458s": {
+   "strata": [
+    "image-album"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 94,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 94
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:47": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:47": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:47": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:65": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:65": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:65": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b532331863": {
+   "strata": [
+    "carte"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 1,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 1
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b531759269": {
+   "strata": [
+    "carte"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 1,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 1
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b5972977v": {
+   "strata": [
+    "carte"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 1,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 1
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b10786799j": {
+   "strata": [
+    "partition"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 2,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 2
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "btv1b10791527k": {
+   "strata": [
+    "partition"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 4
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:2": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:3": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:3": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:3": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "bpt6k316246r": {
+   "strata": [
+    "partition"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 256,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 256
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:128": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:128": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:128": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:153": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:153": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:153": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "bpt6k88152766": {
+   "strata": [
+    "sonore"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": 2,
+     "has_toc": true,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "ok",
+     "identity": "partial",
+     "format": "tei"
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 6
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    },
+    "text:2": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    },
+    "text:3": {
+     "issue": "empty",
+     "identity": null
+    },
+    "alto:3": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    }
+   }
+  },
+  "bpt6k8825463j": {
+   "strata": [
+    "sonore"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": 4,
+     "has_toc": true,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "ok",
+     "identity": "partial",
+     "format": "tei"
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 8
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "alto:1": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    },
+    "text:2": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    },
+    "text:3": {
+     "issue": "empty",
+     "identity": null
+    },
+    "alto:3": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    }
+   }
+  },
+  "bpt6k8816932r": {
+   "strata": [
+    "sonore"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": 4,
+     "has_toc": true,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "ok",
+     "identity": "partial",
+     "format": "tei"
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 8
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "alto:1": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    },
+    "text:2": {
+     "issue": "empty",
+     "identity": null
+    },
+    "alto:2": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    },
+    "text:3": {
+     "issue": "empty",
+     "identity": null
+    },
+    "alto:3": {
+     "issue": "GallicaAccessError",
+     "status": 403
+    }
+   }
+  },
+  "bpt6k89980r": {
+   "strata": [
+    "partenaire"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 14,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 14
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:7": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:7": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:7": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "bpt6k99943r": {
+   "strata": [
+    "partenaire"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 4,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 4
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:2": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:2": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:2": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:3": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:3": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:3": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "bpt6k79689t": {
+   "strata": [
+    "partenaire"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 31,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 31
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:16": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:16": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:16": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "bpt6k1156050j": {
+   "strata": [
+    "multivolume"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 648,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 648
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 0
+    },
+    "text:324": {
+     "issue": "ok",
+     "identity": null
+    },
+    "alto:324": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 248
+    },
+    "text:592": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:592": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:592": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 290
+    }
+   }
+  },
+  "bpt6k30400814": {
+   "strata": [
+    "multivolume"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 609,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": false,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 609
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:305": {
+     "issue": "empty",
+     "identity": null
+    },
+    "alto:305": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    },
+    "text:498": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:498": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:498": {
+     "issue": "GallicaNoOcrError",
+     "status": 500
+    }
+   }
+  },
+  "bpt6k5738651c": {
+   "strata": [
+    "multivolume"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 216,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 216
+    },
+    "text:1": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 3
+    },
+    "text:26": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:26": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:26": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 123
+    },
+    "text:108": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:108": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:108": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 91
+    }
+   }
+  },
+  "bpt6k5492933j": {
+   "strata": [
+    "planches"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 98,
+     "audio_views": null,
+     "has_toc": false,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 98
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 0
+    },
+    "text:27": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:27": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:27": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 151
+    },
+    "text:49": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:49": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:49": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 108
+    }
+   }
+  },
+  "bpt6k5811789p": {
+   "strata": [
+    "planches"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "pagination": {
+     "issue": "ok",
+     "identity": "verified",
+     "image_views": 370,
+     "audio_views": null,
+     "has_toc": true,
+     "has_content": true,
+     "anomalies": []
+    },
+    "toc": {
+     "issue": "ok",
+     "identity": "partial",
+     "format": "tei"
+    },
+    "manifest": {
+     "issue": "ok",
+     "identity": "verified",
+     "canvases": 370
+    },
+    "text:1": {
+     "issue": "empty",
+     "identity": null
+    },
+    "info:1": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:1": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 0
+    },
+    "text:185": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:185": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:185": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 173
+    },
+    "text:295": {
+     "issue": "ok",
+     "identity": null
+    },
+    "info:295": {
+     "issue": "ok",
+     "identity": "verified"
+    },
+    "alto:295": {
+     "issue": "ok",
+     "identity": "partial",
+     "words": 190
+    }
+   }
+  },
+  "bpt6k99999999j": {
+   "strata": [
+    "ark-inconnu"
+   ],
+   "artifacts": {
+    "metadata": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "pagination": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "toc": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    },
+    "manifest": {
+     "issue": "GallicaNotFoundError",
+     "status": 404
+    }
+   }
+  }
+ }
+}
