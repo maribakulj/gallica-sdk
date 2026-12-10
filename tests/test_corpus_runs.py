@@ -100,7 +100,9 @@ def test_status_compares_the_last_plan_with_the_directory(tmp_path: Path) -> Non
 
 
 def test_status_of_all_views_and_of_an_empty_directory(tmp_path: Path) -> None:
-    assert corpus_status(tmp_path).plan is None and corpus_status(tmp_path).complete
+    # A mistyped path is not a corpus where nothing is missing.
+    with pytest.raises(FileNotFoundError, match="not a corpus directory"):
+        corpus_status(tmp_path)
     _corpus(FakeGallica(), "bpt6k1").fetch(tmp_path, metadata=False, text=True, views="all")
     status = corpus_status(tmp_path)
     paths = [artifact.path for artifact in status.documents[0].artifacts]

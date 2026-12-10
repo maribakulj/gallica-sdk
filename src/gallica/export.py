@@ -158,6 +158,12 @@ def _document_info(root: Path, records: list[CorpusArtifactRecord]) -> dict[str,
     return info
 
 
+def _cell(value: str) -> str:
+    """Free text for a spreadsheet: a leading ``=``, ``+``, ``-``, ``@``, tab or return
+    would make it a formula, so it is preceded by an apostrophe (OWASP, CSV injection)."""
+    return f"'{value}" if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
+
+
 def _csv(records: list[CorpusArtifactRecord], info: dict[str, _DocumentInfo]) -> bytes:
     stream = io.StringIO()
     writer = csv.writer(stream, lineterminator="\n")
@@ -178,9 +184,9 @@ def _csv(records: list[CorpusArtifactRecord], info: dict[str, _DocumentInfo]) ->
                 record.retrieved_at,
                 record.run_id or "",
                 record.version or "",
-                document.title or "",
-                " | ".join(document.rights),
-                " | ".join(document.source),
+                _cell(document.title or ""),
+                _cell(" | ".join(document.rights)),
+                _cell(" | ".join(document.source)),
             )
         )
     return stream.getvalue().encode("utf-8")

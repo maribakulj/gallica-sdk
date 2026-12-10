@@ -114,9 +114,14 @@ with Gallica() as gallica:
 
 | `report.status` | Sens |
 |---|---|
-| `complete` | toutes les notices annoncées reçues une fois, total inchangé à la fin (ou `limit` atteinte) |
+| `complete` | autant de notices que le total annoncé, sans répétition, et total inchangé à la fin |
+| `limited` | parcours arrêté à `limit` : la requête a d'autres résultats, à partir de `next_record` |
 | `complete_with_drift` | toutes reçues, mais le total recompté à la fin a changé : l'index a bougé pendant le parcours, l'ensemble obtenu n'est peut-être plus l'ensemble actuel (`anomalies` le décrit). En mode strict (`Gallica(strict=True)`), c'est une erreur |
-| `incomplete` | parcours interrompu par `GallicaIncompleteResultsError` |
+| `incomplete` | parcours interrompu par une erreur, donnée par `anomalies` |
+
+`complete` ne prouve pas plus que ce qu'il compte. Le service ne garantit pas l'ordre des résultats d'une page à l'autre : si une notice quitte l'index pendant qu'une autre y entre, le total ne bouge pas et le SDK ne peut pas le voir. Pour un corpus à publier, refaites le parcours et comparez les deux listes d'ARK.
+
+**Reprise.** Une requête en échec (connexion, 5xx, pause trop longue) lève son erreur et laisse le parcours où il était : redemander la notice suivante renvoie la même page. Pour reprendre dans un autre processus, passez `report.next_record` à `search_all(..., start_record=...)` ; les notices d'avant ne sont alors plus comparées aux nouvelles. Une incohérence entre pages (`GallicaIncompleteResultsError`) est définitive : le parcours la lève à chaque appel.
 
 Le rapport donne aussi la requête, `collapsing`, `limit`, les heures de début et de fin (UTC) et le nombre de notices reçues : de quoi décrire la constitution d'un corpus.
 

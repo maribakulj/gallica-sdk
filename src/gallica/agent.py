@@ -8,6 +8,7 @@ services used and a few usage constraints are written by hand.
 from __future__ import annotations
 
 import inspect
+from datetime import timedelta
 from typing import TypedDict
 
 from .routes import PATHS
@@ -279,7 +280,8 @@ def _parameters(signature: inspect.Signature) -> tuple[ParameterSpec, ...]:
             "required": parameter.default is inspect.Parameter.empty,
         }
         if parameter.default is not inspect.Parameter.empty:
-            spec["default"] = parameter.default
+            default = parameter.default
+            spec["default"] = str(default) if isinstance(default, timedelta) else default
         specs.append(spec)
     return tuple(specs)
 

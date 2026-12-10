@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import traceback
 import warnings
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
+from typing import NoReturn
 
 from ._version import __version__
 from .agent import capabilities
@@ -125,8 +127,20 @@ def _error_payload(exc: BaseException) -> dict[str, object]:
     }
 
 
+class UsageError(ValueError):
+    """The command line itself is wrong: unknown command, missing or invalid argument."""
+
+
+class _Parser(argparse.ArgumentParser):
+    """Reports its errors as exceptions, so that they get the same envelope as others."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        raise UsageError(message)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="gallica", description="Typed access to Gallica through the BnF API gateway."
     )
     parser.add_argument("--pretty", action="store_true", help="Pretty-print JSON output.")
@@ -215,7 +229,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    try:
+        args = build_parser().parse_args(argv)
+    except UsageError as exc:
+        return _fail(exc, EXIT_USAGE, pretty=False)
     pretty = bool(args.pretty)
     retrieved_at = _now().isoformat(timespec="seconds")
     gateway: str | None = None
@@ -248,7 +265,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _fail(exc, EXIT_RETRYABLE if exc.retryable else EXIT_ERROR, pretty=pretty)
     except (TypeError, ValueError) as exc:
         return _fail(exc, EXIT_USAGE, pretty=pretty)
-    except (ExportError, CorpusLockedError) as exc:
+    except (ExportError, CorpusLockedError, OSError) as exc:
+        return _fail(exc, EXIT_ERROR, pretty=pretty)
+    except Exception as exc:  # noqa: BLE001 - the envelope is a promise: no error escapes it
+        traceback.print_exc(file=sys.stderr)
         return _fail(exc, EXIT_ERROR, pretty=pretty)
     _dump(
         {

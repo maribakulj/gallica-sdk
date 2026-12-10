@@ -100,7 +100,7 @@ Gallica.document(ark) -> Document
 Gallica.periodical(ark) -> Periodical
 Gallica.corpus(arks) -> Corpus
 Gallica.search(query, *, start_record=1, maximum_records=50, collapsing=None) -> SearchResults
-Gallica.search_all(query, *, limit=None, page_size=50, collapsing=None) -> SearchWalk
+Gallica.search_all(query, *, limit=None, page_size=50, collapsing=None, start_record=1) -> SearchWalk
 Gallica.categories(query) -> Categories
 Document.page(number) -> Page
 Document.metadata() -> DocumentMetadata
@@ -123,8 +123,8 @@ Periodical.years() -> tuple[int, ...]
 Periodical.issues(year) -> tuple[tuple[date, Document], ...]
 Periodical.issues_on(when) -> tuple[Document, ...]
 Periodical.issue(when) -> Document | None
-Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never') -> CorpusReport
-Corpus.fetch_iter(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never') -> CorpusRun
+Corpus.fetch(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never', max_pause=1:00:00) -> CorpusReport
+Corpus.fetch_iter(output, *, metadata=True, text=False, alto=False, images=False, views=None, image_width=1000, resume=True, max_age=None, revalidate='never', max_pause=1:00:00) -> CorpusRun
 Corpus.status(output, *, verify=False) -> CorpusStatusReport
 ```
 <!-- END GENERATED: canonical-capabilities -->

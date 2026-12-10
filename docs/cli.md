@@ -70,4 +70,4 @@ Le message est aussi écrit sur la sortie d'erreur (`gallica: GallicaNotFoundErr
 | 3 | erreur transitoire (`retryable`) : connexion, 429, 502, 503, 504 ; réessayer après `not_before` |
 | 4 | identité : la réponse porte sur une autre ressource, ou, avec `--strict`, ne dit pas laquelle |
 
-Les erreurs de syntaxe détectées par l'analyseur d'arguments (option inconnue, `--limit 51`) sont écrites en texte sur la sortie d'erreur, avec le code 2, sans objet JSON.
+Les erreurs de syntaxe détectées par l'analyseur d'arguments (option inconnue, `--limit 51`) ont la même enveloppe, avec le type `UsageError` ; l'aide de la commande est écrite sur la sortie d'erreur. Une erreur du système (disque plein, droits insuffisants) ou imprévue aussi, avec le code 1.

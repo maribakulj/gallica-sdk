@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from .ark import normalize_ark
 from .exceptions import GallicaIdentityError, GallicaQueryError, GallicaResponseError
+from .formats._json import load_json
 from .identity import IdentityEvidence, IdentityStatus
 from .models import (
     ContentSearchItem,
@@ -383,7 +384,7 @@ def _parse_content_search_json(
     content: str | bytes, *, fallback_query: str
 ) -> ContentSearchResults:
     try:
-        payload: object = json.loads(content)
+        payload = load_json(content)
     except ValueError as exc:
         raise GallicaResponseError("ContentSearch response is not valid JSON") from exc
     if not isinstance(payload, dict):

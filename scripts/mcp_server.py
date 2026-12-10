@@ -88,10 +88,7 @@ def call_tool(name: str, arguments: Mapping[str, object]) -> dict[str, Any]:
         return _error_result(str(exc))
     stdout, stderr = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-        try:
-            cli.main(argv)
-        except SystemExit:  # argparse refused the arguments; its message is on stderr
-            return _error_result(stderr.getvalue().strip().splitlines()[-1])
+        cli.main(argv)
     payload = json.loads(stdout.getvalue())
     return {
         "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}],

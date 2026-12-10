@@ -50,6 +50,23 @@ class GallicaGoneError(GallicaHTTPError):
     """The document was withdrawn and is no longer available online (HTTP 410)."""
 
 
+class GallicaRedirectError(GallicaHTTPError):
+    """The service redirects to something else than the resource requested.
+
+    A redirection is followed only within the gateway and towards the same document
+    and view. Otherwise nothing is fetched: :attr:`location` is the target and
+    :attr:`ark` the name of the document it points to, when it names one (an ARK
+    replaced by another, for instance). Request that document explicitly if it suits.
+    """
+
+    def __init__(
+        self, message: str, *, status_code: int, url: str, location: str, ark: str | None
+    ) -> None:
+        super().__init__(message, status_code=status_code, url=url)
+        self.location = location
+        self.ark = ark
+
+
 class GallicaAccessError(GallicaHTTPError):
     """Access to the document is restricted (HTTP 401 or 403)."""
 

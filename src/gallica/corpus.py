@@ -46,7 +46,7 @@ import httpx
 from ._checks import check_int
 from ._version import __version__
 from .ark import normalize_ark
-from .exceptions import GallicaError, GallicaHTTPError
+from .exceptions import GallicaError, GallicaHTTPError, GallicaRateLimitError
 from .formats.alto import AltoFormatError, read_alto
 from .formats.image import ImageFormatError, read_image_header
 from .identity import IdentityStatus, alto_identity, pagination_identity
@@ -600,6 +600,18 @@ def _read_lines(path: Path) -> Iterator[dict[str, Any]]:
                 yield payload
 
 
+#: Times an artifact is asked for again after a pause the gateway asked for.
+_ATTEMPTS_AFTER_PAUSE = 3
+
+
+class _LongPause(Exception):
+    """The gateway asked for a longer pause than the run accepts: stop it."""
+
+    def __init__(self, error: GallicaRateLimitError) -> None:
+        super().__init__(str(error))
+        self.error = error
+
+
 def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusReport:
     """Compare what the last plan of a corpus directory expects with what it holds.
 
@@ -609,6 +621,8 @@ def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusRe
     as ``failed`` (``ViewNotFound``), as :meth:`Corpus.fetch` records it.
     """
     root = Path(output)
+    if not (root / RUNS_NAME).is_file() and not (root / JOURNAL_NAME).is_file():
+        raise FileNotFoundError(f"{root} is not a corpus directory: no {JOURNAL_NAME}")
     runs: list[tuple[str, bool]] = []
     finished: set[str] = set()
     plan: dict[str, Any] | None = None
@@ -873,6 +887,20 @@ class Corpus:
         width = int(str(request.parameters["width"]))
         return f"{routes.iiif_image(request.ark, view)}/full/{width},/0/default.jpg"
 
+    def _download_after_pauses(
+        self, request: _ArtifactRequest, document: Document, max_pause: float
+    ) -> bytes:
+        """Download an artifact, sitting out the pauses the gateway asks for."""
+        for attempt in range(_ATTEMPTS_AFTER_PAUSE + 1):
+            try:
+                return self._download(request, document)
+            except GallicaRateLimitError as exc:
+                if not self._gallica._transport.wait_for_pause(max_pause):
+                    raise _LongPause(exc) from exc
+                if attempt == _ATTEMPTS_AFTER_PAUSE:
+                    raise
+        raise AssertionError("unreachable")  # pragma: no cover
+
     @staticmethod
     def _download(request: _ArtifactRequest, document: Document) -> bytes:
         if request.kind == "metadata":
@@ -937,6 +965,7 @@ class Corpus:
         resume: bool = True,
         max_age: timedelta | None = None,
         revalidate: Revalidation = "never",
+        max_pause: timedelta = timedelta(hours=1),
     ) -> CorpusReport:
         """Download the requested artifacts of every document into ``output``.
 
@@ -955,6 +984,11 @@ class Corpus:
         and fetches the whole document again when its OAI ``datestamp`` changed. Only one process
         may write to a directory at a time (:class:`CorpusLockedError`). Service
         errors are recorded per artifact in the report; local I/O errors propagate.
+
+        When the gateway asks for a pause (HTTP 429), the run waits until it is over and
+        asks for the same artifact again. A pause longer than ``max_pause`` stops the run
+        with :class:`GallicaRateLimitError`: nothing is recorded as failed for it, and
+        the same call resumes later.
         """
         run = self.fetch_iter(
             output,
@@ -967,6 +1001,7 @@ class Corpus:
             resume=resume,
             max_age=max_age,
             revalidate=revalidate,
+            max_pause=max_pause,
         )
         items = tuple(run)
         root = Path(output)
@@ -991,6 +1026,7 @@ class Corpus:
         resume: bool = True,
         max_age: timedelta | None = None,
         revalidate: Revalidation = "never",
+        max_pause: timedelta = timedelta(hours=1),
     ) -> CorpusRun:
         """Like :meth:`fetch`, one :class:`CorpusItemResult` per document as it is
         done, without keeping them: memory does not grow with the corpus.
@@ -1010,6 +1046,8 @@ class Corpus:
         image_width = check_int("image_width", image_width)
         if max_age is not None and (not isinstance(max_age, timedelta) or max_age < timedelta(0)):
             raise ValueError("max_age must be a non-negative timedelta")
+        if not isinstance(max_pause, timedelta) or max_pause < timedelta(0):
+            raise ValueError("max_pause must be a non-negative timedelta")
         if revalidate not in ("never", "if-changed"):
             raise ValueError("revalidate must be 'never' or 'if-changed'")
         if revalidate == "if-changed" and not metadata:
@@ -1052,6 +1090,7 @@ class Corpus:
                 resume=resume,
                 max_age=max_age,
                 revalidate=revalidate,
+                max_pause=max_pause.total_seconds(),
             ),
         )
 
@@ -1070,6 +1109,7 @@ class Corpus:
         resume: bool,
         max_age: timedelta | None,
         revalidate: Revalidation,
+        max_pause: float,
     ) -> Iterator[CorpusItemResult]:
         with _directory_lock(root):
             runs = root / RUNS_NAME
@@ -1101,6 +1141,7 @@ class Corpus:
                         resume=resume,
                         max_age=max_age,
                         revalidate=revalidate,
+                        max_pause=max_pause,
                     )
                     payload = asdict(item)
                     for key in ("metadata_path", "text_paths", "alto_paths", "image_paths"):
@@ -1142,6 +1183,7 @@ class Corpus:
         resume: bool,
         max_age: timedelta | None,
         revalidate: Revalidation,
+        max_pause: float,
     ) -> CorpusItemResult:
         document = self._gallica.document(ark)
         requested: list[_ArtifactRequest] = []
@@ -1188,7 +1230,9 @@ class Corpus:
                 stored[request.relative_path] = reused
                 return reused
             try:
-                content = self._download(request, document)
+                content = self._download_after_pauses(request, document, max_pause)
+            except _LongPause as exc:
+                raise exc.error from None
             except GallicaError as exc:
                 failure = replace(self._failure_for(request, exc), run_id=run_id)
                 _append_line(journal, {"event": "failed", "ark": ark, "failure": asdict(failure)})

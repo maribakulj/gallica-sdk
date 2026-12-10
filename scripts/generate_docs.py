@@ -27,7 +27,10 @@ def _signature(spec: CapabilitySpec) -> str:
         if parameter.get("required", False):
             rendered.append(parameter["name"])
         else:
-            rendered.append(f"{parameter['name']}={parameter.get('default')!r}")
+            default = parameter.get("default")
+            # A duration is described by its text (1:00:00), not by a Python string.
+            shown = default if parameter["type"].startswith("timedelta") else repr(default)
+            rendered.append(f"{parameter['name']}={shown}")
     return f"{spec['call']}({', '.join(rendered)}) -> {spec['returns']}"
 
 

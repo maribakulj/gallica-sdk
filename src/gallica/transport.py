@@ -26,6 +26,7 @@ from .exceptions import (
     GallicaHTTPError,
     GallicaNotFoundError,
     GallicaRateLimitError,
+    GallicaRedirectError,
     GallicaResponseError,
     GallicaServerError,
 )
@@ -63,6 +64,11 @@ DEFAULT_IMAGE_BYTES_PER_MINUTE = image_bytes_for()
 #: images are a separate service, paced by request count (``image_precomputed``).
 IMAGE_BUCKETS = frozenset({"iiif_image"})
 DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024 * 1024
+#: Longest shared pause taken from a ``Retry-After``, in seconds: an absurd value must
+#: not freeze a limiter whose state outlives the process.
+MAX_PAUSE_SECONDS = 86_400.0
+_MAX_REDIRECTS = 5
+_ARK_IN_URL_RE = re.compile(r"ark:/\d{5}/([a-z0-9]+)(?:/f(\d+))?", re.IGNORECASE)
 
 _RETRY_STATUSES = frozenset({429, 502, 503, 504})
 # Page markers are only trusted on error statuses: a successful page proxied by a
@@ -105,6 +111,16 @@ def _check_interval(name: str, value: float) -> None:
         raise TypeError(f"rate-limit intervals must be numbers ({name!r})")
     if not math.isfinite(value) or value < 0:
         raise ValueError(f"rate-limit intervals must be finite and >= 0 ({name!r})")
+
+
+def _named_resources(url: httpx.URL) -> set[tuple[str, str | None]]:
+    """The documents, and their view, that a service URL names: ``ark:/…/<name>[/f<n>]``
+    anywhere in it, or the ``O`` and ``Deb`` parameters of the ALTO service."""
+    text = " ".join((url.path, *url.params.values()))
+    found = {(name.lower(), view or None) for name, view in _ARK_IN_URL_RE.findall(text)}
+    if url.params.get("O"):
+        found.add((url.params["O"].lower(), url.params.get("Deb")))
+    return found
 
 
 class RateLimiter:
@@ -171,10 +187,10 @@ class RateLimiter:
 
     def cooldown(self, seconds: float) -> None:
         """Delay every request of this limiter, including those already waiting,
-        by at least ``seconds``."""
+        by at least ``seconds`` (at most :data:`MAX_PAUSE_SECONDS`, one day)."""
         if not math.isfinite(seconds) or seconds < 0:
             raise ValueError("cooldown must be finite and >= 0")
-        self.backend.cooldown(seconds)
+        self.backend.cooldown(min(seconds, MAX_PAUSE_SECONDS))
 
     def pause_remaining(self) -> float:
         """Return the seconds left in the current pause (0 when there is none)."""
@@ -245,7 +261,8 @@ def parse_retry_after(raw: str | None, *, now: datetime | None = None) -> float 
     if value.startswith("-") and _DELTA_SECONDS_RE.match(value[1:]):
         return 0.0
     if _DELTA_SECONDS_RE.match(value):
-        return float(value)
+        seconds = float(value)
+        return seconds if math.isfinite(seconds) else None
     retry_at = _parse_retry_at(value)
     if retry_at is None:
         return None
@@ -273,7 +290,7 @@ def _error_details(response: httpx.Response) -> tuple[str | None, str | None]:
         return None, None
     try:
         payload: object = json.loads(response.content)
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, RecursionError):
         return None, None
     if not isinstance(payload, dict):
         return None, None
@@ -419,7 +436,6 @@ class Transport:
         self._owns_client = client is None
         self._client = client or httpx.Client(
             timeout=timeout,
-            follow_redirects=True,
             headers={"User-Agent": user_agent, "Accept": "*/*"},
         )
         self._retries = retries
@@ -453,9 +469,8 @@ class Transport:
         except httpx.InvalidURL as exc:
             raise ValueError(f"invalid URL {url!r}: {exc}") from exc
         try:
-            streamed = self._client.send(request, stream=True)
-        except httpx.TooManyRedirects as exc:
-            raise GallicaResponseError(f"too many redirects for {request.url}") from exc
+            # Redirections are checked one by one (see _follow), whatever the client does.
+            streamed = self._client.send(request, stream=True, follow_redirects=False)
         except httpx.DecodingError as exc:
             raise GallicaResponseError(f"response body of {request.url} cannot be decoded") from exc
         except httpx.RequestError as exc:
@@ -490,9 +505,74 @@ class Transport:
             headers=headers,
             content=b"" if oversized else b"".join(chunks),
             request=streamed.request,
-            history=streamed.history,
             extensions=streamed.extensions,
         )
+
+    @staticmethod
+    def _redirect_target(response: httpx.Response) -> httpx.URL:
+        """Where a redirection leads, if it may be followed: same gateway, same
+        document and view. Raise :class:`GallicaRedirectError` otherwise."""
+        location = response.headers["Location"]
+        source = response.request.url
+        target = source.join(location)  # an unreadable one is refused by httpx itself
+        if "/altcha" in target.path.lower():
+            raise GallicaBlockedError(
+                f"request was intercepted by an anti-bot challenge: {source}",
+                status_code=response.status_code,
+                url=str(source),
+            )
+        same_origin = source.host == target.host and (
+            (source.scheme, source.port) == (target.scheme, target.port)
+            or (source.scheme, target.scheme) == ("http", "https")
+        )
+        named = _named_resources(target)
+        if same_origin and named == _named_resources(source):
+            return target
+        names = sorted({name for name, _ in named})
+        what = "another host" if not same_origin else "another resource"
+        raise GallicaRedirectError(
+            f"HTTP {response.status_code} for {source}: redirected to {what}, {target}",
+            status_code=response.status_code,
+            url=str(source),
+            location=str(target),
+            ark=names[0] if len(names) == 1 else None,
+        )
+
+    def _follow(
+        self, url: str, params: Mapping[str, Any] | None, bucket: str
+    ) -> httpx.Response:
+        """Send the request, then its redirections within the same resource, each one
+        paced like a request."""
+        response = self._send(url, params, bucket)
+        for _ in range(_MAX_REDIRECTS):
+            if not response.has_redirect_location:
+                return response
+            target = self._redirect_target(response)
+            self.limiter.acquire(bucket)
+            response = self._send(str(target), None, bucket)
+        if response.has_redirect_location:
+            raise GallicaResponseError(f"too many redirects for {url}")
+        return response
+
+    def wait_for_pause(self, longest: float) -> bool:
+        """Sleep until the pause the gateway asked for is over and return ``True``, or
+        return ``False`` at once when more than ``longest`` seconds remain.
+
+        For callers that work for hours, like :meth:`Corpus.fetch
+        <gallica.corpus.Corpus.fetch>`; :meth:`get` itself never waits longer than
+        ``max_retry_wait``.
+        """
+        remaining = self.limiter.pause_remaining()
+        if remaining > longest:
+            return False
+        if remaining > 0:
+            logger.warning(
+                "the gateway asked for a pause: waiting %.0f s",
+                remaining,
+                extra={"gallica_event": "pause", "gallica_delay": round(remaining, 3)},
+            )
+            self._sleep(remaining)
+        return True
 
     def get(
         self,
@@ -515,7 +595,7 @@ class Transport:
             self.limiter.acquire(bucket)
             started = time.monotonic()
             try:
-                response = self._send(url, params, bucket)
+                response = self._follow(url, params, bucket)
             except GallicaConnectionError as exc:
                 delay = min(self._backoff(attempt), self._max_retry_wait)
                 if attempt >= self._retries:

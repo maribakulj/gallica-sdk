@@ -13,6 +13,7 @@ from gallica import (
     GallicaIdentityError,
     GallicaIncompleteResultsError,
     GallicaResponseError,
+    GallicaServerError,
     SearchStatus,
     Transport,
 )
@@ -154,18 +155,70 @@ def test_complete_walk_and_report() -> None:
     assert {r["collapsing"] for r in index.requests} == {"false"}
 
 
-def test_limit_is_complete_without_recount() -> None:
+def test_a_limit_below_the_total_is_not_complete() -> None:
     index = Index(ARKS)
     walk = _gallica(index).search_all("q", page_size=3, limit=4)
     assert len(list(walk)) == 4
     assert walk.report is not None
     assert (walk.report.status, walk.report.received, walk.report.total_at_end) == (
-        "complete",
+        SearchStatus.LIMITED,
         4,
         None,
     )
+    assert walk.report.next_record == 5
     assert "collapsing" not in index.requests[0]
     assert len(index.requests) == 2
+
+
+def test_a_limit_above_the_total_is_complete() -> None:
+    walk = _gallica(Index(ARKS)).search_all("q", page_size=3, limit=50)
+    assert len(list(walk)) == 7
+    assert walk.report is not None
+    assert (walk.report.status, walk.report.next_record) == (SearchStatus.COMPLETE, None)
+
+
+def test_a_failed_request_interrupts_then_the_walk_goes_on() -> None:
+    index = Index(ARKS)
+    down = [True]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params["startRecord"] == "4" and down[0]:
+            return httpx.Response(500)
+        return index(request)
+
+    transport = Transport(client=httpx.Client(transport=httpx.MockTransport(handler)), intervals={})
+    walk = Gallica(transport=transport).search_all("q", page_size=3)
+    received = [walk.next_item().ark for _ in range(3)]
+    for _ in range(2):  # asking again is not a clean end
+        with pytest.raises(GallicaServerError):
+            next(walk)
+    assert walk.report is not None
+    assert (walk.report.status, walk.report.received) == (SearchStatus.INCOMPLETE, 3)
+    assert walk.report.next_record == 4 and "GallicaServerError" in walk.report.anomalies[0]
+    down[0] = False
+    received += [item.ark for item in walk.items()]
+    assert received == ARKS
+    assert walk.report.status is SearchStatus.COMPLETE and walk.report.received == 7
+
+
+def test_an_incoherent_walk_never_ends_cleanly() -> None:
+    index = Index(ARKS)
+    index.total_override = 9
+    walk = _gallica(index).search_all("q", page_size=3)
+    with pytest.raises(GallicaIncompleteResultsError):
+        list(walk)
+    with pytest.raises(GallicaIncompleteResultsError):
+        next(walk)
+
+
+def test_start_record_takes_up_an_interrupted_walk() -> None:
+    walk = _gallica(Index(ARKS)).search_all("q", page_size=3, start_record=5)
+    assert [item.ark for item in walk.items()] == ARKS[4:]
+    assert walk.report is not None
+    assert (walk.report.status, walk.report.start_record) == (SearchStatus.COMPLETE, 5)
+    assert list(walk) == []  # a finished walk stays finished
+    beyond = _gallica(Index(ARKS)).search_all("q", start_record=8)
+    assert list(beyond) == []
 
 
 def test_total_changed_at_the_end_is_drift() -> None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import inspect
 from collections.abc import Callable
 from dataclasses import fields
+from datetime import timedelta
 
 import gallica
 from gallica import (
@@ -70,6 +71,7 @@ EXPECTED_ROOT_EXPORTS = (
     "GallicaNotFoundError",
     "GallicaQueryError",
     "GallicaRateLimitError",
+    "GallicaRedirectError",
     "GallicaResponseError",
     "GallicaServerError",
     "GeometryError",
@@ -287,6 +289,7 @@ def test_search_shapes_are_stable() -> None:
         ("limit", "KEYWORD_ONLY", None),
         ("page_size", "KEYWORD_ONLY", 50),
         ("collapsing", "KEYWORD_ONLY", None),
+        ("start_record", "KEYWORD_ONLY", 1),
     )
 
 
@@ -354,4 +357,5 @@ def test_periodical_and_corpus_shapes_are_stable() -> None:
         ("resume", "KEYWORD_ONLY", True),
         ("max_age", "KEYWORD_ONLY", None),
         ("revalidate", "KEYWORD_ONLY", "never"),
+        ("max_pause", "KEYWORD_ONLY", timedelta(hours=1)),
     )

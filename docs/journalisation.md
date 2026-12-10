@@ -19,6 +19,7 @@ Le SDK écrit dans le logger standard `gallica` et n'installe aucun gestionnaire
 | Niveau | Événement (`gallica_event`) | Quand |
 |---|---|---|
 | `DEBUG` | `response` | chaque réponse reçue, réussie ou non |
+| `WARNING` | `pause` | un corpus attend la fin d'une pause demandée par la passerelle |
 | `WARNING` | `retry` | une requête va être retentée (connexion, 429, 502, 503, 504) |
 
 Les erreurs définitives ne sont pas journalisées : elles sont levées (voir [errors.md](errors.md)).
