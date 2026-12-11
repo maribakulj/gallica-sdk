@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Mapping
 from pathlib import Path
 
 import httpx
@@ -40,3 +42,54 @@ class Replay:
         return httpx.Response(int(str(record["status"])), content=content, headers=headers)
 
 
+class WithoutOcr(Replay):
+    """``bpt6k5738219s`` as the gateway answers for a document without OCR (observed in
+    December 2026): ``hasContent=false``, ``nqamoyen`` 0.0, HTTP 500 for
+    the ALTO of every view and an empty text.
+
+    ``alto`` and ``text`` change the answer for some views, ``quality`` the notice:
+    services that disagree. An ALTO status of 200 serves the captured file.
+    """
+
+    def __init__(
+        self,
+        *,
+        alto: int | Mapping[int, int] = 500,
+        text: Mapping[int, httpx.Response] | None = None,
+        quality: str = "0.0",
+    ) -> None:
+        super().__init__()
+        self.alto, self.text, self.quality = alto, text or {}, quality
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if "RequestDigitalElement" in path:
+            self.requested.append(request.url)
+            view = int(request.url.params["Deb"])
+            status = self.alto if isinstance(self.alto, int) else self.alto.get(view, 500)
+            if status != 200:
+                return httpx.Response(status, json={"status": status})
+            xml = (FIXTURES / "alto_prod.xml").read_bytes()  # captured for view 10
+            xml = xml.replace(b"00000010", b"%08d" % view)
+            return httpx.Response(200, content=xml, headers={"Content-Type": "text/xml"})
+        if (page := re.search(r"/f([0-9]+)", path)) and "texte" in path:
+            self.requested.append(request.url)
+            return self.text.get(int(page[1])) or httpx.Response(200, content=b"")
+        response = super().__call__(request)
+        if response.status_code != 200 or "xml" not in response.headers.get("Content-Type", ""):
+            return response
+        body = response.content.replace(b"<hasContent>true", b"<hasContent>false")
+        quality = f"<nqamoyen>{self.quality}".encode()
+        body = re.sub(rb"<nqamoyen>[0-9.]+", quality, body)
+        return httpx.Response(200, content=body, headers={"Content-Type": "text/xml"})
+
+    @property
+    def asked(self) -> list[str]:
+        """The ALTO and text requests, in order: ``alto:1``, ``text:187``..."""
+        found = []
+        for url in self.requested:
+            if "RequestDigitalElement" in url.path:
+                found.append(f"alto:{url.params['Deb']}")
+            elif "texte" in url.path and (page := re.search(r"/f([0-9]+)", url.path)):
+                found.append(f"text:{page[1]}")
+        return found

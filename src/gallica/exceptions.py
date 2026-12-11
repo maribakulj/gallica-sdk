@@ -81,8 +81,9 @@ class GallicaAccessError(GallicaHTTPError):
 
 
 class GallicaNoOcrError(GallicaHTTPError):
-    """The document has no OCR, so no ALTO: the service answers HTTP 500 and the
-    pagination says ``hasContent=false``. Not an incident: asking again is useless."""
+    """The document has no OCR, so no ALTO: the service answers HTTP 500, the pagination
+    says ``hasContent=false`` and the view has no text. Not an incident: asking again
+    is useless."""
 
 
 class GallicaBlockedError(GallicaAccessError):

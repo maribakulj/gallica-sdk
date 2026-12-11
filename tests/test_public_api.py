@@ -258,7 +258,7 @@ EXPECTED_MODEL_FIELDS: tuple[tuple[type[object], tuple[str, ...]], ...] = (
     ),
     (
         CorpusAbsence,
-        ("ark", "kind", "reason", "evidence", "views", "run_id", "checked_at"),
+        ("ark", "kind", "reason", "evidence", "views", "run_id", "checked_at", "probed_views"),
     ),
     (CorpusReport, ("items", "manifest_path", "journal_path", "run_id", "plan_id")),
     (

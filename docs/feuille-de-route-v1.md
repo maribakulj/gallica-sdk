@@ -446,13 +446,13 @@ Total : **environ 5 à 6 mois**.
 **Corpus**
 
 - [x] Tests d'interruption (≥ 500 tirages) sans état incohérent.
-- [x] Million d'artefacts : reprise sans réseau < 10 min, < 500 Mo de RAM. *De 320 à 543 s et 45 Mo selon la machine, sur les runners GitHub (10 décembre 2026), chaque fichier et sa réponse d'origine relus et vérifiés.*
+- [ ] Million d'artefacts : reprise sans réseau en 10 min environ, < 500 Mo de RAM. *De 320 à 642 s et 45 Mo sur les runners GitHub (10 et 11 décembre 2026) : le temps est surtout celui du disque, une machine lente dépasse donc les 10 minutes visées. Chaque fichier et sa réponse d'origine sont relus et vérifiés. La reprise seule est mesurée : l'état (`status()`) et l'export lisent encore tout le journal en mémoire.*
 - [x] Exports RO-Crate et BagIt validés par des outils tiers. *`bagit`, `rocrate-validator`.*
 
 **Exploitation**
 
-- [x] SBOM publié, `pip-audit` propre, `SECURITY.md` à jour.
-- [x] Documentation complète ; chaque garantie renvoie à un test qui échoue quand elle est rompue. *[garanties.md](garanties.md), job `guarantees`.*
+- [x] SBOM joint à chaque publication par le workflow, `pip-audit` propre, `SECURITY.md` à jour.
+- [ ] Documentation complète ; chaque garantie renvoie à un test qui échoue quand elle est rompue. *[garanties.md](garanties.md), job `guarantees`. Une panne est plantée pour chaque ligne du tableau, pas encore pour chaque test cité.*
 - [ ] Pilote mené sur au moins deux projets réels. *Dépend de personnes.*
 - [ ] Gouvernance de publication décidée (§ 7). *Dépend de personnes.*
 
@@ -513,7 +513,7 @@ Une relecture complète du code, des concepts et de la documentation, menée ava
 | Un résultat de recherche ne gardait pas l'ARK du fascicule | `SearchRecord` | `tests/test_sru_records.py` |
 | « Vérifié » disait trop | la preuve dit sa portée : document, numéro, vue | `tests/test_identity.py` |
 | Réponses transformées avant d'être stockées | réponse reçue gardée à côté du dérivé | `tests/test_corpus_format.py::test_every_response_is_kept_as_received` |
-| L'absence d'OCR passait pour une panne | absence typée | `tests/test_corpus_format.py::test_a_document_without_ocr_is_complete_after_one_alto_request` |
+| L'absence d'OCR passait pour une panne | absence typée | `tests/test_corpus_format.py::test_a_document_without_ocr_is_complete_once_every_service_agrees` |
 | Un export incomplet ne le disait pas | phrase de complétude, échecs et absences exportés | `tests/test_export.py::test_the_bag_says_what_is_not_in_it` |
 | `dc:rights` exporté comme mention de droits | droits du manifeste, séparés de la notice | `tests/test_export.py::test_rights_of_the_manifest` |
 | Césures coupées dans le texte de l'ALTO | `AltoPage.text()` | `tests/test_alto_format.py` |
@@ -524,6 +524,14 @@ Une relecture complète du code, des concepts et de la documentation, menée ava
 | Aucun espacement entre deux commandes | état partagé | `tests/test_cli.py::test_commands_share_their_pacing` |
 | Garanties dont le test ne prouvait rien | pannes plantées | `tests/test_guarantees.py::test_every_guarantee_has_a_planted_fault` |
 | Banc comparé à lui-même | contrôles croisés, tirage au hasard | `tests/test_document_bench.py::test_cross_checks_see_a_response_about_something_else` |
+
+### 8.1 bis Troisième revue (11 décembre 2026)
+
+Une nouvelle relecture indépendante, sur le code tenu pour terminé, a trouvé des défauts que la deuxième avait laissés ou que ses corrections avaient créés. Ce tableau se remplit à mesure qu'ils sont corrigés ; les critères du § 6 qu'ils touchent restent ouverts jusque-là.
+
+| Défaut trouvé | Correction | Test |
+|---|---|---|
+| Une seule erreur 500, ou un accès refusé, faisait noter un document « sans OCR » pour de bon, et le corpus se disait complet | toutes les sources doivent être d'accord ; un refus est un échec | `tests/test_corpus_format.py::test_one_service_that_disagrees_is_enough_to_ask_for_the_ocr`, `tests/test_corpus_format.py::test_a_refused_access_is_not_an_absence` |
 
 ### 8.2 Prévu, et pas fait
 

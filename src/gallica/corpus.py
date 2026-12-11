@@ -52,12 +52,10 @@ from ._checks import check_int
 from ._version import __version__
 from .ark import normalize_ark
 from .exceptions import (
-    GallicaAccessError,
-    GallicaBlockedError,
     GallicaError,
     GallicaHTTPError,
-    GallicaNoOcrError,
     GallicaRateLimitError,
+    GallicaServerError,
 )
 from .formats._json import load_json
 from .formats.alto import AltoFormatError, AltoPage, read_alto
@@ -95,8 +93,8 @@ LOCK_NAME = ".corpus.lock"
 #: SQLite index of the journal: a cache rebuilt from ``artifacts.jsonl`` when missing,
 #: damaged or out of step; never exported, safe to delete.
 INDEX_NAME = ".artifacts-index.sqlite"
-# 2: absences.
-_INDEX_SCHEMA = 2
+# 3: the lines of the journal as they are.
+_INDEX_SCHEMA = 3
 _INDEX_HEAD = 4096
 _INDEX_BATCH = 10_000
 # 4: the response as received is stored beside what is derived from it.
@@ -182,22 +180,27 @@ class CorpusArtifactFailure:
 class CorpusAbsence:
     """Artifacts that do not exist at the BnF, as opposed to a failure to get them.
 
-    Two services must agree: the pagination says that the document has no OCR, and the
-    gateway does not serve the ALTO of a view. The pagination alone is not enough: it
-    says so of some documents whose OCR is served (observed, December 2026).
+    Every service asked must agree: the pagination says that the document has no OCR, the
+    notice gives it no OCR quality, and several views spread over the document have
+    neither ALTO (HTTP 500) nor text. The pagination alone is not enough: it says so of
+    some documents whose OCR is served (observed, December 2026). A refused access
+    (HTTP 401 or 403) proves nothing: it is recorded as a failure, never as an absence.
     """
 
     ark: str
     kind: ArtifactKind
-    #: ``no-ocr``: the document has no OCR, so neither text nor ALTO.
+    #: ``no-ocr``: no OCR found, so neither text nor ALTO.
     reason: Literal["no-ocr"]
-    #: What says so, e.g. ``"Pagination hasContent=false; ALTO of view 1: HTTP 500"``.
+    #: What says so, e.g. ``"Pagination hasContent=false; notice nqamoyen=0; views 1, 5,
+    #: 9: ALTO HTTP 500, no text"``.
     evidence: str
     #: Number of requested views concerned.
     views: int
     run_id: str | None = None
     #: When the gateway was asked (UTC, ISO 8601).
     checked_at: str | None = None
+    #: Views whose ALTO and text were asked for.
+    probed_views: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -535,7 +538,9 @@ def _stored_absence(raw_line: bytes | str) -> dict[str, Any] | None:
     if not isinstance(payload, dict) or payload.get("event") != "absent":
         return None
     raw = payload.get("absence")
-    return raw if isinstance(raw, dict) and raw.get("checked_at") and raw.get("evidence") else None
+    # Without ``probed_views``, the absence was concluded from too little: ask again.
+    needed = ("checked_at", "evidence", "probed_views")
+    return raw if isinstance(raw, dict) and all(raw.get(name) for name in needed) else None
 
 
 def _artifact_record(raw: dict[str, Any]) -> CorpusArtifactRecord | None:
@@ -609,7 +614,6 @@ class _JournalIndex:
             # A cache: losing its last writes costs a re-read of the journal, never data.
             db.execute("PRAGMA synchronous=OFF")
             db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value)")
-            db.execute("CREATE TABLE IF NOT EXISTS records (path TEXT PRIMARY KEY, record TEXT)")
             row = db.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
             if row is None or row[0] != _INDEX_SCHEMA:
                 self._reset(db)
@@ -621,7 +625,8 @@ class _JournalIndex:
     @staticmethod
     def _reset(db: sqlite3.Connection) -> None:
         db.execute("BEGIN")
-        db.execute("DELETE FROM records")
+        db.execute("DROP TABLE IF EXISTS records")
+        db.execute("CREATE TABLE records (path TEXT PRIMARY KEY, line TEXT)")
         db.execute("DELETE FROM meta")
         db.executemany(
             "INSERT INTO meta VALUES (?, ?)",
@@ -670,7 +675,7 @@ class _JournalIndex:
                     offset += len(raw_line)
                     record = _stored_record(raw_line)
                     if record is not None:
-                        rows.append((record.path, json.dumps(asdict(record), sort_keys=True)))
+                        rows.append((record.path, raw_line.decode("utf-8")))
                         key = _absence_key(record.ark, record.kind)
                         if key in absent:  # it exists after all
                             absent.discard(key)
@@ -678,7 +683,7 @@ class _JournalIndex:
                     elif b'"absent"' in raw_line and (absence := _stored_absence(raw_line)):
                         key = _absence_key(absence.get("ark"), absence.get("kind"))
                         absent.add(key)
-                        rows.append((key, json.dumps(absence, sort_keys=True)))
+                        rows.append((key, raw_line.decode("utf-8")))
                     if len(rows) >= _INDEX_BATCH:
                         self._db.executemany("INSERT OR REPLACE INTO records VALUES (?, ?)", rows)
                         rows.clear()
@@ -694,19 +699,18 @@ class _JournalIndex:
             self._db.execute("COMMIT")
 
     def get(self, path: str) -> CorpusArtifactRecord | None:
-        row = self._db.execute("SELECT record FROM records WHERE path = ?", (path,)).fetchone()
+        row = self._db.execute("SELECT line FROM records WHERE path = ?", (path,)).fetchone()
         if row is None:
             return None
-        return _artifact_record(json.loads(row[0]))
+        return _stored_record(row[0])
 
     def absence(self, ark: str, kind: str) -> dict[str, Any] | None:
         row = self._db.execute(
-            "SELECT record FROM records WHERE path = ?", (_absence_key(ark, kind),)
+            "SELECT line FROM records WHERE path = ?", (_absence_key(ark, kind),)
         ).fetchone()
         if row is None or row[0] is None:
             return None
-        found: dict[str, Any] = json.loads(row[0])
-        return found
+        return _stored_absence(row[0])
 
     def close(self) -> None:
         self._db.close()
@@ -796,8 +800,20 @@ def _read_lines(path: Path) -> Iterator[dict[str, Any]]:
 
 #: Times an artifact is asked for again after a pause the gateway asked for.
 _ATTEMPTS_AFTER_PAUSE = 3
-#: Views whose ALTO is asked for, at most, to know whether a document has OCR.
-_OCR_PROBES = 3
+
+
+def _ocr_probes(views: int) -> tuple[int, ...]:
+    """The views asked to know whether a document has OCR: first, middle and last."""
+    return tuple(sorted({1, (views + 1) // 2, views}))
+
+
+@dataclass(frozen=True, slots=True)
+class _NoOcr:
+    """What shows that a document has no OCR."""
+
+    evidence: str
+    checked_at: str
+    probed_views: tuple[int, ...]
 
 
 class _LongPause(Exception):
@@ -1145,7 +1161,8 @@ class Corpus:
             text = page.fetch_text()
             return text.value.encode("utf-8"), text
         if request.kind == "alto":
-            alto = page.fetch_alto()
+            # As the service answers: a 500 is told from an absence of OCR elsewhere.
+            alto = page._request_alto()
             return alto.value.xml, alto
         image = page.fetch_image(width=int(str(request.parameters["width"])), fmt="jpg")
         return image.value, image
@@ -1224,8 +1241,8 @@ class Corpus:
             parameters=request.parameters,
             error_type=type(exc).__name__,
             message=str(exc),
-            # The document has OCR, or no ALTO would have been requested: this 500 is an
-            # incident, not the service's way of saying that there is none.
+            # Nothing proved that the document has no OCR, or no ALTO would have been
+            # requested: this 500 is an incident until shown otherwise.
             retryable=exc.retryable or (request.kind == "alto" and status == 500),
             status_code=status,
             sdk_version=__version__,
@@ -1255,8 +1272,8 @@ class Corpus:
         ``ViewNotFound`` failure without a request; if the pagination itself fails, no
         page-level artifact of that document is requested and only that failure is
         recorded (resume retries both). When the pagination says that the document has no
-        OCR, its text and ALTO are recorded as absent (:class:`CorpusAbsence`), after one
-        ALTO request. Images are stored per width (``image-<width>.jpg``), so changing
+        OCR, the notice and up to three views (ALTO, then text) are asked too: the text and
+        ALTO are recorded as absent (:class:`CorpusAbsence`) only if all agree. Images are stored per width (``image-<width>.jpg``), so changing
         ``image_width`` keeps earlier files. ``iiif_manifest`` stores the manifest, the only
         response with the rights URI and the required statement (5 requests per minute).
 
@@ -1513,39 +1530,54 @@ class Corpus:
                 return None
             return record
 
-        # An ALTO asked for to know whether the document has OCR, kept for ``obtain``.
+        # What was asked for to know whether the document has OCR, kept for ``obtain``.
         probed: dict[str, tuple[bytes, Fetched[Any]]] = {}
 
-        def without_ocr(views: tuple[int, ...], wanted: Sequence[str]) -> tuple[str, str] | None:
-            """What shows that the document has no OCR, and when it was seen; ``None``
-            when an ALTO is served, or when nothing can be concluded. The pagination
-            already says that there is none: it takes the ALTO service to agree."""
+        def without_ocr(
+            count: int, views: tuple[int, ...], wanted: Sequence[str], quality: float | None
+        ) -> _NoOcr | None:
+            """What shows that the document has no OCR; ``None`` as soon as one service
+            says otherwise, refuses or fails. The pagination already says that there is
+            none, which is wrong for some documents."""
             for kind in wanted if reuse else ():
-                stored_first = index.get(_relative_path(ark, kind, views[0], image_width))
-                if stored_first is not None and stored_first.outcome == "stored":
-                    return None
                 known = index.absence(ark, kind)
                 if known is not None and (
                     oldest is None or _parse_time(str(known["checked_at"])) >= oldest
                 ):
-                    return str(known["evidence"]), str(known["checked_at"])
-            for view in views[:_OCR_PROBES]:
-                request = self._page_request(root, ark, "alto", view, image_width)
-                try:
-                    found = self._download_after_pauses(request, document, max_pause)
-                except _LongPause as exc:
-                    raise exc.error from None
-                except (GallicaNoOcrError, GallicaAccessError) as exc:
-                    if isinstance(exc, GallicaBlockedError):
-                        return None
-                    said = f"ALTO of view {view}: HTTP {exc.status_code}"
-                    return f"Pagination hasContent=false; {said}", _now()
-                except GallicaError:
-                    continue  # a passing incident says nothing
-                if "alto" in wanted:
-                    probed[request.relative_path] = found
+                    return _NoOcr(
+                        str(known["evidence"]),
+                        str(known["checked_at"]),
+                        tuple(known["probed_views"]),
+                    )
+                if any(index.get(_relative_path(ark, kind, view)) for view in views):
+                    return None  # settled by an earlier run: there is something to get
+            if quality:
                 return None
-            return None
+            asked = _ocr_probes(count)
+            for kind in ("alto", "text"):
+                for view in asked:
+                    request = self._page_request(root, ark, kind, view, image_width)
+                    try:
+                        found = self._download_after_pauses(request, document, max_pause)
+                    except _LongPause as exc:
+                        raise exc.error from None
+                    except GallicaServerError as exc:
+                        if kind == "alto" and exc.status_code == 500:
+                            continue  # how the service says that there is no ALTO
+                        return None
+                    except GallicaError:
+                        return None
+                    if kind == "alto" or found[0]:
+                        probed[request.relative_path] = found
+                        return None
+            notice = "" if quality is None else f"; notice nqamoyen={quality:g}"
+            numbers = ", ".join(map(str, asked))
+            return _NoOcr(
+                f"Pagination hasContent=false{notice}; "
+                f"view{'s' if len(asked) > 1 else ''} {numbers}: ALTO HTTP 500, no text",
+                _now(),
+                asked,
+            )
 
         def obtain(
             request: _ArtifactRequest, *, fresh: bool = False
@@ -1580,6 +1612,7 @@ class Corpus:
             downloaded = True
             return record
 
+        quality: float | None = None  # ``nqamoyen`` of the notice, when it is known
         if metadata:
             request = self._request(root, _relative_path(ark, "metadata"), ark=ark, kind="metadata")
             if revalidate == "if-changed":
@@ -1590,7 +1623,9 @@ class Corpus:
                 unchanged = record is not None and version is not None and previous == version
                 reuse = resume and unchanged
             else:
-                obtain(request)
+                record = obtain(request)
+            if record is not None:
+                quality = json.loads((root / record.path).read_bytes()).get("ocr_quality")
 
         if iiif_manifest:
             obtain(
@@ -1641,17 +1676,18 @@ class Corpus:
 
                 wanted = [kind for kind in ("text", "alto") if kind in kinds]
                 if pages.has_content is False and document_views and wanted:
-                    evidence = without_ocr(document_views, wanted)
-                    if evidence is not None:
+                    none = without_ocr(pages.image_views, document_views, wanted, quality)
+                    if none is not None:
                         for kind in wanted:
                             absence = CorpusAbsence(
                                 ark=ark,
                                 kind="text" if kind == "text" else "alto",
                                 reason="no-ocr",
-                                evidence=evidence[0],
+                                evidence=none.evidence,
                                 views=len(document_views),
                                 run_id=run_id,
-                                checked_at=evidence[1],
+                                checked_at=none.checked_at,
+                                probed_views=none.probed_views,
                             )
                             absences.append(absence)
                             known = index.absence(ark, kind)

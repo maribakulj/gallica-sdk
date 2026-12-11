@@ -100,6 +100,8 @@ def _without_ocr(request: httpx.Request) -> httpx.Response:
         body = (FIXTURES / "pagination.xml").read_bytes()
         assert b"<hasContent>true" in body
         return httpx.Response(200, content=body.replace(b"<hasContent>true", b"<hasContent>false"))
+    if "RequestDigitalElement" not in request.url.path:
+        return httpx.Response(200, content=b"")  # no text either
     error = {
         "status": 500,
         "error": "INTERNAL_SERVER_ERROR",
@@ -122,6 +124,20 @@ def test_a_500_on_a_document_with_ocr_stays_a_server_error(pagination_status: in
             body = (FIXTURES / "pagination.xml").read_bytes()
             return httpx.Response(pagination_status, content=body)
         return _without_ocr(request)
+
+    with _gallica(handler) as gallica, pytest.raises(GallicaServerError) as raised:
+        gallica.document(DOC).page(1).alto()
+    assert raised.value.status_code == 500
+
+
+@pytest.mark.parametrize("text", [(200, "Un texte océrisé.".encode()), (503, b"")])
+def test_a_text_that_exists_or_fails_denies_the_absence_of_ocr(text: tuple[int, bytes]) -> None:
+    """``hasContent=false`` is wrong for some documents (observed, December 2026)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "Pagination" in request.url.path or "RequestDigitalElement" in request.url.path:
+            return _without_ocr(request)
+        return httpx.Response(text[0], content=text[1], headers={"Content-Type": "text/plain"})
 
     with _gallica(handler) as gallica, pytest.raises(GallicaServerError) as raised:
         gallica.document(DOC).page(1).alto()

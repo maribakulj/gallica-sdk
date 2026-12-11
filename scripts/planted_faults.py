@@ -308,7 +308,7 @@ FAULTS = (
         "_write_atomic(root / record.received_path, content)",
     ),
     Fault(
-        "test_corpus_format.py::test_a_document_without_ocr_is_complete_after_one_alto_request",
+        "test_corpus_format.py::test_a_document_without_ocr_is_complete_once_every_service_agrees",
         "corpus.py",
         "if pages.has_content is False and document_views and wanted:",
         "if False:",
@@ -316,8 +316,32 @@ FAULTS = (
     Fault(
         "test_corpus_format.py::test_ocr_that_the_pagination_denies_is_fetched",
         "corpus.py",
-        "for view in views[:_OCR_PROBES]:",
-        "return 'Pagination hasContent=false', _now()\n            for view in []:",
+        'if kind == "alto" or found[0]:',
+        "if False:",
+    ),
+    Fault(
+        "test_corpus_format.py::test_one_service_that_disagrees_is_enough_to_ask_for_the_ocr",
+        "corpus.py",
+        'for kind in ("alto", "text"):\n                for view in asked:',
+        'for kind in ("alto",):\n                for view in asked:',
+    ),
+    Fault(
+        "test_corpus_format.py::test_a_refused_access_is_not_an_absence",
+        "corpus.py",
+        "                    except GallicaError:\n                        return None\n                    if kind",
+        "                    except GallicaError:\n                        continue\n                    if kind",
+    ),
+    Fault(
+        "test_corpus_format.py::test_an_absence_concluded_from_one_view_is_asked_again",
+        "corpus.py",
+        "all(raw.get(name) for name in needed)",
+        'raw.setdefault("probed_views", [1])',
+    ),
+    Fault(
+        "test_received.py::test_a_text_that_exists_or_fails_denies_the_absence_of_ocr",
+        "client.py",
+        "has_content is False and not self._text(ark, view=view)",
+        "has_content is False",
     ),
     Fault(
         "test_corpus_format.py::test_a_server_error_on_a_document_with_ocr_is_a_retryable_failure",

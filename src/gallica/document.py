@@ -186,6 +186,10 @@ class Page:
         """:meth:`alto` with the response it comes from and what it identifies."""
         return self._gallica._fetch_alto(self.ark, self.number)
 
+    def _request_alto(self) -> Fetched[AltoPage]:
+        """:meth:`fetch_alto` without its explanation of an HTTP 500."""
+        return self._gallica._request_alto(self.ark, self.number)
+
     def fetch_image(
         self,
         *,
@@ -216,8 +220,8 @@ class Page:
         is corrected to UTF-8; the content itself is never modified. A blank view has an
         ALTO without words.
 
-        A document without OCR raises :class:`GallicaNoOcrError` (one more request, for
-        the pagination that says so), a view that does not exist
+        A document without OCR raises :class:`GallicaNoOcrError` (two more
+        requests, for the pagination and the text that say so), a view that does not exist
         :class:`GallicaNotFoundError`.
         """
         return self._gallica._alto(self.ark, self.number)

@@ -18,7 +18,7 @@ from gallica.formats.alto import read_alto
 from gallica.identity import IdentityEvidence, IdentityStatus
 from gallica.models import DocumentMetadata, Pagination
 from gallica.parsing import parse_oai_record, parse_pagination
-from gallica.received import Fetched
+from gallica.received import Fetched, now
 from gallica.routes import Routes
 
 T = TypeVar("T")
@@ -62,7 +62,7 @@ class FakePage:
         text = f"Texte de la vue {self.number}"
         return self.document.serve(f"text:{self.number}", text, f"{text}<br/>".encode())
 
-    def fetch_alto(self) -> Fetched[AltoPage]:
+    def _request_alto(self) -> Fetched[AltoPage]:
         content = fake_alto(self.number)
         return self.document.serve(f"alto:{self.number}", read_alto(content), content)
 
@@ -86,7 +86,7 @@ class FakeDocument:
             value=value,
             content=content,
             url=f"https://openapi.bnf.fr/{key}",
-            retrieved_at="2026-12-10T10:00:00Z",
+            retrieved_at=now(),
             headers={},
             identity=IdentityEvidence(IdentityStatus.UNVERIFIABLE),
             transformation="plain-text" if what.startswith("text") else None,

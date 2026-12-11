@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import httpx
-from gateway_replay import FIXTURES, Replay
+import pytest
+from gateway_replay import FIXTURES, Replay, WithoutOcr
 
 from gallica import Corpus, Gallica, SearchResults, Transport
 from gallica.corpus import JOURNAL_NAME, RUNS_NAME
@@ -29,8 +31,10 @@ def _lines(path: Path) -> list[dict[str, Any]]:
 
 
 def test_every_response_is_kept_as_received(tmp_path: Path) -> None:
-    report = _gallica(Replay()).corpus([DOC]).fetch(
-        tmp_path, text=True, alto=True, images=True, views=[10], image_width=200
+    report = (
+        _gallica(Replay())
+        .corpus([DOC])
+        .fetch(tmp_path, text=True, alto=True, images=True, views=[10], image_width=200)
     )
     (item,) = report.items
     fixtures = {
@@ -72,7 +76,9 @@ def test_every_response_is_kept_as_received(tmp_path: Path) -> None:
     journal = _lines(tmp_path / JOURNAL_NAME)
     assert [line["artifact"]["ocr_date"] for line in journal].count("2009-10-02") == 1
     again = _gallica(Replay()).corpus([DOC]).fetch(tmp_path, alto=True, views=[10])
-    assert {record.ocr_date for record in again.items[0].artifacts if record.kind == "alto"} == {date}
+    assert {record.ocr_date for record in again.items[0].artifacts if record.kind == "alto"} == {
+        date
+    }
     assert "raw_xml" not in json.loads(Path(str(item.metadata_path)).read_text(encoding="utf-8"))
 
 
@@ -89,28 +95,19 @@ def test_a_damaged_response_is_fetched_again(tmp_path: Path) -> None:
     assert received.read_bytes() == original and Corpus.status(tmp_path).complete
 
 
-class _WithoutOcr(Replay):
-    """The replayed document, with a pagination that says it has no OCR, and an ALTO
-    service that agrees (``alto``: its HTTP status) or serves the file all the same."""
-
-    def __init__(self, alto: int = 500) -> None:
-        super().__init__()
-        self.alto = alto
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        response = super().__call__(request)
-        if "RequestDigitalElement" in request.url.path and self.alto != 200:
-            return httpx.Response(self.alto, json={"status": self.alto})
-        if "Pagination" not in request.url.path:
-            return response
-        body = response.content.replace(b"<hasContent>true", b"<hasContent>false")
-        return httpx.Response(200, content=body, headers={"Content-Type": "text/xml"})
+#: First, middle and last view of the document (374 views).
+PROBES = (1, 187, 374)
+EVIDENCE = (
+    "Pagination hasContent=false; notice nqamoyen=0; views 1, 187, 374: ALTO HTTP 500, no text"
+)
 
 
-def test_a_document_without_ocr_is_complete_after_one_alto_request(tmp_path: Path) -> None:
-    replay = _WithoutOcr()
-    report = _gallica(replay).corpus([DOC]).fetch(
-        tmp_path, text=True, alto=True, images=True, views=[10], image_width=200
+def test_a_document_without_ocr_is_complete_once_every_service_agrees(tmp_path: Path) -> None:
+    replay = WithoutOcr()
+    report = (
+        _gallica(replay)
+        .corpus([DOC])
+        .fetch(tmp_path, text=True, alto=True, images=True, views=[10], image_width=200)
     )
     (item,) = report.items
     assert item.status == "success" and item.failure_details == ()
@@ -118,43 +115,109 @@ def test_a_document_without_ocr_is_complete_after_one_alto_request(tmp_path: Pat
         ("text", "no-ocr", 1),
         ("alto", "no-ocr", 1),
     ]
-    evidence = "Pagination hasContent=false; ALTO of view 10: HTTP 500"
-    assert {absence.evidence for absence in item.absences} == {evidence}
-    assert [url.path.rpartition("/")[2] for url in replay.requested if "texte" in url.path] == [
-        "RequestDigitalElement"
-    ]
+    assert {absence.evidence for absence in item.absences} == {EVIDENCE}
+    assert {absence.probed_views for absence in item.absences} == {PROBES}
+    # Spread over the document, whatever the views asked for.
+    assert replay.asked == [f"{kind}:{view}" for kind in ("alto", "text") for view in PROBES]
     status = Corpus.status(tmp_path)
     assert status.complete
     assert (status.count("absent"), status.count("stored"), status.count("failed")) == (2, 3, 0)
     assert [line["event"] for line in _lines(tmp_path / JOURNAL_NAME)].count("absent") == 2
     # Known absences are not asked for again, nor written again.
-    replay = _WithoutOcr()
-    again = _gallica(replay).corpus([DOC]).fetch(
-        tmp_path, text=True, alto=True, images=True, views=[10], image_width=200
+    replay = WithoutOcr()
+    again = (
+        _gallica(replay)
+        .corpus([DOC])
+        .fetch(tmp_path, text=True, alto=True, images=True, views=[10], image_width=200)
     )
     assert again.items[0].status == "skipped" and replay.requested == []
-    assert [absence.evidence for absence in again.items[0].absences] == [evidence] * 2
+    assert [absence.evidence for absence in again.items[0].absences] == [EVIDENCE] * 2
+    assert {absence.probed_views for absence in again.items[0].absences} == {PROBES}
     assert [line["event"] for line in _lines(tmp_path / JOURNAL_NAME)].count("absent") == 2
+
+
+_TEXT = httpx.Response(
+    200, content="Un texte océrisé.".encode(), headers={"Content-Type": "text/plain"}
+)
+
+
+@pytest.mark.parametrize(
+    ("replay", "asked"),
+    [
+        # One incident on the first view: the second probe is served.
+        (lambda: WithoutOcr(alto={187: 200}), ["alto:1", "alto:187"]),
+        # ALTO service down (HTTP 500 everywhere), but a view has text.
+        (
+            lambda: WithoutOcr(text={187: _TEXT}),
+            ["alto:1", "alto:187", "alto:374", "text:1", "text:187"],
+        ),
+        # The text service fails: nothing is known.
+        (
+            lambda: WithoutOcr(text={1: httpx.Response(503)}),
+            ["alto:1", "alto:187", "alto:374", "text:1"],
+        ),
+        # The notice gives a quality to the OCR that the pagination denies (bpt6k426164t).
+        (lambda: WithoutOcr(quality="22.63"), []),
+    ],
+)
+def test_one_service_that_disagrees_is_enough_to_ask_for_the_ocr(
+    replay: Callable[[], WithoutOcr], asked: list[str], tmp_path: Path
+) -> None:
+    gateway = replay()
+    report = _gallica(gateway).corpus([DOC]).fetch(tmp_path, text=True, alto=True, views=[10])
+    (item,) = report.items
+    assert item.absences == ()
+    assert gateway.asked == [*asked, "text:10", "alto:10"]
+    # Here the ALTO of view 10 fails: an incident to retry, not an absence.
+    (failure,) = item.failure_details
+    assert (failure.kind, failure.status_code, failure.retryable) == ("alto", 500, True)
+    assert failure.error_type == "GallicaServerError"
+    assert not Corpus.status(tmp_path).complete
+    # The question is settled: the next run only asks for what is missing.
+    later = WithoutOcr(alto=200)
+    _gallica(later).corpus([DOC]).fetch(tmp_path, text=True, alto=True, views=[10])
+    assert later.asked == ["alto:10"]
+
+
+def test_without_the_notice_the_views_decide(tmp_path: Path) -> None:
+    report = (
+        _gallica(WithoutOcr()).corpus([DOC]).fetch(tmp_path, metadata=False, alto=True, views=[10])
+    )
+    (absence,) = report.items[0].absences
+    assert absence.evidence == EVIDENCE.replace(" notice nqamoyen=0;", "")
+
+
+def test_an_absence_concluded_from_one_view_is_asked_again(tmp_path: Path) -> None:
+    """Journals written before ``probed_views`` trusted a single HTTP 500."""
+    corpus = _gallica(WithoutOcr()).corpus([DOC])
+    corpus.fetch(tmp_path, alto=True, views=[10])
+    lines = _lines(tmp_path / JOURNAL_NAME)
+    for line in lines:
+        if line["event"] == "absent":
+            del line["absence"]["probed_views"]
+    text = "".join(json.dumps(line) + "\n" for line in lines)
+    (tmp_path / JOURNAL_NAME).write_text(text, encoding="utf-8")
+    later = WithoutOcr(alto=200)
+    (item,) = _gallica(later).corpus([DOC]).fetch(tmp_path, alto=True, views=[10]).items
+    assert item.absences == () and len(item.alto_paths) == 1
 
 
 def test_ocr_that_the_pagination_denies_is_fetched(tmp_path: Path) -> None:
     """Seen in December 2026: hasContent=false, and the ALTO of every view served."""
-    replay = _WithoutOcr(alto=200)
-    report = _gallica(replay).corpus([DOC]).fetch(tmp_path, text=True, alto=True, views=[10])
+    replay = WithoutOcr(alto=200)
+    report = _gallica(replay).corpus([DOC]).fetch(tmp_path, text=True, alto=True, views=[1])
     (item,) = report.items
     assert item.absences == () and item.failure_details == ()
     assert [record.kind for record in item.artifacts] == ["metadata", "pagination", "text", "alto"]
     # The ALTO asked for to settle the question is the one stored.
-    assert [url.path for url in replay.requested].count(
-        "/texte/ocr/gallica/1.0.0/RequestDigitalElement"
-    ) == 1
+    assert replay.asked == ["alto:1", "text:1"]
     assert Corpus.status(tmp_path).complete
 
 
 def test_an_absence_ends_when_the_ocr_appears(tmp_path: Path) -> None:
-    corpus = _gallica(_WithoutOcr()).corpus([DOC])
+    corpus = _gallica(WithoutOcr()).corpus([DOC])
     assert corpus.fetch(tmp_path, alto=True, views=[10]).items[0].absences
-    later = _gallica(_WithoutOcr(alto=200)).corpus([DOC])
+    later = _gallica(WithoutOcr(alto=200)).corpus([DOC])
     assert later.fetch(tmp_path, alto=True, views=[10]).items[0].absences  # known: not asked
     (item,) = later.fetch(tmp_path, alto=True, views=[10], resume=False).items
     assert item.absences == () and len(item.alto_paths) == 1
@@ -164,7 +227,7 @@ def test_an_absence_ends_when_the_ocr_appears(tmp_path: Path) -> None:
 
 
 def test_no_absence_is_concluded_from_an_incident(tmp_path: Path) -> None:
-    report = _gallica(_WithoutOcr(alto=503)).corpus([DOC]).fetch(tmp_path, alto=True, views=[10])
+    report = _gallica(WithoutOcr(alto=503)).corpus([DOC]).fetch(tmp_path, alto=True, views=[10])
     (item,) = report.items
     assert item.absences == ()
     assert [failure.status_code for failure in item.failure_details] == [503]
@@ -172,15 +235,26 @@ def test_no_absence_is_concluded_from_an_incident(tmp_path: Path) -> None:
     assert not Corpus.status(tmp_path).complete
 
 
-def test_a_refused_alto_agrees_with_the_pagination(tmp_path: Path) -> None:
-    """Sound recordings: hasContent=false, and 403 from the ALTO service."""
-    report = _gallica(_WithoutOcr(alto=403)).corpus([DOC]).fetch(tmp_path, alto=True, views=[10])
-    (absence,) = report.items[0].absences
-    assert absence.evidence == "Pagination hasContent=false; ALTO of view 10: HTTP 403"
+@pytest.mark.parametrize("status", [401, 403])
+def test_a_refused_access_is_not_an_absence(status: int, tmp_path: Path) -> None:
+    """Sound recordings: hasContent=false, HTTP 403 from the ALTO service, empty texts.
+    The service refuses to say; the corpus does not conclude for it."""
+    report = (
+        _gallica(WithoutOcr(alto=status))
+        .corpus([DOC])
+        .fetch(tmp_path, text=True, alto=True, views=[10])
+    )
+    (item,) = report.items
+    assert item.absences == ()
+    (failure,) = item.failure_details
+    assert (failure.kind, failure.error_type) == ("alto", "GallicaAccessError")
+    assert (failure.status_code, failure.retryable) == (status, False)
+    found = Corpus.status(tmp_path)
+    assert (found.complete, found.count("empty"), found.count("failed")) == (False, 1, 1)
 
 
 def test_a_view_that_does_not_exist_is_a_failure_even_without_ocr(tmp_path: Path) -> None:
-    report = _gallica(_WithoutOcr()).corpus([DOC]).fetch(tmp_path, text=True, views=[10, 99999])
+    report = _gallica(WithoutOcr()).corpus([DOC]).fetch(tmp_path, text=True, views=[10, 99999])
     (item,) = report.items
     assert [failure.error_type for failure in item.failure_details] == ["ViewNotFound"]
     assert [absence.views for absence in item.absences] == [1]
