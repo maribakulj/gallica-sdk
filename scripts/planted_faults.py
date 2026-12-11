@@ -790,6 +790,12 @@ FAULTS = (
         'help="Run one SRU search page."',
         'help="Run one search."',
     ),
+    Fault(
+        "test_cli.py::test_the_output_is_utf8_whatever_the_system",
+        "cli.py",
+        "if isinstance(sys.stdout, io.TextIOWrapper):",
+        "if False:",
+    ),
 )
 
 #: Rows of the page (by a fragment of their first cell) proved otherwise, and how.

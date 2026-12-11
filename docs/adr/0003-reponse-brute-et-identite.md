@@ -20,3 +20,7 @@ Un travail scientifique doit pouvoir prouver ce qu'il a reçu, de quel service, 
 ## Ce qui ferait revoir la décision
 
 Un service qui changerait de format sans préavis : la validation refuserait les réponses, ce qui est voulu ; le SDK serait corrigé, pas assoupli.
+
+## Mise à jour (11 décembre 2026)
+
+Un quatrième statut existe, `partial` : la réponse confirme une partie de ce qui a été demandé (par exemple la vue, mais pas le document). Voir [identite.md](../identite.md).

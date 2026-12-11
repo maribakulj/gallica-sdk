@@ -21,3 +21,7 @@ Les quotas des API Gallica sont publiés par opération et par minute sur [api.b
 ## Ce qui ferait revoir la décision
 
 Une nouvelle table de quotas publiée, ou des mesures publiques montrant que 90 % provoque des blocages.
+
+## Mise à jour (11 décembre 2026)
+
+Le test compare désormais la table au texte de la page publique, conservé dans les tests ; le workflow `live` relit cette page chaque semaine.

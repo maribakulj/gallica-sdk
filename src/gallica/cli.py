@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
@@ -315,7 +316,15 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _write_utf8() -> None:
+    """JSON is UTF-8. A redirected output otherwise takes the encoding of the system
+    (cp1252 on Windows), which cannot write every title."""
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _write_utf8()
     try:
         args = build_parser().parse_args(argv)
     except UsageError as exc:

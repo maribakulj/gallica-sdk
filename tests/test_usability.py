@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from gallica import Gallica
 from gallica.models import DublinCoreRecord, SearchRecord, SearchResults
 
@@ -89,9 +91,5 @@ def test_search_results_arks_and_jsonl(tmp_path: Path) -> None:
 def test_search_all_validates_arguments() -> None:
     gallica = FakePagedGallica()
     for kwargs in ({"limit": 0}, {"page_size": 0}, {"page_size": 51}):
-        try:
+        with pytest.raises(ValueError):
             list(gallica.search_all("x", **kwargs))  # type: ignore[arg-type]
-        except ValueError:
-            pass
-        else:
-            raise AssertionError(f"invalid arguments accepted: {kwargs}")

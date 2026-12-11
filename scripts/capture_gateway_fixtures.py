@@ -1,12 +1,14 @@
 """Capture real responses from the BnF API gateway as offline test fixtures.
 
-Run rarely and by hand: ``python scripts/capture_gateway_fixtures.py``. Requests are
-sequential and spaced; the script records URL, status, media type, size and SHA-256
-of every capture in ``tests/fixtures/gateway/PROVENANCE.json``.
+Run rarely and by hand: ``python scripts/capture_gateway_fixtures.py sru_search.xml`` (the
+names of :data:`CAPTURES`; ``--all`` takes them all again). Requests are sequential and
+spaced; the script records URL, status, media type, size and SHA-256 of every capture in
+``tests/fixtures/gateway/PROVENANCE.json``. A passing incident never replaces a fixture.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import sys
@@ -131,14 +133,34 @@ CAPTURES: tuple[tuple[str, str, dict[str, str] | None], ...] = (
 )
 
 
-def main() -> int:
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    records: list[dict[str, object]] = []
+#: Incidents of the moment: what they answer is not a fixture.
+TRANSIENT = (429, 502, 503, 504)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    known = [name for name, _, _ in CAPTURES]
+    parser.add_argument("names", nargs="*", metavar="NAME", help="fixtures to capture")
+    parser.add_argument("--all", action="store_true", help="capture every fixture again")
+    args = parser.parse_args(argv)
+    if bool(args.names) == args.all:
+        parser.error("give the fixtures to capture, or --all")
+    if unknown := sorted(set(args.names) - set(known)):
+        parser.error(f"not in CAPTURES: {', '.join(unknown)}")
+    captures = [capture for capture in CAPTURES if args.all or capture[0] in args.names]
+
+    provenance = OUTPUT / "PROVENANCE.json"
+    records = {record["file"]: record for record in json.loads(provenance.read_text("utf-8"))}
+    failed = False
     with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=60, follow_redirects=True) as client:
-        for index, (name, url, params) in enumerate(CAPTURES):
+        for index, (name, url, params) in enumerate(captures):
             if index:
                 time.sleep(SPACING_SECONDS)
             response = client.get(url, params=params)
+            if response.status_code in TRANSIENT:
+                print(f"{name}: HTTP {response.status_code}, kept as it was", file=sys.stderr)
+                failed = True
+                continue
             (OUTPUT / name).write_bytes(response.content)
             record = {
                 "file": name,
@@ -149,12 +171,13 @@ def main() -> int:
                 "sha256": hashlib.sha256(response.content).hexdigest(),
                 "captured_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             }
-            records.append(record)
+            records[name] = record
             print(name, record["status"], record["content_type"], record["size"], file=sys.stderr)
-    (OUTPUT / "PROVENANCE.json").write_text(
-        json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    ordered = sorted(records.values(), key=lambda record: known.index(record["file"]))
+    provenance.write_text(
+        json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

@@ -25,3 +25,7 @@ Les quotas sont comptés par adresse IP (ADR 0002). Un limiteur en mémoire ne v
 ## Ce qui ferait revoir la décision
 
 Une passerelle qui exposerait elle-même le crédit restant (en-têtes de quota), qui permettrait de se régler sur elle plutôt que de compter côté client ; ou un besoin de partage sans serveur entre machines.
+
+## Mise à jour (11 décembre 2026)
+
+Exception au dernier point de la décision : la ligne de commande, dont chaque appel est un processus, partage par défaut son espacement dans un fichier SQLite de l'utilisateur (`GALLICA_LIMITER=off` pour ne rien partager). L'API Python garde la mémoire.

@@ -14,3 +14,7 @@ Chaque appel écrit un seul objet JSON : `{"ok": true, "command", "data", "ident
 
 - Rupture avec la sortie de `1.0.0rc1`, signalée dans le CHANGELOG ; elle intervient avant la 1.0.
 - Les réponses brutes ne sortent que sur demande (`--raw`), ce qui garde la sortie lisible et bornée.
+
+## Mise à jour (11 décembre 2026)
+
+Deux codes de sortie s'ajoutent : 5 (`corpus` terminé, mais des artefacts ont échoué) et 130 (interruption par Ctrl-C).

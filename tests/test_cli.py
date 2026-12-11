@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
+import sys
 import warnings
 from pathlib import Path
 from typing import Any
@@ -371,3 +374,19 @@ def test_another_gateway_and_an_application_name(monkeypatch: pytest.MonkeyPatch
     with cli._open(strict=False, base_url="https://gw.example", application="essai/1") as gallica:
         assert gallica.routes.base_url == "https://gw.example"
         assert "essai/1" in gallica._transport.user_agent
+
+
+def test_the_output_is_utf8_whatever_the_system() -> None:
+    """A redirected output takes cp1252 on Windows, which cannot write every title."""
+    done = subprocess.run(
+        [sys.executable, "-c", "from gallica import cli; cli.main(['metadata', 'Отель'])"],
+        capture_output=True,
+        check=True,
+        env={
+            **os.environ,
+            "PYTHONPATH": str(Path(cli.__file__).resolve().parents[1]),
+            "PYTHONIOENCODING": "cp1252",
+        },
+        timeout=60,
+    )
+    assert "Отель" in json.loads(done.stdout.decode("utf-8"))["error"]["message"]

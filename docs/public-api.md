@@ -6,13 +6,14 @@ From 1.0.0, `gallica-sdk` follows [semantic versioning](https://semver.org): wit
 
 - every name in `gallica.__all__`;
 - the documented methods, properties and dataclass fields of those objects;
-- the `gallica` command (its subcommands, options and JSON keys);
+- the names documented in four other modules: `SQLiteLimiterBackend` and `RedisLimiterBackend` (`gallica.limiting`), `export_bag` and `export_csv` (`gallica.export`), `JsonFormatter` (`gallica.logs`), and `intervals_for` and `image_bytes_for` (`gallica.quotas`);
+- the `gallica` command (its subcommands, options, JSON keys and exit codes);
 - the corpus directory layout, journal (`artifacts.jsonl`) and manifest (`manifest.jsonl`) formats, as described in [`corpus.md`](corpus.md);
 - the error class raised for each documented situation ([`errors.md`](errors.md)) and the `retryable` classification.
 
 Not public, and free to change in any release:
 
-- names starting with `_`, and modules other than `gallica` itself (`gallica.parsing`, `gallica.transport`, `gallica.routes`, ...), even when importable — except what `gallica` re-exports;
+- names starting with `_`, and modules other than `gallica` itself (`gallica.parsing`, `gallica.transport`, `gallica.routes`, ...), even when importable, except what `gallica` re-exports and the names listed above;
 - exact URLs and query parameters sent to the gateway;
 - default pacing intervals and retry delays (they may become slower or faster to follow the gateway);
 - error message texts;

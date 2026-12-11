@@ -67,8 +67,13 @@ The 1.0 refonte described in [`docs/feuille-de-route-v1.md`](docs/feuille-de-rou
 - The documentation says how to install the SDK while it is not on PyPI. Two stray images are gone from the repository.
 - The corpus journal and manifest keep the OCR date and software written in each ALTO file (`ocr_date`, `ocr_software`).
 - **Breaking.** Only IIIF 3 is read, the version the gateway serves: `version` is gone from `IIIFPresentationManifest` and `IIIFImageInfo`, and `IIIFImageInfo.profiles` is `profile`.
-- `scripts/planted_faults.py` breaks each guarantee of `docs/garanties.md` on purpose and checks that the test cited for it fails (CI job `guarantees`): each of the 118 cited tests has its fault. Nine tests that missed theirs are stronger.
+- `scripts/planted_faults.py` breaks each guarantee of `docs/garanties.md` on purpose and checks that the test cited for it fails (CI job `guarantees`): each of the 119 cited tests has its fault. Nine tests that missed theirs are stronger.
 - The published quotas are compared with the text of the public page itself, kept in the tests and read again each week by the `live` workflow.
+- The command line and the MCP server write UTF-8 on every system. On Windows, a redirected output took the encoding of the system, and a title it cannot write (Cyrillic, for example) ended in an error without the JSON envelope.
+- `capabilities()` names every service a call may use: `Page.alto` may also read the pagination and the text, `Page.image` the `info.json`. The recipe that locates a word uses `Page.evidence`.
+- The public API page lists the documented names outside `gallica` itself (limiter backends, exports, `JsonFormatter`, pacing helpers) and the exit codes.
+- `scripts/capture_gateway_fixtures.py` captures the fixtures it is given instead of all of them, and an outage no longer replaces one.
+- The `live` workflow also runs the examples. The proposed ruleset requires the jobs `guarantees`, `export-validation` and `redis-backend`.
 - The byte budget of images counts each image in advance, so transfers under way are known to every thread and process. **Breaking** for a backend of your own: `LimiterBackend.reserve()` takes `expected` and `record_transfer()` takes `transfer`.
 - The `gallica` commands of one user share their pacing through a state file (`GALLICA_LIMITER` chooses another one, or `off`). `gallica search --ungrouped` lists documents one by one.
 - `Transport(max_transfer_seconds=600)` bounds a whole response. A client of your own without a `User-Agent` gets the one of the SDK. A wall clock set back no longer blocks `SQLiteLimiterBackend`.

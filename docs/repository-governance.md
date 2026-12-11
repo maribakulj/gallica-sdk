@@ -27,9 +27,14 @@ The required status checks are:
 - `test (3.14)`;
 - `platform-smoke (windows-latest)`;
 - `platform-smoke (macos-latest)`;
-- `package`.
+- `package`;
+- `guarantees`;
+- `export-validation`;
+- `redis-backend`.
 
 These checks are deterministic with respect to the repository code and build environment.
+
+`audit` is not required either: a vulnerability published in a dependency would block every change, including the one that fixes it. The release workflow runs the same audit and stops on it.
 
 `live` and `notebooks` are intentionally **not** branch-protection requirements. Both exercise public Gallica services and can therefore fail because of external availability, throttling or anti-bot behavior even when a proposed code change is sound. They run in `.github/workflows/live.yml`, every Monday and on demand. A release candidate should still be accepted only when the live suite is green.
 
