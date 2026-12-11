@@ -28,7 +28,7 @@ spec.loader.exec_module(server)
 def offline(monkeypatch: pytest.MonkeyPatch) -> None:
     replay = Replay()
 
-    def factory(*, strict: bool = False) -> Gallica:
+    def factory(*, strict: bool = False, **_: object) -> Gallica:
         client = httpx.Client(transport=httpx.MockTransport(replay))
         transport = Transport(client=client, intervals={}, sleeper=lambda _: None)
         return Gallica(transport=transport, strict=strict)

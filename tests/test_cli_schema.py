@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 import pytest
-from gateway_replay import Replay
+from gateway_replay import WithImages
 
 from gallica import Gallica, Transport, capabilities, cli
 from gallica.schema import to_json, type_schema
@@ -21,9 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Any:
-    replay = Replay()
+    replay = WithImages()
 
-    def factory(*, strict: bool = False) -> Gallica:
+    def factory(*, strict: bool = False, **_: object) -> Gallica:
         client = httpx.Client(transport=httpx.MockTransport(replay))
         transport = Transport(client=client, intervals={}, sleeper=lambda _: None)
         return Gallica(transport=transport, strict=strict)
@@ -60,6 +60,7 @@ COMMANDS = [
     ("iiif-manifest", "btv1b8427279v"),
     ("iiif-info", "bpt6k5738219s", "10"),
     ("text", "bpt6k5738219s", "10"),
+    ("alto", "bpt6k5738219s", "10"),
     ("evidence", "bpt6k5738219s", "10", "Etretat"),
     ("years", "cb344551004"),
     ("issues", "cb344551004", "1840"),
@@ -77,7 +78,11 @@ def test_outputs_validate(run: Any, validator: Any, argv: tuple[str, ...], raw: 
 def test_corpus_commands_validate(run: Any, validator: Any, tmp_path: Path) -> None:
     corpus = tmp_path / "corpus"
     cli._open(strict=False).corpus(["bpt6k5738219s"]).fetch(corpus, text=True, views=[10])  # type: ignore[operator]
+    fetched = ("corpus", str(tmp_path / "new"), "bpt6k5738219s", "--text", "--views")
     for argv in (
+        (*fetched, "10"),
+        (*fetched, "10,9999"),
+        ("image", "bpt6k5738219s", "10", str(tmp_path / "view.jpg"), "--width", "1000"),
         ("corpus-status", str(corpus), "--verify"),
         ("export-csv", str(corpus), str(tmp_path / "corpus.csv")),
         (
@@ -93,7 +98,7 @@ def test_corpus_commands_validate(run: Any, validator: Any, tmp_path: Path) -> N
         ),
     ):
         code, payload = run(*argv)
-        assert code == cli.EXIT_OK, payload
+        assert code == (cli.EXIT_INCOMPLETE if "10,9999" in argv else cli.EXIT_OK), payload
         _strict(validator, payload)
 
 

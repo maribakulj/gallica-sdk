@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import warnings
 from pathlib import Path
@@ -9,7 +10,7 @@ from typing import Any
 
 import httpx
 import pytest
-from gateway_replay import Replay
+from gateway_replay import WithImages
 
 from gallica import (
     Gallica,
@@ -24,9 +25,9 @@ from gallica import (
 
 @pytest.fixture
 def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Any:
-    replay = Replay()
+    replay = WithImages()
 
-    def factory(*, strict: bool = False) -> Gallica:
+    def factory(*, strict: bool = False, **_: object) -> Gallica:
         client = httpx.Client(transport=httpx.MockTransport(replay))
         transport = Transport(client=client, intervals={}, sleeper=lambda _: None)
         return Gallica(transport=transport, strict=strict)
@@ -109,6 +110,7 @@ def test_periodical_commands(run: Any) -> None:
         "label": "02 janvier 1840",
         "date": "1840-01-02",
         "precision": "day",
+        "problem": None,
     }
 
 
@@ -291,3 +293,81 @@ def test_an_unusable_state_file_is_a_warning(
         warnings.simplefilter("error")
         with cli._open(strict=True) as gallica:
             assert gallica._transport.limiter is shared_rate_limiter()
+
+
+# --- corpus, ALTO and image ---------------------------------------------------------
+
+
+def test_corpus_command(run: Any, tmp_path: Path) -> None:
+    listing = tmp_path / "arks.txt"
+    listing.write_text("# a book\nbpt6k5738219s  # Etretat\n\n", encoding="utf-8")
+    argv = ("corpus", str(tmp_path / "corpus"), "--from-file", str(listing), "--text", "--views")
+    code, payload = run(*argv, "10")
+    data = payload["data"]
+    assert code == 0 and data["complete"] is True and data["failures"] == []
+    assert (data["documents"], data["successes"], data["skipped"], data["failed"]) == (1, 1, 0, 0)
+    assert (tmp_path / "corpus/documents/bpt6k5738219s/pages/10/text.txt").is_file()
+    code, payload = run(*argv, "10")  # the same command resumes
+    assert code == 0 and payload["data"]["skipped"] == 1
+
+
+def test_an_incomplete_corpus_has_its_exit_code(run: Any, tmp_path: Path) -> None:
+    views = ("--text", "--views", "10,5000-5029")
+    code, payload = run("corpus", str(tmp_path / "corpus"), "bpt6k5738219s", *views)
+    data = payload["data"]
+    assert code == cli.EXIT_INCOMPLETE and payload["ok"] is True
+    assert (data["complete"], data["failed"], data["failed_artifacts"]) == (False, 1, 30)
+    assert len(data["failures"]) == 20 and data["failures"][0]["parameters"] == {"view": 5000}
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("corpus", "x"),
+        ("corpus", "x", "bpt6k5738219s", "--text"),
+        ("corpus", "x", "bpt6k5738219s", "--text", "--views", "3-1"),
+        ("corpus", "x", "bpt6k5738219s", "--text", "--views", "0"),
+        ("corpus", "x", "bpt6k5738219s", "--text", "--views", "1,,2"),
+        ("image", "bpt6k5738219s", "10", "view.gif"),
+    ],
+)
+def test_wrong_arguments_write_nothing(
+    run: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argv: tuple[str, ...]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    code, _ = run(*argv)
+    assert code == cli.EXIT_USAGE and not any(tmp_path.iterdir())
+
+
+def test_alto_and_image_commands(run: Any, tmp_path: Path) -> None:
+    xml, jpg = tmp_path / "view.xml", tmp_path / "view.jpg"
+    code, payload = run("alto", "bpt6k5738219s", "10", "--output", str(xml))
+    assert code == 0 and xml.read_bytes().lstrip().startswith(b"<?xml")
+    assert "ÉTRETAT" in payload["data"]["text"]
+    assert payload["data"]["alto"]["blocks"][0]["lines"][0]["words"][0]["box"]["width"] > 0
+    code, payload = run("image", "bpt6k5738219s", "10", str(jpg))
+    assert code == 0 and payload["data"]["size"] == jpg.stat().st_size
+    assert payload["data"]["sha256"] == hashlib.sha256(jpg.read_bytes()).hexdigest()
+    for argv in (("alto", "bpt6k5738219s", "10", "--output", str(xml)),
+                 ("image", "bpt6k5738219s", "10", str(jpg))):  # fmt: skip
+        code, payload = run(*argv)
+        assert code == cli.EXIT_ERROR and payload["error"]["type"] == "FileExistsError"
+
+
+def test_an_interruption_is_an_envelope_too(run: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    def interrupted(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "_run", interrupted)
+    try:
+        code, payload = run("metadata", "bpt6k5738219s")
+    except KeyboardInterrupt:  # left alone, it would stop pytest itself
+        pytest.fail("the interruption escaped")
+    assert code == 130 and payload["error"]["type"] == "KeyboardInterrupt"
+
+
+def test_another_gateway_and_an_application_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(cli.LIMITER_VARIABLE, "off")
+    with cli._open(strict=False, base_url="https://gw.example", application="essai/1") as gallica:
+        assert gallica.routes.base_url == "https://gw.example"
+        assert "essai/1" in gallica._transport.user_agent

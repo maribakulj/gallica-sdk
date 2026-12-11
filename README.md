@@ -84,7 +84,8 @@ Guide : [`docs/errors.md`](https://github.com/maribakulj/gallica-sdk/blob/main/d
 ```bash
 gallica search 'dc.title all "Etretat"' --limit 3
 gallica metadata bpt6k5738219s
-gallica iiif-info bpt6k5738219s 10
+gallica text bpt6k5738219s 10
+gallica corpus corpus-etretat bpt6k5738219s --text --views 1-20
 gallica capabilities
 ```
 

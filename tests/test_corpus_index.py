@@ -117,6 +117,7 @@ def test_deleting_the_index_costs_nothing_but_time(tmp_path: Path) -> None:
 
 
 def test_scale_benchmark_runs_on_a_small_corpus(tmp_path: Path) -> None:
+    pytest.importorskip("resource")  # absent from Windows
     import os
     import subprocess
     import sys
