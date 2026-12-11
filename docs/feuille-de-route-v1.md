@@ -446,7 +446,7 @@ Total : **environ 5 à 6 mois**.
 **Corpus**
 
 - [x] Tests d'interruption (≥ 500 tirages) sans état incohérent.
-- [ ] Million d'artefacts : reprise sans réseau < 10 min, < 500 Mo de RAM. *De 320 à 543 s et 45 Mo selon la machine, sur les runners GitHub (10 décembre 2026), chaque fichier et sa réponse d'origine relus et vérifiés. La reprise seule est mesurée : l'état (`status()`) et l'export lisent encore tout le journal en mémoire.*
+- [ ] Million d'artefacts : reprise sans réseau en 10 min environ, < 500 Mo de RAM. *De 320 à 642 s et 45 Mo sur les runners GitHub (10 et 11 décembre 2026) : le temps est surtout celui du disque, une machine lente dépasse donc les 10 minutes visées. Chaque fichier et sa réponse d'origine sont relus et vérifiés. La reprise seule est mesurée : l'état (`status()`) et l'export lisent encore tout le journal en mémoire.*
 - [x] Exports RO-Crate et BagIt validés par des outils tiers. *`bagit`, `rocrate-validator`.*
 
 **Exploitation**

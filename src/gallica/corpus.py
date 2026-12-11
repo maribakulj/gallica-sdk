@@ -93,8 +93,8 @@ LOCK_NAME = ".corpus.lock"
 #: SQLite index of the journal: a cache rebuilt from ``artifacts.jsonl`` when missing,
 #: damaged or out of step; never exported, safe to delete.
 INDEX_NAME = ".artifacts-index.sqlite"
-# 2: absences.
-_INDEX_SCHEMA = 2
+# 3: the lines of the journal as they are.
+_INDEX_SCHEMA = 3
 _INDEX_HEAD = 4096
 _INDEX_BATCH = 10_000
 # 4: the response as received is stored beside what is derived from it.
@@ -614,7 +614,6 @@ class _JournalIndex:
             # A cache: losing its last writes costs a re-read of the journal, never data.
             db.execute("PRAGMA synchronous=OFF")
             db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value)")
-            db.execute("CREATE TABLE IF NOT EXISTS records (path TEXT PRIMARY KEY, record TEXT)")
             row = db.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
             if row is None or row[0] != _INDEX_SCHEMA:
                 self._reset(db)
@@ -626,7 +625,8 @@ class _JournalIndex:
     @staticmethod
     def _reset(db: sqlite3.Connection) -> None:
         db.execute("BEGIN")
-        db.execute("DELETE FROM records")
+        db.execute("DROP TABLE IF EXISTS records")
+        db.execute("CREATE TABLE records (path TEXT PRIMARY KEY, line TEXT)")
         db.execute("DELETE FROM meta")
         db.executemany(
             "INSERT INTO meta VALUES (?, ?)",
@@ -675,7 +675,7 @@ class _JournalIndex:
                     offset += len(raw_line)
                     record = _stored_record(raw_line)
                     if record is not None:
-                        rows.append((record.path, json.dumps(asdict(record), sort_keys=True)))
+                        rows.append((record.path, raw_line.decode("utf-8")))
                         key = _absence_key(record.ark, record.kind)
                         if key in absent:  # it exists after all
                             absent.discard(key)
@@ -683,7 +683,7 @@ class _JournalIndex:
                     elif b'"absent"' in raw_line and (absence := _stored_absence(raw_line)):
                         key = _absence_key(absence.get("ark"), absence.get("kind"))
                         absent.add(key)
-                        rows.append((key, json.dumps(absence, sort_keys=True)))
+                        rows.append((key, raw_line.decode("utf-8")))
                     if len(rows) >= _INDEX_BATCH:
                         self._db.executemany("INSERT OR REPLACE INTO records VALUES (?, ?)", rows)
                         rows.clear()
@@ -699,19 +699,18 @@ class _JournalIndex:
             self._db.execute("COMMIT")
 
     def get(self, path: str) -> CorpusArtifactRecord | None:
-        row = self._db.execute("SELECT record FROM records WHERE path = ?", (path,)).fetchone()
+        row = self._db.execute("SELECT line FROM records WHERE path = ?", (path,)).fetchone()
         if row is None:
             return None
-        return _artifact_record(json.loads(row[0]))
+        return _stored_record(row[0])
 
     def absence(self, ark: str, kind: str) -> dict[str, Any] | None:
         row = self._db.execute(
-            "SELECT record FROM records WHERE path = ?", (_absence_key(ark, kind),)
+            "SELECT line FROM records WHERE path = ?", (_absence_key(ark, kind),)
         ).fetchone()
         if row is None or row[0] is None:
             return None
-        found: dict[str, Any] = json.loads(row[0])
-        return found
+        return _stored_absence(row[0])
 
     def close(self) -> None:
         self._db.close()
