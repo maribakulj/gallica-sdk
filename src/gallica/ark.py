@@ -13,8 +13,8 @@ _ANY_NAME = r"[a-z0-9]{3,}"
 _BARE_RE = re.compile(rf"(?P<id>{_NAME})(?:[/.?#].*)?")
 _ARK_RE = re.compile(rf"ark:/12148/(?P<id>{_ANY_NAME})(?:[/.?#].*)?")
 _URL_RE = re.compile(
-    rf"https?://(?:gallica\.bnf\.fr|openapi\.bnf\.fr(?:/[^?#]*?)?)/ark:/12148/(?P<id>{_ANY_NAME})"
-    r"(?:[/.?#].*)?"
+    r"(?:https?://)?(?:(?:www\.)?gallica|openapi)\.bnf\.fr(?:/[^?#]*?)?"
+    rf"/ark:/12148/(?P<id>{_ANY_NAME})(?:[/.?#].*)?"
 )
 
 

@@ -3,8 +3,10 @@
 ## Installation
 
 ```bash
-pip install gallica-sdk
+pip install "git+https://github.com/maribakulj/gallica-sdk"
 ```
+
+La bibliothèque n'est pas encore publiée sur PyPI : `pip install gallica-sdk` ne marchera qu'à partir de sa première version publiée. D'ici là, remplacez `gallica-sdk[…]` par `gallica-sdk[…] @ git+https://github.com/maribakulj/gallica-sdk` dans les commandes de cette documentation.
 
 Python 3.11 ou plus récent. Aucune clé ni compte : la passerelle d'API de la BnF est anonyme.
 

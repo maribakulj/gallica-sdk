@@ -51,3 +51,13 @@ def test_word_outside_the_page_is_rejected() -> None:
     body = ALTO.replace(b'HPOS="', b'HPOS="99999', 1)
     with pytest.raises(GallicaResponseError):
         client(respond(body, "text/xml")).document(DOC).page(VIEW).alto()
+
+
+@pytest.mark.parametrize(
+    ("old", "new"), [(b'HPOS="', b'HPOS="99999'), (b'ID="alto.5738219"', b'ID="alto.1234567"')]
+)
+def test_a_refused_alto_can_still_be_read(old: bytes, new: bytes) -> None:
+    body = ALTO.replace(old, new, 1)
+    with pytest.raises(GallicaResponseError) as raised:
+        client(respond(body, "text/xml")).document(DOC).page(VIEW).alto()
+    assert raised.value.content == body

@@ -73,7 +73,7 @@ from .parsing import (
     parse_sru,
     plain_text,
 )
-from .periodical import Issue, Periodical, date_precision
+from .periodical import Issue, Periodical, date_precision, label_date
 from .quotas import IIIF_MAX_SIDE
 from .received import Fetched, fetched, now
 from .routes import GATEWAY_URL, PRECOMPUTED_SIZES, PrecomputedSize, Routes, permalink
@@ -678,13 +678,18 @@ class Gallica:
 
     def _checked_alto(self, response: httpx.Response, ark: str, view: int) -> Fetched[AltoPage]:
         at = now()
-        page = _validate_alto(response)
-        evidence = alto_identity(page.alto_id, page.file_name, page.page_id, ark, view)
+        try:
+            page = _validate_alto(response)
+            evidence = alto_identity(page.alto_id, page.file_name, page.page_id, ark, view)
+            identity = self._accept(evidence, f"ALTO of {ark} view {view}")
+        except GallicaResponseError as exc:
+            exc.content = response.content
+            raise
         return fetched(
             page,
             response,
             at=at,
-            identity=self._accept(evidence, f"ALTO of {ark} view {view}"),
+            identity=identity,
             transformation=None if page.xml == response.content else "xml-declaration-utf-8",
         )
 
@@ -750,13 +755,20 @@ class Gallica:
         # Without a label, the day is all there is.
         precision = date_precision(label) if label else "day" if raw_day else "unknown"
         when: date | None = None
+        problem: str | None = None
         if precision == "day":
             try:
                 when = date(year, 1, 1) + timedelta(days=int(raw_day) - 1)
-            except (ValueError, OverflowError) as exc:
-                raise GallicaResponseError(f"Issues entry {ark} has an invalid dayOfYear") from exc
-            if when.year != year:
-                raise GallicaResponseError(f"Issues entry {ark}: dayOfYear outside {year}")
+            except (ValueError, OverflowError):
+                problem = f"dayOfYear {raw_day!r} is not a day"
+            else:
+                said = label_date(label)
+                if when.year != year or said not in (None, when):
+                    problem = f"dayOfYear {raw_day} is {when}, the label says {label!r}"
+            if problem is not None:
+                if self.strict:
+                    raise GallicaResponseError(f"Issues entry {ark}: {problem} (strict mode)")
+                when, precision = None, "unknown"
         return Issue(
             document=self.document(ark),
             ark=ark,
@@ -764,11 +776,25 @@ class Gallica:
             year=year,
             date=when,
             precision=precision,
+            problem=problem,
         )
+
+    def _issues_on(self, ark: str, when: date) -> tuple[Issue, ...]:
+        when = check_date("when", when)
+        listed = self._issues_for_year(ark, when.year)
+        matches = tuple(issue for issue in listed if issue.date == when)
+        doubtful = [f"{issue.ark} ({issue.problem})" for issue in listed if issue.problem]
+        if doubtful and not matches:
+            # "No issue that day" cannot be said when the day of some issues is not known.
+            raise GallicaResponseError(
+                f"no issue of {ark} is dated {when.isoformat()}, but the day of "
+                f"{len(doubtful)} cannot be trusted: {', '.join(doubtful[:3])}"
+            )
+        return matches
 
     def _issue_for_date(self, ark: str, when: date) -> Issue | None:
         when = check_date("when", when)
-        matches = [issue for issue in self._issues_for_year(ark, when.year) if issue.date == when]
+        matches = self._issues_on(ark, when)
         if len(matches) > 1:
             raise GallicaAmbiguousIssueError(
                 f"{len(matches)} issues were published on {when.isoformat()}; "

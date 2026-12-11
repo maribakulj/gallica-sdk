@@ -482,6 +482,55 @@ FAULTS = (
         '            "ok": True,\n',
         '            "done": True,\n',
     ),
+    # --- third review
+    Fault(
+        "test_transport.py::test_the_gateway_is_never_asked_again_at_once",
+        "transport.py",
+        "if delay < 1 else delay",
+        "if False else delay",
+    ),
+    Fault(
+        "test_transport.py::test_a_refused_certificate_is_not_retried",
+        "transport.py",
+        "if attempt >= self._retries or not exc.retryable:",
+        "if attempt >= self._retries:",
+    ),
+    Fault(
+        "test_limiter_backends.py::test_a_long_transfer_does_not_erase_the_one_of_another_process",
+        "limiting.py",
+        "name = secrets.randbits(62)",
+        'name = db.execute("SELECT COUNT(*) + 1 FROM transfers").fetchone()[0]',
+    ),
+    Fault(
+        "test_export.py::test_a_file_refused_since_is_not_exported",
+        "export.py",
+        'journal.stored.pop(str(line.get("path")), None)',
+        "pass",
+    ),
+    Fault(
+        "test_export.py::test_an_export_under_way_is_not_deleted",
+        "export.py",
+        "if partial.exists():\n        raise ExportError(",
+        "if partial.exists():\n        shutil.rmtree(partial)\n    if False:\n        raise ExportError(",
+    ),
+    Fault(
+        "test_corpus.py::test_manifest_paths_are_relative_to_the_corpus",
+        "corpus.py",
+        'prefix = len(str(root / "x")) - 1',
+        "prefix = len(str(root)) + 1",
+    ),
+    Fault(
+        "test_periodical.py::test_a_day_that_contradicts_the_label_is_not_given",
+        "client.py",
+        "when.year != year or said not in (None, when)",
+        "when.year != year",
+    ),
+    Fault(
+        "adversarial/test_alto.py::test_a_refused_alto_can_still_be_read",
+        "client.py",
+        "            exc.content = response.content\n",
+        "",
+    ),
 )
 
 #: Rows of the page (by a fragment of their first cell) proved otherwise, and how.

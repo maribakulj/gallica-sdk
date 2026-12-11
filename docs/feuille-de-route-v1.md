@@ -532,6 +532,13 @@ Une nouvelle relecture indépendante, sur le code tenu pour terminé, a trouvé 
 | Défaut trouvé | Correction | Test |
 |---|---|---|
 | Une seule erreur 500, ou un accès refusé, faisait noter un document « sans OCR » pour de bon, et le corpus se disait complet | toutes les sources doivent être d'accord ; un refus est un échec | `tests/test_corpus_format.py::test_one_service_that_disagrees_is_enough_to_ask_for_the_ocr`, `tests/test_corpus_format.py::test_a_refused_access_is_not_an_absence` |
+| Chemins tronqués dans `manifest.jsonl` quand le corpus est écrit dans `.` | chemins calculés depuis le répertoire du corpus | `tests/test_corpus.py::test_manifest_paths_are_relative_to_the_corpus` |
+| `Retry-After: 0` : quatre requêtes de suite | jamais de relance immédiate | `tests/test_transport.py::test_the_gateway_is_never_asked_again_at_once` |
+| Un certificat refusé était réessayé, et dit passager | erreur non réessayable | `tests/test_transport.py::test_a_refused_certificate_is_not_retried` |
+| Un transfert de plus d'une minute pouvait effacer celui d'un autre processus | nom tiré au hasard | `tests/test_limiter_backends.py::test_a_long_transfer_does_not_erase_the_one_of_another_process` |
+| La date d'un fascicule n'était pas comparée à son libellé | `Issue.problem` | `tests/test_periodical.py::test_a_day_that_contradicts_the_label_is_not_given` |
+| Un fichier refusé depuis était exporté | l'export et l'état lisent les refus | `tests/test_export.py::test_a_file_refused_since_is_not_exported` |
+| Un ALTO refusé était perdu | `GallicaResponseError.content` | `tests/adversarial/test_alto.py::test_a_refused_alto_can_still_be_read` |
 
 ### 8.2 Prévu, et pas fait
 

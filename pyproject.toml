@@ -9,6 +9,7 @@ description = "Typed Python client for Gallica (BnF) through the BnF API gateway
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
+maintainers = [{ name = "maribakulj" }]
 license-files = ["LICENSE"]
 keywords = ["gallica", "bnf", "digital-humanities", "iiif", "ocr"]
 classifiers = [

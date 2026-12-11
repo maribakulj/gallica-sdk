@@ -134,7 +134,23 @@ def _read_journal(path: Path) -> _Journal:
             journal.failures[str(failure.get("path"))] = line
         elif line.get("event") == "absent" and isinstance(absence, dict):
             journal.absences[ark, str(absence.get("kind"))] = line
+        elif line.get("event") == "rejected":
+            # Refused by the checks of a later version, and asked again: its file is not
+            # exported unless a new one was stored since.
+            journal.stored.pop(str(line.get("path")), None)
     return journal
+
+
+def _partial(target: Path) -> Path:
+    """Where the export is built before it is renamed; never over an existing one, which
+    may be another export under way."""
+    partial = target.with_name(f".{target.name}.partial")
+    if partial.exists():
+        raise ExportError(
+            f"{partial} exists: another export is under way, or one was killed; "
+            "in that case delete it and start again"
+        )
+    return partial
 
 
 def _safe_relative(path: str) -> PurePosixPath:
@@ -600,9 +616,7 @@ def export_bag(
     target = Path(destination)
     if target.exists():
         raise ExportError(f"{target} already exists")
-    partial = target.with_name(f".{target.name}.partial")
-    if partial.exists():
-        shutil.rmtree(partial)
+    partial = _partial(target)
     today = datetime.now(UTC).date().isoformat()
     with _reading(root):
         journal = _read_journal(root / JOURNAL_NAME)
@@ -701,7 +715,7 @@ def export_csv(corpus: str | Path, destination: str | Path) -> ExportReport:
         info = _document_info(root, journal.stored.values())
         table = _csv(journal, info)
         report = _report(target, journal, corpus_status(root), info)
-        partial = target.with_name(f".{target.name}.partial")
+        partial = _partial(target)
         try:
             partial.write_bytes(table)
             partial.rename(target)

@@ -25,9 +25,15 @@ class GallicaAmbiguousIssueError(GallicaError, LookupError):
 
 
 class GallicaConnectionError(GallicaError):
-    """The service could not be reached (DNS, TLS, connection reset, timeout)."""
+    """The service could not be reached (DNS, TLS, connection reset, timeout).
 
-    retryable = True
+    ``retryable``, except when the certificate of the server was refused: that is the
+    configuration of this machine.
+    """
+
+    def __init__(self, message: str, *, retryable: bool = True) -> None:
+        super().__init__(message)
+        self.retryable = retryable
 
 
 class GallicaHTTPError(GallicaError):
@@ -132,6 +138,10 @@ class GallicaServerError(GallicaHTTPError):
 
 class GallicaResponseError(GallicaError):
     """The service answered successfully but the payload is not what was expected."""
+
+    #: The body as received, when an ALTO file was refused: what it holds can still be
+    #: read without the SDK. ``None`` for the other services.
+    content: bytes | None = None
 
 
 class GallicaIdentityError(GallicaResponseError):

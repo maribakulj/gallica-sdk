@@ -6,6 +6,7 @@ import json
 import logging
 import math
 import re
+import ssl
 import time
 import unicodedata
 from collections import deque
@@ -106,6 +107,17 @@ _LOCALIZED_DATE_RE = re.compile(
     r"(?P<day>\d{1,2})\s+(?P<month>[^\W\d_]+)\.?\s+(?P<year>\d{4})\s+"
     r"(?P<hour>\d{2}):(?P<minute>\d{2}):(?P<second>\d{2})"
 )
+
+
+def _certificate_refused(exc: BaseException) -> bool:
+    """Whether the server's certificate is why a request failed: the configuration of
+    this machine (a proxy, a missing authority), which trying again does not change."""
+    seen: BaseException | None = exc
+    while seen is not None:
+        if isinstance(seen, ssl.SSLCertVerificationError):
+            return True
+        seen = seen.__cause__ or seen.__context__
+    return False
 
 
 def _check_interval(name: str, value: float) -> None:
@@ -429,6 +441,10 @@ class Transport:
     ``sleeper`` is used for retry back-off and, when ``intervals`` is given, for the
     private limiter built from it; the shared default limiter always uses
     :func:`time.sleep`. Pass ``limiter=`` to control pacing completely.
+
+    ``intervals`` replaces the whole default pacing for this client alone: no quota is
+    shared with the other clients, and images have no byte budget any more. Build a
+    :class:`RateLimiter` to keep one.
     """
 
     def __init__(
@@ -494,10 +510,13 @@ class Transport:
     def _backoff(attempt: int) -> float:
         return float(min(2**attempt, 8))
 
-    @classmethod
-    def _retry_after(cls, response: httpx.Response, attempt: int) -> float:
+    def _retry_after(self, response: httpx.Response, attempt: int) -> float:
+        """What the gateway asks for, and never an immediate retry: its conditions of use
+        rule them out, so ``Retry-After: 0`` or a past date waits like a missing one."""
         delay = parse_retry_after(response.headers.get("Retry-After"))
-        return cls._backoff(attempt) if delay is None else delay
+        if delay is None:
+            return self._backoff(attempt)
+        return max(delay, min(self._backoff(attempt), self._max_retry_wait)) if delay < 1 else delay
 
     def _too_large(self, declared: str | None) -> bool:
         if declared is None or not declared.isascii() or not declared.isdigit():
@@ -540,7 +559,9 @@ class Transport:
             raise GallicaResponseError(f"response body of {request.url} cannot be decoded") from exc
         except httpx.RequestError as exc:
             what = "could not reach" if streamed is None else "connection lost while reading"
-            raise GallicaConnectionError(f"{what} {request.url}: {exc}") from exc
+            raise GallicaConnectionError(
+                f"{what} {request.url}: {exc}", retryable=not _certificate_refused(exc)
+            ) from exc
         finally:
             if streamed is not None:
                 streamed.close()
@@ -576,7 +597,8 @@ class Transport:
             )
         same_origin = source.host == target.host and (
             (source.scheme, source.port) == (target.scheme, target.port)
-            or (source.scheme, target.scheme) == ("http", "https")
+            or (source.scheme, source.port, target.scheme, target.port)
+            == ("http", None, "https", None)
         )
         named = _named_resources(target)
         if same_origin and named == _named_resources(source):
@@ -651,7 +673,7 @@ class Transport:
                 response = self._follow(url, params, bucket, transfer)
             except GallicaConnectionError as exc:
                 delay = min(self._backoff(attempt), self._max_retry_wait)
-                if attempt >= self._retries:
+                if attempt >= self._retries or not exc.retryable:
                     raise
                 _log_retry(url, bucket, attempt, None, delay, str(exc))
                 self._sleep(delay)

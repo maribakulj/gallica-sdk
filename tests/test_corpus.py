@@ -506,3 +506,16 @@ def test_a_failed_pagination_skips_the_pages_until_resume(tmp_path: Path) -> Non
 
     assert second.items[0].status == "success"
     assert len(second.items[0].text_paths) == 2
+
+
+@pytest.mark.parametrize("output", [".", "corpus", "./a/../corpus"])
+def test_manifest_paths_are_relative_to_the_corpus(
+    output: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("a").mkdir()
+    Corpus(FakeGallica(), ("bpt6k1",)).fetch(output, text=True, views=[1])  # type: ignore[arg-type]
+    (line,) = (Path(output) / MANIFEST_NAME).read_text(encoding="utf-8").splitlines()
+    manifest = json.loads(line)
+    assert manifest["metadata_path"] == "documents/bpt6k1/metadata.json"
+    assert manifest["text_paths"] == ["documents/bpt6k1/pages/1/text.txt"]

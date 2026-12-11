@@ -18,6 +18,7 @@ Every operation is atomic, so the same properties hold for all three
 from __future__ import annotations
 
 import itertools
+import secrets
 import sqlite3
 import threading
 import time
@@ -236,6 +237,15 @@ class SQLiteLimiterBackend:
         until, epoch = db.execute("SELECT until, epoch FROM pause WHERE id = 0").fetchone()
         return float(until), int(epoch)
 
+    @staticmethod
+    def _add(db: sqlite3.Connection, moment: float, size: int) -> int:
+        """Count a transfer and return its name: drawn at random, because SQLite gives
+        the number of a deleted row to the next one, and a transfer longer than the
+        window would then erase that of another process."""
+        name = secrets.randbits(62)
+        db.execute("INSERT INTO transfers (rowid, moment, size) VALUES (?, ?, ?)", (name, moment, size))
+        return name
+
     def reserve(
         self,
         keys: tuple[str, ...],
@@ -257,8 +267,7 @@ class SQLiteLimiterBackend:
                 transfers = db.execute("SELECT moment, size FROM transfers").fetchall()
                 slot = byte_budget_ready(transfers, slot, byte_budget, expected)
                 if expected > 0:
-                    added = db.execute("INSERT INTO transfers VALUES (?, ?)", (slot, expected))
-                    transfer = str(added.lastrowid)
+                    transfer = str(self._add(db, slot, expected))
             db.executemany(
                 "INSERT OR REPLACE INTO slots VALUES (?, ?)",
                 [(key, slot + intervals[key]) for key in keys if intervals.get(key, 0.0) > 0],
@@ -294,7 +303,7 @@ class SQLiteLimiterBackend:
             if transfer is not None:
                 db.execute("DELETE FROM transfers WHERE rowid = ?", (int(transfer),))
             if size > 0:
-                db.execute("INSERT INTO transfers VALUES (?, ?)", (self._now(db), size))
+                self._add(db, self._now(db), size)
 
     def close(self) -> None:
         with self._lock:

@@ -48,6 +48,8 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 | Les mêmes propriétés tiennent pour les trois états partagés (mémoire, SQLite, Redis) | `tests/test_limiter_backends.py::test_slots_respect_intervals_pauses_and_byte_budget`, `tests/test_limiter_backends.py::test_a_pause_invalidates_waiting_reservations` |
 | Des processus réels partagent l'espacement | `tests/test_limiter_backends.py::test_processes_share_the_limit` |
 | Les erreurs sont typées ; seules les erreurs passagères sont réessayées | `tests/test_transport.py::test_non_retryable_statuses_raise_typed_errors_immediately`, `tests/test_transport.py::test_server_errors_are_retryable_only_when_transient` |
+| Jamais de relance immédiate, même avec `Retry-After: 0` ; un certificat refusé n'est pas réessayé | `tests/test_transport.py::test_the_gateway_is_never_asked_again_at_once`, `tests/test_transport.py::test_a_refused_certificate_is_not_retried` |
+| Le transfert long d'un processus n'efface pas celui d'un autre | `tests/test_limiter_backends.py::test_a_long_transfer_does_not_erase_the_one_of_another_process` |
 | Les chemins de la passerelle sont écrits en un seul endroit | `tests/test_routes.py::test_gateway_layout_is_written_once` |
 
 ## Corpus
@@ -71,12 +73,16 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 | L'état du corpus, calculé sans réseau, distingue fichiers stockés, échecs, fichiers altérés et artefacts jamais obtenus | `tests/test_corpus_runs.py::test_status_compares_the_last_plan_with_the_directory` |
 | Chaque export reprend les droits et la source de chaque document tels que les donne sa notice ; la table CSV n'est écrite que si chaque fichier correspond au journal | `tests/test_export.py::test_rights_and_source_of_each_document`, `tests/test_export.py::test_export_csv_alone` |
 | Les exports BagIt et RO-Crate sont valides pour les outils tiers | `tests/test_export.py::test_bagit_validates`, `tests/test_export.py::test_ro_crate_validates` |
+| Un fichier refusé depuis n'est pas exporté ; un export n'efface pas celui d'à côté | `tests/test_export.py::test_a_file_refused_since_is_not_exported`, `tests/test_export.py::test_an_export_under_way_is_not_deleted` |
+| Les chemins du manifeste sont relatifs au corpus, quel que soit le répertoire donné | `tests/test_corpus.py::test_manifest_paths_are_relative_to_the_corpus` |
 
 ## Modèle, API et outils
 
 | Garantie | Preuve |
 |---|---|
 | Une notice Dublin Core ne change pas avec sa source | `tests/adversarial/test_model.py::test_dublin_core_record_does_not_change_with_its_source` |
+| Un fascicule dont le libellé et le service donnent deux jours n'a pas de date, et le dit | `tests/test_periodical.py::test_a_day_that_contradicts_the_label_is_not_given` |
+| Un ALTO refusé reste lisible tel que reçu | `tests/adversarial/test_alto.py::test_a_refused_alto_can_still_be_read` |
 | Une référence de vue fait l'aller-retour | `tests/adversarial/test_model.py::test_view_reference_round_trips` |
 | Les champs publics sont ceux du schéma audité | `tests/test_public_api.py::test_typed_result_fields_are_the_audited_release_schema` |
 | Chaque commande de la CLI nomme une capacité ; les recettes n'emploient que des capacités connues | `tests/test_cli.py::test_every_command_names_a_capability`, `tests/test_agent_contracts.py::test_recipes_only_reference_known_capabilities` |
