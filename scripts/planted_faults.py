@@ -531,6 +531,24 @@ FAULTS = (
         "            exc.content = response.content\n",
         "",
     ),
+    Fault(
+        "test_cli.py::test_an_incomplete_corpus_has_its_exit_code",
+        "cli.py",
+        "                    code = EXIT_INCOMPLETE\n",
+        "                    code = EXIT_OK\n",
+    ),
+    Fault(
+        "test_cli.py::test_an_interruption_is_an_envelope_too",
+        "cli.py",
+        "    except KeyboardInterrupt:",
+        "    except StopIteration:",
+    ),
+    Fault(
+        "test_cli.py::test_alto_and_image_commands",
+        "cli.py",
+        "    if path.exists():\n        raise FileExistsError",
+        "    if path.exists():\n        path.unlink()\n    if False:\n        raise FileExistsError",
+    ),
 )
 
 #: Rows of the page (by a fragment of their first cell) proved otherwise, and how.

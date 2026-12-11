@@ -61,6 +61,7 @@ The 1.0 refonte described in [`docs/feuille-de-route-v1.md`](docs/feuille-de-rou
 - Exports and `corpus-status` no longer count a file that the checks of a later version refused. An export no longer deletes the `.partial` directory of another one.
 - `normalize_ark` accepts `www.gallica.bnf.fr`, addresses without `https://` and `gallica.bnf.fr/iiif/ark:/…`.
 - A redirection from http to https is followed between the default ports only.
+- New commands: `gallica corpus` downloads documents into a resumable corpus (exit code 5 when some artifacts failed), `gallica alto` gives the OCR of a view with its boxes, `gallica image` saves a view. New options: `--base-url`, `--application`. Ctrl-C ends with the JSON envelope and exit code 130. `gallica issues` gives `problem`.
 - The documentation says how to install the SDK while it is not on PyPI. Two stray images are gone from the repository.
 - The corpus journal and manifest keep the OCR date and software written in each ALTO file (`ocr_date`, `ocr_software`).
 - **Breaking.** Only IIIF 3 is read, the version the gateway serves: `version` is gone from `IIIFPresentationManifest` and `IIIFImageInfo`, and `IIIFImageInfo.profiles` is `profile`.

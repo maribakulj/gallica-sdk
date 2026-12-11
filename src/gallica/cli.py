@@ -5,22 +5,26 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
 import traceback
 import warnings
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import NoReturn, get_args
+from typing import Literal, NoReturn, get_args
 
 from ._version import __version__
 from .agent import capabilities
 from .client import Gallica
-from .corpus import Corpus, CorpusLockedError, CorpusStatusReport
+from .corpus import Corpus, CorpusArtifactFailure, CorpusLockedError, CorpusStatusReport
+from .document import Page
 from .exceptions import GallicaError, GallicaIdentityError
 from .export import ExportError, ExportReport, export_bag, export_csv
+from .formats.alto import AltoPage
 from .geometry import Evidence
 from .identity import IdentityEvidence
 from .limiting import SQLiteLimiterBackend
@@ -34,6 +38,7 @@ from .models import (
     TocDocument,
 )
 from .periodical import DatePrecision
+from .routes import GATEWAY_URL
 from .schema import JSON_SCHEMA_DIALECT, to_json, type_schema
 from .transport import RateLimiter, Transport
 
@@ -43,6 +48,9 @@ EXIT_ERROR = 1
 EXIT_USAGE = 2
 EXIT_RETRYABLE = 3
 EXIT_IDENTITY = 4
+EXIT_INCOMPLETE = 5
+#: 128 + SIGINT, as shells report it.
+EXIT_INTERRUPTED = 130
 
 #: CLI command → capability id (see :func:`gallica.capabilities`); ``None``: no request.
 COMMANDS: dict[str, str | None] = {
@@ -56,9 +64,12 @@ COMMANDS: dict[str, str | None] = {
     "iiif-manifest": "document_iiif_manifest",
     "iiif-info": "page_iiif_info",
     "text": "page_text",
+    "alto": "page_alto",
+    "image": "page_image",
     "evidence": "page_evidence",
     "years": "periodical_years",
     "issues": "periodical_issues",
+    "corpus": "corpus_fetch",
     "export": None,
     "export-csv": None,
     "corpus-status": "corpus_status",
@@ -75,7 +86,6 @@ NOT_IN_CLI: dict[str, str] = {
     "document_text": "deprecated by the BnF: use text, view by view",
     "document_search_text": "positions are given per view by evidence",
     "document_search_text_all": "an unbounded walk: use evidence per view, or the Python API",
-    "page_alto": "a whole page of words and boxes: the Python API or the corpus",
     "page_iiif_alto": "the same words as page_alto: the Python API",
     "document_fetch_metadata": "bytes as received: the Python API gives them",
     "document_fetch_pagination": "bytes as received: the Python API gives them",
@@ -83,15 +93,13 @@ NOT_IN_CLI: dict[str, str] = {
     "page_fetch_text": "bytes as received: the Python API gives them",
     "page_fetch_alto": "bytes as received: the Python API gives them",
     "page_fetch_image": "bytes as received: the Python API gives them",
-    "page_tiles": "regions for Page.image, which gives bytes: the Python API",
-    "page_image": "bytes: the Python API or the corpus store them",
-    "page_precomputed_image": "bytes: the Python API stores them",
+    "page_tiles": "regions to cut out of a view: the Python API",
+    "page_precomputed_image": "image gives the view at any width: the Python API",
     "search_results_write_jsonl": "writes a file from Python results",
     "periodical_all_issues": "a walk over every year: the Python API",
     "periodical_issues_on": "issues gives every issue of a year",
     "periodical_issue": "issues gives every issue of a year",
-    "corpus_fetch": "a long download: the Python API reports per document",
-    "corpus_fetch_iter": "a long download: the Python API reports per document",
+    "corpus_fetch_iter": "corpus runs it, and prints a summary",
 }
 
 
@@ -107,6 +115,20 @@ def _positive_int(value: str) -> int:
     if parsed < 1:
         raise argparse.ArgumentTypeError("value must be >= 1")
     return parsed
+
+
+def _views(value: str) -> tuple[int, ...] | Literal["all"]:
+    """``all``, or numbers and ranges: ``1,5-8``."""
+    if value.strip().lower() == "all":
+        return "all"
+    views: list[int] = []
+    for part in value.split(","):
+        match = re.fullmatch(r"\s*([0-9]{1,6})(?:\s*-\s*([0-9]{1,6}))?\s*", part)
+        first, last = (int(match[1]), int(match[2] or match[1])) if match else (0, 0)
+        if not 1 <= first <= last:
+            raise argparse.ArgumentTypeError(f"{value!r} is not 'all' or views such as 1,5-8")
+        views.extend(range(first, last + 1))
+    return tuple(views)
 
 
 def _jsonable(value: object, *, raw: bool) -> object:
@@ -169,6 +191,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Refuse responses that do not say which resource they are about (exit code 4).",
     )
+    parser.add_argument(
+        "--base-url", default=GATEWAY_URL, help="Another gateway than the one of the BnF."
+    )
+    parser.add_argument(
+        "--application", help="Name of your program, added to the User-Agent of the requests."
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -200,10 +228,21 @@ def build_parser() -> argparse.ArgumentParser:
     for name, help_text in (
         ("iiif-info", "Fetch typed IIIF Image info.json metadata of one view."),
         ("text", "Fetch the plain OCR text of one view."),
+        ("alto", "Fetch the OCR of one view: text, lines, words with their place."),
     ):
         view_command = subparsers.add_parser(name, help=help_text)
         view_command.add_argument("ark")
         view_command.add_argument("view", type=_positive_int)
+        if name == "alto":
+            view_command.add_argument(
+                "--output", help="Also write the ALTO file as received; must not exist."
+            )
+
+    image = subparsers.add_parser("image", help="Save the image of one view through IIIF.")
+    image.add_argument("ark")
+    image.add_argument("view", type=_positive_int)
+    image.add_argument("destination", help="File to create: .jpg or .png.")
+    image.add_argument("--width", type=_positive_int, default=1000)
 
     evidence = subparsers.add_parser(
         "evidence", help="Locate a query on one view: regions, IIIF URLs, permalinks."
@@ -215,6 +254,21 @@ def build_parser() -> argparse.ArgumentParser:
     issues = subparsers.add_parser("issues", help="List the issues of a periodical for one year.")
     issues.add_argument("ark")
     issues.add_argument("year", type=_positive_int)
+
+    corpus = subparsers.add_parser(
+        "corpus",
+        help="Download documents into a directory; the same command resumes (exit code 5: "
+        "done, but some artifacts failed).",
+    )
+    corpus.add_argument("directory", help="Corpus directory, created if needed.")
+    corpus.add_argument("arks", nargs="*", help="Documents to download.")
+    corpus.add_argument("--from-file", help="File of ARKs, one per line (# starts a comment).")
+    corpus.add_argument("--text", action="store_true", help="Plain OCR text of the views.")
+    corpus.add_argument("--alto", action="store_true", help="ALTO file of the views.")
+    corpus.add_argument("--images", action="store_true", help="Image of the views.")
+    corpus.add_argument("--manifest", action="store_true", help="IIIF manifest, with the rights.")
+    corpus.add_argument("--views", type=_views, help="'all', or views such as 1,5-8.")
+    corpus.add_argument("--image-width", type=_positive_int, default=1000)
 
     export = subparsers.add_parser(
         "export", help="Write a corpus as a BagIt bag holding an RO-Crate (no request)."
@@ -256,6 +310,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     pretty = bool(args.pretty)
     retrieved_at = _now().isoformat(timespec="seconds")
     gateway: str | None = None
+    code = EXIT_OK
     try:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
@@ -276,9 +331,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                     publisher=args.publisher,
                 )
             else:
-                with _open(strict=bool(args.strict)) as gallica:
+                with _open(
+                    strict=bool(args.strict),
+                    base_url=args.base_url,
+                    application=args.application,
+                ) as gallica:
                     gateway = gallica.routes.base_url
                     data = _run(gallica, args)
+                if isinstance(data, CorpusSummary) and not data.complete:
+                    code = EXIT_INCOMPLETE
+    except KeyboardInterrupt:
+        # A corpus stops between two writes and resumes: every other command wrote nothing.
+        return _fail(KeyboardInterrupt("interrupted"), EXIT_INTERRUPTED, pretty=pretty)
     except GallicaIdentityError as exc:
         return _fail(exc, EXIT_IDENTITY, pretty=pretty)
     except GallicaError as exc:
@@ -305,7 +369,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         },
         pretty=pretty,
     )
-    return EXIT_OK
+    return code
 
 
 #: Where the pacing is shared: a file, or ``off`` for this process only.
@@ -326,7 +390,9 @@ def _limiter_path() -> Path | None:
 
 
 @contextmanager
-def _open(*, strict: bool) -> Iterator[Gallica]:
+def _open(
+    *, strict: bool, base_url: str = GATEWAY_URL, application: str | None = None
+) -> Iterator[Gallica]:
     """A client whose pacing is shared with the other commands of this user."""
     backend: SQLiteLimiterBackend | None = None
     try:
@@ -342,9 +408,9 @@ def _open(*, strict: bool) -> Iterator[Gallica]:
         )
     try:
         limiter = None if backend is None else RateLimiter(backend=backend)
-        transport = Transport(limiter=limiter)
+        transport = Transport(limiter=limiter, application=application)
         try:
-            yield Gallica(transport=transport, strict=strict)
+            yield Gallica(transport=transport, base_url=base_url, strict=strict)
         finally:
             transport.close()
     finally:
@@ -358,8 +424,106 @@ def _fail(exc: BaseException, code: int, *, pretty: bool) -> int:
     return code
 
 
+#: Failures printed by ``corpus``; ``corpus-status`` lists them all.
+_FAILURES_SHOWN = 20
+
+
+@dataclass(frozen=True, slots=True)
+class CorpusSummary:
+    """What ``gallica corpus`` prints: counts, not one line per document."""
+
+    directory: str
+    run_id: str
+    plan_id: str
+    documents: int
+    #: Downloaded, at least in part, and reused whole from an earlier run.
+    successes: int
+    skipped: int
+    failed: int
+    #: Nothing failed in this run.
+    complete: bool
+    failed_artifacts: int
+    #: The first of them.
+    failures: tuple[CorpusArtifactFailure, ...]
+
+
+def _corpus_arks(args: argparse.Namespace) -> list[str]:
+    arks = list(args.arks)
+    if args.from_file is not None:
+        for line in Path(args.from_file).read_text(encoding="utf-8-sig").splitlines():
+            if ark := re.split(r"(?:^|\s)#", line, maxsplit=1)[0].strip():
+                arks.append(ark)
+    if not arks:
+        raise UsageError("no document: give ARKs, or a file of ARKs with --from-file")
+    return arks
+
+
+def _corpus(gallica: Gallica, args: argparse.Namespace) -> CorpusSummary:
+    corpus = gallica.corpus(_corpus_arks(args))
+    run = corpus.fetch_iter(
+        args.directory,
+        text=args.text,
+        alto=args.alto,
+        images=args.images,
+        iiif_manifest=args.manifest,
+        views=args.views,
+        image_width=args.image_width,
+    )
+    counts = {"success": 0, "skipped": 0, "error": 0}
+    failed_artifacts = 0
+    failures: list[CorpusArtifactFailure] = []
+    for number, item in enumerate(run, start=1):
+        counts[item.status] += 1
+        failed_artifacts += len(item.failure_details)
+        failures.extend(item.failure_details[: _FAILURES_SHOWN - len(failures)])
+        print(f"gallica: {number}/{len(corpus.arks)} {item.ark}: {item.status}", file=sys.stderr)
+    return CorpusSummary(
+        directory=str(args.directory),
+        run_id=run.run_id,
+        plan_id=run.plan_id,
+        documents=sum(counts.values()),
+        successes=counts["success"],
+        skipped=counts["skipped"],
+        failed=counts["error"],
+        complete=counts["error"] == 0,
+        failed_artifacts=failed_artifacts,
+        failures=tuple(failures),
+    )
+
+
+def _new_file(name: str) -> Path:
+    path = Path(name)
+    if path.exists():
+        raise FileExistsError(f"{path} already exists")
+    return path
+
+
+def _write_new(path: Path, content: bytes) -> None:
+    with path.open("xb") as stream:
+        stream.write(content)
+
+
+def _image(page: Page, args: argparse.Namespace) -> dict[str, object]:
+    path = _new_file(args.destination)
+    fmt = {".jpg": "jpg", ".jpeg": "jpg", ".png": "png"}.get(path.suffix.lower())
+    if fmt is None:
+        raise UsageError(f"{path} must end with .jpg or .png")
+    image = page.fetch_image(width=args.width, fmt=fmt)
+    _write_new(path, image.content)
+    return {
+        "ark": page.ark,
+        "view": page.number,
+        "path": str(path),
+        "url": image.url,
+        "size": len(image.content),
+        "sha256": image.sha256,
+    }
+
+
 def _run(gallica: Gallica, args: argparse.Namespace) -> object:
     command = args.command
+    if command == "corpus":
+        return _corpus(gallica, args)
     if command == "search":
         return gallica.search(
             args.query,
@@ -383,6 +547,7 @@ def _run(gallica: Gallica, args: argparse.Namespace) -> object:
                     "label": issue.label,
                     "date": issue.date.isoformat() if issue.date else None,
                     "precision": issue.precision,
+                    "problem": issue.problem,
                 }
                 for issue in periodical.issues(args.year)
             ],
@@ -403,6 +568,19 @@ def _run(gallica: Gallica, args: argparse.Namespace) -> object:
         return page.iiif_info()
     if command == "text":
         return {"ark": document.ark, "view": page.number, "text": page.text()}
+    if command == "alto":
+        path = None if args.output is None else _new_file(args.output)
+        fetched = page.fetch_alto()
+        if path is not None:
+            _write_new(path, fetched.content)
+        return {
+            "ark": document.ark,
+            "view": page.number,
+            "text": fetched.value.text(),
+            "alto": fetched.value,
+        }
+    if command == "image":
+        return _image(page, args)
     if command == "evidence":
         return {
             "ark": document.ark,
@@ -446,6 +624,11 @@ def _data_schemas(defs: dict[str, object]) -> dict[str, dict[str, object]]:
         "iiif-manifest": type_schema(IIIFPresentationManifest, defs),
         "iiif-info": type_schema(IIIFImageInfo, defs),
         "text": _object(ark=_ARK, view=integer, text=string),
+        "alto": _object(ark=_ARK, view=integer, text=string, alto=type_schema(AltoPage, defs)),
+        "image": _object(
+            ark=_ARK, view=integer, path=string, url=string, size=integer, sha256=string
+        ),
+        "corpus": type_schema(CorpusSummary, defs),
         "evidence": _object(
             ark=_ARK,
             view=integer,
@@ -463,6 +646,7 @@ def _data_schemas(defs: dict[str, object]) -> dict[str, dict[str, object]]:
                     label={"type": "string"},
                     date={"type": ["string", "null"], "format": "date"},
                     precision={"enum": list(get_args(DatePrecision))},
+                    problem={"type": ["string", "null"]},
                 ),
             },
         ),
@@ -546,6 +730,8 @@ def mcp_tools() -> list[dict[str, object]]:
                     schema["maximum"] = 50
             else:
                 schema = {"type": "string"}
+            if action.nargs == "*":
+                schema = {"type": "array", "items": schema}
             if action.choices is not None:
                 schema["enum"] = list(action.choices)
             if action.default not in (None, False, argparse.SUPPRESS):
@@ -553,7 +739,8 @@ def mcp_tools() -> list[dict[str, object]]:
             if action.help:
                 schema["description"] = action.help
             properties[action.dest] = schema
-            if action.required or not action.option_strings:
+            # argparse of Python 3.11 calls a "*" positional required: an empty list is fine.
+            if action.nargs != "*" and (action.required or not action.option_strings):
                 required.append(action.dest)
         tools.append(
             {

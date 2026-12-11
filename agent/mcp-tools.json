@@ -207,6 +207,64 @@
     "name": "gallica_text"
   },
   {
+    "capability": "page_alto",
+    "description": "Fetch the OCR of one view: text, lines, words with their place.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        },
+        "output": {
+          "description": "Also write the ALTO file as received; must not exist.",
+          "type": "string"
+        },
+        "view": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ark",
+        "view"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_alto"
+  },
+  {
+    "capability": "page_image",
+    "description": "Save the image of one view through IIIF.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ark": {
+          "type": "string"
+        },
+        "destination": {
+          "description": "File to create: .jpg or .png.",
+          "type": "string"
+        },
+        "view": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "width": {
+          "default": 1000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ark",
+        "view",
+        "destination"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_image"
+  },
+  {
     "capability": "page_evidence",
     "description": "Locate a query on one view: regions, IIIF URLs, permalinks.",
     "inputSchema": {
@@ -253,6 +311,64 @@
       "type": "object"
     },
     "name": "gallica_issues"
+  },
+  {
+    "capability": "corpus_fetch",
+    "description": "Download documents into a directory; the same command resumes (exit code 5: done, but some artifacts failed).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "alto": {
+          "default": false,
+          "description": "ALTO file of the views.",
+          "type": "boolean"
+        },
+        "arks": {
+          "description": "Documents to download.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "directory": {
+          "description": "Corpus directory, created if needed.",
+          "type": "string"
+        },
+        "from_file": {
+          "description": "File of ARKs, one per line (# starts a comment).",
+          "type": "string"
+        },
+        "image_width": {
+          "default": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "images": {
+          "default": false,
+          "description": "Image of the views.",
+          "type": "boolean"
+        },
+        "manifest": {
+          "default": false,
+          "description": "IIIF manifest, with the rights.",
+          "type": "boolean"
+        },
+        "text": {
+          "default": false,
+          "description": "Plain OCR text of the views.",
+          "type": "boolean"
+        },
+        "views": {
+          "description": "'all', or views such as 1,5-8.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "directory"
+      ],
+      "type": "object"
+    },
+    "name": "gallica_corpus"
   },
   {
     "capability": null,

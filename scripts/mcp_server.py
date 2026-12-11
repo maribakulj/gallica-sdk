@@ -67,6 +67,11 @@ def argv_for(command: str, arguments: Mapping[str, object]) -> list[str]:
             if value:
                 options.append(action.option_strings[-1])
             continue
+        if action.nargs == "*":
+            if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+                raise _Refused(f"{action.dest} must be a list of strings")
+            positionals += value
+            continue
         if isinstance(value, bool) or not isinstance(value, (str, int)):
             raise _Refused(f"{action.dest} must be a string or an integer")
         if action.option_strings:

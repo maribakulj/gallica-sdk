@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import httpx
+from fake_images import jpeg
 
 FIXTURES = Path(__file__).parent / "fixtures" / "gateway"
 PROVENANCE = json.loads((FIXTURES / "PROVENANCE.json").read_text(encoding="utf-8"))
@@ -93,3 +94,15 @@ class WithoutOcr(Replay):
             elif "texte" in url.path and (page := re.search(r"/f([0-9]+)", url.path)):
                 found.append(f"text:{page[1]}")
         return found
+
+
+class WithImages(Replay):
+    """The captured responses, and a drawn JPEG of the width asked for."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if match := re.search(r"/full/([0-9]+),/0/default\.jpg$", request.url.path):
+            self.requested.append(request.url)
+            return httpx.Response(
+                200, content=jpeg(int(match[1]), 1400), headers={"Content-Type": "image/jpeg"}
+            )
+        return super().__call__(request)

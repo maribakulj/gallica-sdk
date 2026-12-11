@@ -1,5 +1,285 @@
 {
   "$defs": {
+    "AltoBlock": {
+      "additionalProperties": false,
+      "description": "One ``TextBlock``.",
+      "properties": {
+        "alto_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "box": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AltoBox"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/AltoLine"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "lines",
+        "box",
+        "alto_id"
+      ],
+      "type": "object"
+    },
+    "AltoBox": {
+      "additionalProperties": false,
+      "description": "A rectangle in the units of the page (:attr:`AltoPage.measurement_unit`).",
+      "properties": {
+        "height": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "AltoLine": {
+      "additionalProperties": false,
+      "properties": {
+        "alto_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "box": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AltoBox"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hyphen": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spaces": {
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        },
+        "words": {
+          "items": {
+            "$ref": "#/$defs/AltoWord"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "words",
+        "box",
+        "alto_id",
+        "hyphen",
+        "spaces"
+      ],
+      "type": "object"
+    },
+    "AltoPage": {
+      "additionalProperties": false,
+      "description": "The OCR of one view. Blocks come in the order of the file, which is the order the OCR software chose: on a newspaper page, columns may follow one another in an unexpected order.",
+      "properties": {
+        "alto_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/AltoBlock"
+          },
+          "type": "array"
+        },
+        "file_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "measurement_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "page_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "processing_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "software": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "width": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "namespace",
+        "alto_id",
+        "file_name",
+        "page_id",
+        "measurement_unit",
+        "width",
+        "height",
+        "processing_date",
+        "software",
+        "blocks"
+      ],
+      "type": "object"
+    },
+    "AltoWord": {
+      "additionalProperties": false,
+      "description": "One ``String``: what is printed between two spaces of a line.",
+      "properties": {
+        "alto_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "box": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AltoBox"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "full_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "part": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "full_text",
+        "part",
+        "confidence",
+        "box",
+        "alto_id"
+      ],
+      "type": "object"
+    },
     "Categories": {
       "additionalProperties": false,
       "description": "Typed Categories response preserving the original JSON payload.",
@@ -72,6 +352,77 @@
         "width",
         "height",
         "unit"
+      ],
+      "type": "object"
+    },
+    "CorpusArtifactFailure": {
+      "additionalProperties": false,
+      "description": "Why one requested artifact could not be stored.",
+      "properties": {
+        "error_type": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "metadata",
+            "iiif-manifest",
+            "pagination",
+            "text",
+            "alto",
+            "image"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        "path": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sdk_version": {
+          "type": "string"
+        },
+        "status_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "fingerprint",
+        "parameters",
+        "error_type",
+        "message",
+        "retryable",
+        "status_code",
+        "sdk_version",
+        "run_id"
       ],
       "type": "object"
     },
@@ -246,6 +597,58 @@
         "runs",
         "documents",
         "selection"
+      ],
+      "type": "object"
+    },
+    "CorpusSummary": {
+      "additionalProperties": false,
+      "description": "What ``gallica corpus`` prints: counts, not one line per document.",
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "directory": {
+          "type": "string"
+        },
+        "documents": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "failed_artifacts": {
+          "type": "integer"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/CorpusArtifactFailure"
+          },
+          "type": "array"
+        },
+        "plan_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "successes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "directory",
+        "run_id",
+        "plan_id",
+        "documents",
+        "successes",
+        "skipped",
+        "failed",
+        "complete",
+        "failed_artifacts",
+        "failures"
       ],
       "type": "object"
     },
@@ -1509,6 +1912,104 @@
           "if": {
             "properties": {
               "command": {
+                "const": "alto"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "additionalProperties": false,
+                "properties": {
+                  "alto": {
+                    "$ref": "#/$defs/AltoPage"
+                  },
+                  "ark": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "view": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "ark",
+                  "view",
+                  "text",
+                  "alto"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "image"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "additionalProperties": false,
+                "properties": {
+                  "ark": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "view": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "ark",
+                  "view",
+                  "path",
+                  "url",
+                  "size",
+                  "sha256"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "corpus"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/CorpusSummary"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
                 "const": "evidence"
               }
             }
@@ -1617,13 +2118,20 @@
                             "year",
                             "unknown"
                           ]
+                        },
+                        "problem": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "ark",
                         "label",
                         "date",
-                        "precision"
+                        "precision",
+                        "problem"
                       ],
                       "type": "object"
                     },
@@ -1705,9 +2213,12 @@
             "iiif-manifest",
             "iiif-info",
             "text",
+            "alto",
+            "image",
             "evidence",
             "years",
             "issues",
+            "corpus",
             "export",
             "export-csv",
             "corpus-status"
