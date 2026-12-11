@@ -135,16 +135,26 @@ def test_scale_benchmark_runs_on_a_small_corpus(tmp_path: Path) -> None:
         **os.environ,
         "PYTHONPATH": os.pathsep.join([package_root, os.environ.get("PYTHONPATH", "")]),
     }
-    for step in ("generate", "resume", "status", "export-csv", "export"):
-        done = subprocess.run(
-            [sys.executable, str(script), step, str(root), "--documents", "5", "--views", "3"],
+
+    def run(step: str, *limits: str) -> subprocess.CompletedProcess[str]:
+        arguments = [step, str(root), "--documents", "5", "--views", "3", *limits]
+        return subprocess.run(
+            [sys.executable, str(script), *arguments],
             capture_output=True,
             text=True,
             check=False,
             env=env,
         )
+
+    for step in ("generate", "resume", "status", "export-csv", "export"):
+        done = run(step)
         assert done.returncode == 0, done.stderr
         assert step == "generate" or '"artifacts": 25' in done.stdout
+    # The two limits of the workflow are enforced.
+    assert run("resume", "--max-cpu-seconds", "60", "--max-rss-mb", "1000").returncode == 0
+    for limit in ("--max-cpu-seconds", "--max-rss-mb"):
+        over = run("resume", f"{limit}=-1")  # 25 artifacts may round to 0.0 s
+        assert over.returncode == 1 and '"artifacts": 25' in over.stdout, over.stderr
 
 
 @pytest.mark.parametrize("step", ["status", "export-csv", "export"])

@@ -446,7 +446,7 @@ Total : **environ 5 à 6 mois**.
 **Corpus**
 
 - [x] Tests d'interruption (≥ 500 tirages) sans état incohérent.
-- [x] Million d'artefacts : reprise sans réseau en 10 min environ, < 500 Mo de RAM ; état et exports dans la même mémoire. *Reprise : de 320 à 642 s et 45 Mo sur les runners GitHub (10 et 11 décembre 2026), chaque fichier et sa réponse d'origine relus et vérifiés. Le temps est surtout celui du disque : une machine lente dépasse les 10 minutes visées au départ. État et exports : journal lu en flux, même mémoire à 20 000 et à 80 000 artefacts (moins de 50 Mo) ; workflow `scale`.*
+- [x] Million d'artefacts : reprise sans réseau, < 500 Mo de RAM ; état et exports dans la même mémoire. *Reprise : 45 Mo, chaque fichier et sa réponse d'origine relus et vérifiés. **La cible de 10 minutes n'est pas tenue partout** : de 198 à 899 s selon le runner GitHub (10 et 11 décembre 2026), surtout de l'attente du disque. La CI limite donc le temps processeur (400 s), qui dépend du SDK, et affiche la durée. État et exports : journal lu en flux, même mémoire à 20 000 et à 80 000 artefacts (moins de 50 Mo) ; workflow `scale`.*
 - [x] Exports RO-Crate et BagIt validés par des outils tiers. *`bagit`, `rocrate-validator`.*
 
 **Exploitation**
@@ -486,7 +486,7 @@ Total : **environ 5 à 6 mois**.
 | Incohérence temporelle | F5 | A1 « OCR modifié » | fermé : `tests/test_corpus_freshness.py::test_if_changed_reads_the_notice_and_fetches_a_changed_document_again`, `tests/test_corpus_freshness.py::test_temporal_status_across_runs` |
 | Originaux et dérivés | P1, C6, F3 | A1 « Encodage » | fermé ; stockage sans blobs (ADR 0008) : `tests/test_corpus_format.py::test_every_response_is_kept_as_received`, `tests/test_gateway_fixtures.py::test_alto_declared_encoding_is_corrected` |
 | Corpus comme entité | F1, F2 | `plan_id`, `run_id` | fermé : `tests/test_corpus_runs.py::test_plan_id_is_canonical`, `tests/test_corpus_runs.py::test_a_run_records_its_plan_and_its_end` |
-| Échelle | F3, F7 | million d'artefacts | fermé : job CI `million-artifacts` (reprise en 320 à 642 s, 45 Mo) ; `tests/test_corpus_index.py::test_scale_benchmark_runs_on_a_small_corpus` |
+| Échelle | F3, F7 | million d'artefacts | fermé : job CI `million-artifacts` (reprise en 198 à 899 s selon le disque, 45 Mo) ; `tests/test_corpus_index.py::test_scale_benchmark_runs_on_a_small_corpus` |
 | Exhaustivité de la recherche | E2 | A1 « SRU » | fermé : `tests/test_sru_records.py::test_complete_walk_and_report`, `tests/test_sru_records.py::test_total_changed_at_the_end_is_drift`, `tests/adversarial/test_search.py::test_non_adjacent_repetition_is_detected` |
 | Typologie et vues | D2, D3 | banc A3 | **en partie** : banc exécuté depuis GitHub Actions le 10 décembre 2026 (`tests/test_document_bench.py::test_observe_a_document_on_real_responses`) ; relecture humaine de l'oracle à faire |
 | Qualificatifs d'ARK | D1 | aller-retour de `ResourceRef` | fermé : `tests/adversarial/test_model.py::test_view_reference_round_trips` |

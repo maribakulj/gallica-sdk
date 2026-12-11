@@ -62,6 +62,7 @@ The 1.0 refonte described in [`docs/feuille-de-route-v1.md`](docs/feuille-de-rou
 - `normalize_ark` accepts `www.gallica.bnf.fr`, addresses without `https://` and `gallica.bnf.fr/iiif/ark:/…`.
 - A redirection from http to https is followed between the default ports only.
 - New commands: `gallica corpus` downloads documents into a resumable corpus (exit code 5 when some artifacts failed), `gallica alto` gives the OCR of a view with its boxes, `gallica image` saves a view. New options: `--base-url`, `--application`. Ctrl-C ends with the JSON envelope and exit code 130. `gallica issues` gives `problem`.
+- Scale bench: `bench_corpus_scale.py` prints and limits the processor time (`--max-cpu-seconds`, 400 s in the `scale` workflow) instead of the duration, which is mostly the wait for the disk (198 to 899 s for a million artifacts on GitHub runners).
 - `Corpus.status()`, `export_bag` and `export_csv` read the journal as a stream: their memory no longer grows with the corpus (about 50 MB instead of 4 GB for a million artifacts). New `Corpus.status_iter()` gives the status one document at a time.
 - **Breaking.** `gallica corpus-status` prints a summary (counts by state, first incomplete documents); `--all` prints every artifact as before. In exports, the rows of the table and the lines of the journal are grouped by document.
 - The documentation says how to install the SDK while it is not on PyPI. Two stray images are gone from the repository.
