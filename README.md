@@ -5,8 +5,10 @@
 Il sert aux notebooks, scripts et chaînes de traitement : recherche, métadonnées, texte OCR, ALTO, images IIIF, périodiques et téléchargement de corpus avec reprise.
 
 ```bash
-pip install gallica-sdk
+pip install "git+https://github.com/maribakulj/gallica-sdk"
 ```
+
+La bibliothèque n'est pas encore publiée sur PyPI : `pip install gallica-sdk` ne marchera qu'à partir de sa première version publiée. D'ici là, remplacez `gallica-sdk[…]` par `gallica-sdk[…] @ git+https://github.com/maribakulj/gallica-sdk` dans les commandes de cette documentation.
 
 Python 3.11 ou plus récent. Seule dépendance : `httpx`.
 
@@ -55,6 +57,8 @@ print(len(report.successes), "téléchargés,", len(report.skipped), "déjà pr�
 ## Une passerelle partagée : le SDK ralentit pour vous
 
 Le SDK espace lui-même ses requêtes d'après les [quotas publiés par la BnF](https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica), dont il n'utilise que 90 % : un plafond global, un intervalle par opération et un budget d'octets par minute pour les images IIIF. Les pauses sont partagées par tous les clients d'un même processus, y compris entre fils d'exécution, et par toutes les commandes `gallica` d'un même utilisateur. Les erreurs passagères (connexion, 429, 502, 503, 504) sont réessayées un nombre limité de fois, en respectant `Retry-After`.
+
+Cet espacement est partagé par tous les clients d'**un** programme. Deux scripts lancés en même temps ne se voient pas : ensemble, ils dépasseraient les quotas. Pour en lancer plusieurs, donnez-leur un [limiteur partagé](https://github.com/maribakulj/gallica-sdk/blob/main/docs/quotas.md#un-limiteur-partagé).
 
 Conséquence : un corpus de quelques centaines de pages prend des minutes, pas des secondes. C'est voulu. Détails : [`docs/quotas.md`](https://github.com/maribakulj/gallica-sdk/blob/main/docs/quotas.md).
 

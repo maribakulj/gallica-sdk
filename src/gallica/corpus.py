@@ -480,7 +480,9 @@ def _flat(value: CorpusArtifactRecord | CorpusArtifactFailure | CorpusAbsence) -
 
 def _manifest_line(root: Path, item: CorpusItemResult) -> dict[str, object]:
     """One document of ``manifest.jsonl``, its paths relative to the corpus directory."""
-    prefix = len(str(root)) + 1
+    # What ``root / name`` puts before the name: nothing for ``.``. Not Path.relative_to:
+    # a million paths.
+    prefix = len(str(root / "x")) - 1
 
     def relative(path: str) -> str:
         return path[prefix:].replace(os.sep, "/")
@@ -860,6 +862,8 @@ def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusRe
             absent.add((str(line.get("ark")), str(line["absence"].get("kind"))))
         elif line.get("event") == "failed" and isinstance(line.get("failure"), dict):
             last[str(line["failure"].get("path"))] = ("failed", line["failure"])
+        elif line.get("event") == "rejected":
+            last.pop(str(line.get("path")), None)  # refused by a later version: not stored
 
     def state(kind: ArtifactKind, path: str) -> CorpusArtifactState:
         event, payload = last.get(path, ("missing", {}))

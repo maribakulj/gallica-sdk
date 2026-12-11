@@ -6,7 +6,7 @@ Une panne, un document absent ou une réponse incohérente ne passent pas pour u
 
 ```text
 GallicaError                        base de toutes les erreurs du SDK
-├── GallicaConnectionError          service injoignable (DNS, TLS, coupure, délai)   retryable
+├── GallicaConnectionError          service injoignable (DNS, TLS, coupure, délai)   retryable, sauf certificat refusé
 ├── GallicaHTTPError                statut HTTP d'erreur : status_code, url, reference, detail
 │   ├── GallicaNotFoundError        404 : document ou ressource inexistants (vue inexistante : voir le tableau)
 │   ├── GallicaNoOcrError           document sans OCR, donc sans ALTO
@@ -64,7 +64,9 @@ with Gallica() as gallica:
 | notice, pagination, ALTO, `info.json`, manifeste, résultat ContentSearch ou liste de fascicules qui désigne une autre ressource que celle demandée | `GallicaIdentityError` (voir [`identite.md`](identite.md)) |
 | page HTML, JSON ou XML d'erreur au lieu d'ALTO, d'image ou de texte | `GallicaResponseError` |
 | image tronquée, d'un autre format ou d'une autre largeur que demandé | `GallicaResponseError` |
-| ALTO sans espace de noms connu, sans page, ou dont les mots sortent de la page | `GallicaResponseError` |
+| ALTO sans espace de noms connu, sans page, ou dont les mots sortent de la page | `GallicaResponseError` ; `exc.content` donne le fichier tel que reçu, pour le lire sans le SDK |
+| certificat TLS refusé (proxy, autorité inconnue de la machine) | `GallicaConnectionError`, non `retryable` et jamais réessayée : c'est la configuration de la machine qu'il faut corriger |
+| région hors de l'image, taille ou marge impossible, rapport d'aspect différent | `GeometryError` (une `ValueError`), avant toute requête d'image |
 | `search_all` ou `search_text_all` interrompu avant le total annoncé, total qui change, pages qui se chevauchent ou se répètent | `GallicaIncompleteResultsError` |
 | requête en échec pendant `search_all` | l'erreur du service ; redemander la notice suivante reprend le parcours à la même page (voir [`search.md`](search.md)) |
 | pause de plus de `max_pause` demandée par la passerelle pendant `Corpus.fetch` | `GallicaRateLimitError` : l'exécution s'arrête sans rien marquer en échec, la même commande reprend plus tard |

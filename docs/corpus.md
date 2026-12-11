@@ -268,7 +268,8 @@ Un titre, des droits ou une source qui commencent par `=`, `+`, `-` ou `@` sont 
 Garanties :
 
 - chaque fichier est relu et comparé au journal (taille et SHA-256) avant d'être copié ; un fichier absent ou modifié arrête l'export (`ExportError`) ;
-- le sac est construit à côté de la destination puis renommé : un export interrompu ne laisse rien à la destination, qui ne doit pas exister ;
+- le sac est construit à côté de la destination (`.<nom>.partial`) puis renommé : un export interrompu ne laisse rien à la destination, qui ne doit pas exister. Si l'export a été tué, supprimez ce répertoire avant de recommencer : le SDK ne l'efface pas, car un autre export pourrait être en train de l'écrire ;
+- un fichier que les contrôles d'une version plus récente ont refusé n'est pas exporté, sauf s'il a été téléchargé à nouveau ; le `artifacts.jsonl` du sac ne garde que le dernier état de chaque artefact, l'historique complet reste dans le corpus ;
 - le répertoire du corpus est verrouillé pendant l'export, comme pendant `fetch`, sauf s'il est en lecture seule ;
 - la licence est obligatoire (RO-Crate 1.1 l'exige) et n'est jamais devinée. Indiquez celle qui s'applique au corpus, en tenant compte des droits de chaque document.
 

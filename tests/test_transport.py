@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import ssl
 import threading
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
+from itertools import pairwise
 
 import httpx
 import pytest
@@ -138,9 +140,10 @@ def test_parse_retry_after_accepts_accented_month_names() -> None:
 
 def test_unreadable_retry_after_falls_back_to_bounded_backoff() -> None:
     response = httpx.Response(429, headers={"Retry-After": "soon"})
-    assert Transport._retry_after(response, 0) == 1.0
-    assert Transport._retry_after(response, 2) == 4.0
-    assert Transport._retry_after(response, 20) == 8.0
+    transport = Transport()
+    assert transport._retry_after(response, 0) == 1.0
+    assert transport._retry_after(response, 2) == 4.0
+    assert transport._retry_after(response, 20) == 8.0
 
 
 def test_connection_failures_are_retried_then_raised_as_gallica_errors() -> None:
@@ -555,3 +558,34 @@ def test_a_client_that_does_not_say_who_asks_gets_the_user_agent_of_the_sdk() ->
     ):
         Transport(client=client, intervals={}).get("https://example.test/")
     assert seen == [USER_AGENT, "mine/1.0"]
+
+
+@pytest.mark.parametrize("header", ["0", "0.2", "Wed, 21 Oct 2015 07:28:00 GMT"])
+def test_the_gateway_is_never_asked_again_at_once(header: str) -> None:
+    clock = FakeClock()
+    sent: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(clock.now)
+        return httpx.Response(429, headers={"Retry-After": header})
+
+    with pytest.raises(GallicaRateLimitError):
+        _transport(handler, clock=clock, retries=3).get("https://example.test/")
+    assert [after - before for before, after in pairwise(sent)] == [1, 2, 4]
+
+
+def test_a_refused_certificate_is_not_retried() -> None:
+    clock = FakeClock()
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        try:
+            raise ssl.SSLCertVerificationError("unable to get local issuer certificate")
+        except ssl.SSLError as exc:
+            raise httpx.ConnectError(str(exc), request=request) from exc
+
+    with pytest.raises(GallicaConnectionError, match="issuer certificate") as raised:
+        _transport(handler, clock=clock, retries=3).get("https://example.test/")
+    assert (attempts, clock.sleeps, raised.value.retryable) == (1, [], False)

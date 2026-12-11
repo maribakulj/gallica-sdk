@@ -52,6 +52,16 @@ The 1.0 refonte described in [`docs/feuille-de-route-v1.md`](docs/feuille-de-rou
 - A corpus records a document as having no OCR only when every service asked agrees: `hasContent=false` in the pagination, no OCR quality in the notice, and neither ALTO nor text for the first, middle and last views (six requests at most). The pagination alone is wrong for some documents, and a single HTTP 500 can be an incident: both made a corpus skip existing OCR and call itself complete. `CorpusAbsence.checked_at` and `probed_views` say when and where; an absence recorded without `probed_views` is asked again.
 - A refused access (HTTP 401 or 403) to the ALTO is recorded as a failure, no longer as an absence of OCR.
 - Resuming a corpus is about 13 % faster: the index keeps the lines of the journal as they are.
+- `manifest.jsonl` gave truncated paths for a corpus written in the current directory (`.`).
+- `Retry-After: 0`, or a date in the past, no longer makes the retries immediate: they wait 1, 2, then 4 seconds.
+- A refused TLS certificate is not retried, and its `GallicaConnectionError` is not `retryable`.
+- `SQLiteLimiterBackend`: an image transfer longer than a minute could erase the bytes another process had reserved.
+- An issue whose label and `dayOfYear` give two different days has no date and says why (`Issue.problem`); it used to get the day of the service, or to make the whole year unreadable. `issue()` and `issues_on()` then raise an error rather than answer that no issue was published that day.
+- A refused ALTO file is kept on the error (`GallicaResponseError.content`).
+- Exports and `corpus-status` no longer count a file that the checks of a later version refused. An export no longer deletes the `.partial` directory of another one.
+- `normalize_ark` accepts `www.gallica.bnf.fr`, addresses without `https://` and `gallica.bnf.fr/iiif/ark:/…`.
+- A redirection from http to https is followed between the default ports only.
+- The documentation says how to install the SDK while it is not on PyPI. Two stray images are gone from the repository.
 - The corpus journal and manifest keep the OCR date and software written in each ALTO file (`ocr_date`, `ocr_software`).
 - **Breaking.** Only IIIF 3 is read, the version the gateway serves: `version` is gone from `IIIFPresentationManifest` and `IIIFImageInfo`, and `IIIFImageInfo.profiles` is `profile`.
 - `scripts/planted_faults.py` breaks each guarantee of `docs/garanties.md` on purpose and checks that the test cited for it fails (CI job `guarantees`). Seven tests that missed their fault are stronger.

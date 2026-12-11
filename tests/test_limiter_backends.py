@@ -386,3 +386,17 @@ def test_rate_limiter_takes_one_clock(tmp_path: Path) -> None:
     limiter = RateLimiter({"global": 1.0}, backend=backend)
     assert limiter.backend is backend and limiter.reserve("document") == 0
     backend.close()
+
+
+def test_a_long_transfer_does_not_erase_the_one_of_another_process(tmp_path: Path) -> None:
+    """SQLite gives the number of a deleted row to the next one."""
+    clock = Clock()
+    path = tmp_path / "limiter.sqlite"
+    slow, other = (SQLiteLimiterBackend(path, clock=clock) for _ in range(2))
+    long = slow.reserve(("global",), {}, 1000, 500).transfer
+    clock.now += 61  # out of the window: forgotten, while its transfer goes on
+    assert other.reserve(("global",), {}, 1000, 900).transfer != long
+    slow.record_transfer(0, long)
+    assert other.reserve(("global",), {}, 1000, 200).wait == pytest.approx(60)
+    slow.close()
+    other.close()

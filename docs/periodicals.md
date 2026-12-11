@@ -34,6 +34,8 @@ Le service donne toujours un jour de l'année, et répond « jour 1 » quand il 
 | `1925` | `year` | `None` |
 | autre | `unknown` | `None` |
 
+Quand le libellé donne un jour et que le service en donne un autre, le SDK ne choisit pas : `date` vaut `None`, `precision` vaut `unknown` et `Issue.problem` dit le désaccord (aucun cas observé ; en mode `strict`, c'est une erreur). `issue()` et `issues_on()` lèvent alors `GallicaResponseError` s'ils ne trouvent rien pour le jour demandé, plutôt que d'affirmer qu'aucun numéro n'a paru.
+
 `issues_on()` et `issue()` ne cherchent que parmi les numéros datés au jour. Les autres sont dans `issues(year)`.
 
 ## Tous les numéros

@@ -6,8 +6,6 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Literal
 
-from ._checks import check_date
-
 if TYPE_CHECKING:
     from .client import Gallica
     from .document import Document
@@ -15,7 +13,7 @@ if TYPE_CHECKING:
 DatePrecision = Literal["day", "month", "year", "unknown"]
 
 #: ``02 janvier 1840``; the parts that are not known are left out (``  1925``).
-_LABEL_RE = re.compile(r"(?:(?P<day>\d{1,2})(?:er)?\s+)?(?:(?P<month>[^\W\d_]+)\s+)?\d{4}\b")
+_LABEL_RE = re.compile(r"(?:(?P<day>\d{1,2})(?:er)?\s+)?(?:(?P<month>[^\W\d_]+)\s+)?(?P<year>\d{4})\b")
 
 
 def date_precision(label: str) -> DatePrecision:
@@ -33,6 +31,24 @@ def date_precision(label: str) -> DatePrecision:
     return "month" if match["day"] is None else "day"
 
 
+_MONTHS = (
+    "janvier", "février", "mars", "avril", "mai", "juin",
+    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+)
+
+
+def label_date(label: str) -> date | None:
+    """The day a label gives, when it can be read (``02 janvier 1840``)."""
+    match = _LABEL_RE.match(label.strip())
+    if match is None or match["day"] is None or (match["month"] or "").lower() not in _MONTHS:
+        return None
+    month = _MONTHS.index(match["month"].lower()) + 1
+    try:
+        return date(int(match["year"]), month, int(match["day"]))
+    except ValueError:
+        return None
+
+
 @dataclass(frozen=True, slots=True)
 class Issue:
     """One issue, as the Issues service lists it."""
@@ -46,6 +62,9 @@ class Issue:
     date: date | None
     #: What the label gives: ``day``, ``month``, ``year``, or ``unknown``.
     precision: DatePrecision
+    #: Why the day cannot be trusted (the label and the service give two days): ``date``
+    #: is then ``None`` and ``precision`` ``unknown``. ``None`` for nearly every issue.
+    problem: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,10 +119,11 @@ class Periodical:
         """Return all issues published on one day (several editions are possible).
 
         An issue dated only by its month or year is never among them: find it with
-        :meth:`issues`.
+        :meth:`issues`. When no issue has that day but some of the year have a day that
+        cannot be trusted (:attr:`Issue.problem`), raises
+        :class:`~gallica.GallicaResponseError` rather than say that there is none.
         """
-        when = check_date("when", when)
-        return tuple(issue for issue in self.issues(when.year) if issue.date == when)
+        return self._gallica._issues_on(self.ark, when)
 
     def issue(self, when: date) -> Issue | None:
         """Return the issue published on ``when``, or ``None`` when there is none.

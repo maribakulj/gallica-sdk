@@ -38,6 +38,7 @@ def _redirect(location: str, body: bytes = b"TEXTE D'UN AUTRE DOCUMENT") -> Hand
         (f"/texte/brut/gallica/1.0.0/ark:/12148/{DOC}/f{VIEW + 1}.texteBrut", DOC),
         (f"https://example.org/ark:/12148/{DOC}/f{VIEW}.texteBrut", DOC),
         (f"http://openapi.bnf.fr/ark:/12148/{DOC}/f{VIEW}.texteBrut", DOC),
+        (f"https://openapi.bnf.fr:8443/ark:/12148/{DOC}/f{VIEW}.texteBrut", DOC),
         ("/accueil", None),
     ],
 )

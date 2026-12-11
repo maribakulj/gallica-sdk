@@ -14,7 +14,7 @@ from gallica import (
     GallicaResponseError,
     Transport,
 )
-from gallica.periodical import date_precision
+from gallica.periodical import date_precision, label_date
 
 #: The 1925 listing of an almanac, as served (observed, December 2026).
 ALMANAC = b"""<?xml version="1.0" encoding="UTF-8" standalone="no"?>
@@ -82,12 +82,40 @@ def test_an_issue_without_a_day_does_not_hide_the_year() -> None:
     ]
 
 
-@pytest.mark.parametrize("day", ["", "0", "366", "x"])
-def test_a_day_that_contradicts_the_label_is_refused(day: str) -> None:
-    gallica = _listing(f'<issue ark="bpt6k111" dayOfYear="{day}">02 janvier 1900</issue>')
-    with pytest.raises(GallicaResponseError, match="dayOfYear"):
-        gallica.periodical("cb344551004").issues(1900)
+@pytest.mark.parametrize("day", ["", "0", "366", "x", "45"])
+def test_a_day_that_contradicts_the_label_is_not_given(day: str) -> None:
+    """And it does not hide the other issues of the year."""
+    listing = (
+        f'<issue ark="bpt6k111" dayOfYear="{day}">02 janvier 1900</issue>',
+        '<issue ark="bpt6k222" dayOfYear="3">03 janvier 1900</issue>',
+    )
+    periodical = _listing(*listing).periodical("cb344551004")
+    doubtful, sure = periodical.issues(1900)
+    assert (doubtful.date, doubtful.precision) == (None, "unknown")
+    assert doubtful.problem is not None and "dayOfYear" in doubtful.problem
+    assert (sure.date, sure.problem) == (date(1900, 1, 3), None)
+    assert periodical.issue(date(1900, 1, 3)) == sure
+    for ask in (periodical.issue, periodical.issues_on):  # not "no issue that day"
+        with pytest.raises(GallicaResponseError, match="cannot be trusted"):
+            ask(date(1900, 1, 2))
+    strict = _listing(*listing)
+    strict.strict = True
+    with pytest.raises(GallicaResponseError, match="strict"):
+        strict.periodical("cb344551004").issues(1900)
 
+
+@pytest.mark.parametrize(
+    ("label", "day"),
+    [
+        ("1er août 1914", date(1914, 8, 1)),
+        ("02 Février 1900 (soir)", date(1900, 2, 2)),
+        ("31 février 1900", None),
+        ("12 vendémiaire 1800", None),
+        ("janvier 1840", None),
+    ],
+)
+def test_label_date(label: str, day: date | None) -> None:
+    assert label_date(label) == day
 
 def test_all_issues_are_counted() -> None:
     """191 issues announced, 104 of them in 1840 (observed: 87 + 104)."""

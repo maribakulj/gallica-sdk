@@ -309,3 +309,28 @@ class _Refused:
 
     def __exit__(self, *_: object) -> None:
         raise AssertionError("never entered")
+
+
+def test_a_file_refused_since_is_not_exported(corpus: Path, tmp_path: Path) -> None:
+    path = "documents/bpt6k5738219s/pages/10/text.txt"
+    with (corpus / JOURNAL_NAME).open("a", encoding="utf-8") as journal:
+        journal.write(json.dumps({"event": "rejected", "ark": "bpt6k5738219s", "path": path}) + "\n")
+    (text,) = [
+        artifact
+        for document in corpus_status(corpus).documents
+        for artifact in document.artifacts
+        if artifact.path == path
+    ]
+    assert text.state == "missing"
+    bag = _export(corpus, tmp_path)
+    assert not (bag / "data" / path).exists()
+    assert "missing" in (bag / "bag-info.txt").read_text(encoding="utf-8")
+
+
+def test_an_export_under_way_is_not_deleted(corpus: Path, tmp_path: Path) -> None:
+    under_way = tmp_path / ".bag.partial"
+    under_way.mkdir()
+    (under_way / "kept").touch()
+    with pytest.raises(ExportError, match="under way"):
+        _export(corpus, tmp_path)
+    assert (under_way / "kept").exists()
