@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "src/gallica/corpus.py"
+      - "src/gallica/export.py"
       - "scripts/bench_corpus_scale.py"
       - ".github/workflows/scale.yml"
   schedule:
@@ -21,7 +22,8 @@ permissions:
 jobs:
   million-artifacts:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Writing the corpus alone takes 2 to 5 minutes, but took 26 once, depending on the disk of the runner.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -35,3 +37,17 @@ jobs:
         run: python scripts/bench_corpus_scale.py resume "$RUNNER_TEMP/corpus" --documents 20000 --views 48 --max-seconds 900 --max-rss-mb 500
       - name: Second resume (index already built)
         run: python scripts/bench_corpus_scale.py resume "$RUNNER_TEMP/corpus" --documents 20000 --views 48 --max-seconds 900 --max-rss-mb 500
+      # What reads the corpus without asking for anything must not keep it in memory either.
+      - name: Status of the million artifacts
+        run: python scripts/bench_corpus_scale.py status "$RUNNER_TEMP/corpus" --documents 20000 --views 48 --max-rss-mb 100
+      - name: Table of the million artifacts
+        run: python scripts/bench_corpus_scale.py export-csv "$RUNNER_TEMP/corpus" --documents 20000 --views 48 --max-rss-mb 100
+      # A bag is a second copy of the corpus: the disk of the runner has no room for a
+      # million. Memory that grew with the corpus would already show (1.6 GB per million
+      # artifacts before the exports were streams, so 160 MB here).
+      - name: Bag of 100,000 artifacts
+        run: |
+          rm -rf "$RUNNER_TEMP/corpus" "$RUNNER_TEMP/corpus.csv"
+          python scripts/bench_corpus_scale.py generate "$RUNNER_TEMP/small" --documents 2000 --views 48
+          python scripts/bench_corpus_scale.py resume "$RUNNER_TEMP/small" --documents 2000 --views 48
+          python scripts/bench_corpus_scale.py export "$RUNNER_TEMP/small" --documents 2000 --views 48 --max-rss-mb 100

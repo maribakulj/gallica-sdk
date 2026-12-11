@@ -21,7 +21,7 @@ gallica issues cb344551004 1840
 gallica corpus corpus-etretat bpt6k5738219s --text --alto --views 1,8-12
 gallica export corpus-etretat corpus-etretat-bag --title … --description … --license …
 gallica export-csv corpus-etretat corpus-etretat.csv
-gallica corpus-status corpus-etretat --verify
+gallica corpus-status corpus-etretat --verify   # les comptes ; --all : chaque artefact
 gallica --pretty --raw metadata bpt6k5738219s
 ```
 
@@ -35,7 +35,7 @@ gallica corpus corpus-etretat --from-file arks.txt --text --alto --views all
 
 Les documents sont donnés sur la ligne de commande, juste après le répertoire, ou dans un fichier (`--from-file`, un ARK par ligne, `#` pour un commentaire). La notice et la pagination sont toujours téléchargées ; `--text`, `--alto`, `--images` et `--manifest` ajoutent le reste. C'est le même corpus qu'avec `Corpus.fetch` (voir [corpus.md](corpus.md)) : la même commande reprend là où elle s'est arrêtée, y compris après Ctrl-C.
 
-La progression s'écrit sur la sortie d'erreur, un document par ligne. À la fin, `data` donne les comptes, `complete`, et les vingt premiers échecs ; `gallica corpus-status` les donne tous. Si un artefact a échoué, l'exécution est allée au bout (`ok` vaut `true`) mais le code de sortie est 5 : relancer la commande ne redemande que ce qui manque.
+La progression s'écrit sur la sortie d'erreur, un document par ligne. À la fin, `data` donne les comptes, `complete`, et les vingt premiers échecs. `gallica corpus-status` fait le bilan de tout le corpus : nombre d'artefacts dans chaque état et vingt premiers documents incomplets ; avec `--all`, chaque artefact de chaque document. Si un artefact a échoué, l'exécution est allée au bout (`ok` vaut `true`) mais le code de sortie est 5 : relancer la commande ne redemande que ce qui manque.
 
 `alto --output` et `image` créent un fichier et refusent d'en écraser un.
 

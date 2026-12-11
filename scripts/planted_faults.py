@@ -358,8 +358,8 @@ FAULTS = (
     Fault(
         "test_export.py::test_rights_of_the_manifest",
         "export.py",
-        "rights=rights.get(ark),",
-        "rights=None,",
+        "        rights=rights,\n    )",
+        "        rights=None,\n    )",
     ),
     Fault(
         "test_corpus_format.py::test_a_corpus_remembers_the_search_it_comes_from",
@@ -388,8 +388,8 @@ FAULTS = (
     Fault(
         "test_corpus_runs.py::test_an_interrupted_run_has_no_end",
         "corpus.py",
-        "runs = [(run, run in finished) for run, _ in runs]",
-        "runs = [(run, True) for run, _ in runs]",
+        "tuple((run, run in finished) for run in runs)",
+        "tuple((run, True) for run in runs)",
     ),
     Fault(
         "test_corpus_freshness.py::test_a_stored_file_the_validators_now_refuse_is_fetched_again",
@@ -418,20 +418,20 @@ FAULTS = (
     Fault(
         "test_export.py::test_export_csv_alone",
         "export.py",
-        "if len(content) != size or hashlib.sha256(content).hexdigest() != sha256:",
+        "if length != size or found != sha256:",
         "if False:",
     ),
     Fault(
         "test_export.py::test_rights_and_source_of_each_document",
         "export.py",
-        'dc_rights=tagged(ark, "rights"),',
+        'dc_rights=tagged("rights"),',
         "dc_rights=(),",
     ),
     Fault(
         "test_export.py::test_bagit_validates",
         "export.py",
-        "sums[algorithm]}  {path}",
-        "sums[algorithm][:-1]}0  {path}",
+        "{sums[name]}  data/{path}",
+        "{sums[name][:-1]}0  data/{path}",
     ),
     # --- model, API and tools
     Fault(
@@ -503,9 +503,9 @@ FAULTS = (
     ),
     Fault(
         "test_export.py::test_a_file_refused_since_is_not_exported",
-        "export.py",
-        'journal.stored.pop(str(line.get("path")), None)',
-        "pass",
+        "corpus.py",
+        '"DELETE FROM stored WHERE ark = ? AND path = ?", (ark, str(line.get("path")))',
+        '"DELETE FROM stored WHERE ark = ? AND path = ?", (ark, "")',
     ),
     Fault(
         "test_export.py::test_an_export_under_way_is_not_deleted",
@@ -548,6 +548,18 @@ FAULTS = (
         "cli.py",
         "    if path.exists():\n        raise FileExistsError",
         "    if path.exists():\n        path.unlink()\n    if False:\n        raise FileExistsError",
+    ),
+    Fault(
+        "test_corpus_index.py::test_reading_a_corpus_does_not_keep_it_in_memory",
+        "export.py",
+        "            for document in _documents(root, journal):\n                for record in document.stored:\n                    for name",
+        "            for document in list(_documents(root, journal)):\n                for record in document.stored:\n                    for name",
+    ),
+    Fault(
+        "test_corpus_runs.py::test_the_walk_gives_the_status_document_by_document",
+        "corpus.py",
+        "self.complete = self.complete and document.complete",
+        "self.complete = document.complete",
     ),
 )
 

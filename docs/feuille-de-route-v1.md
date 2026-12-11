@@ -446,7 +446,7 @@ Total : **environ 5 à 6 mois**.
 **Corpus**
 
 - [x] Tests d'interruption (≥ 500 tirages) sans état incohérent.
-- [ ] Million d'artefacts : reprise sans réseau en 10 min environ, < 500 Mo de RAM. *De 320 à 642 s et 45 Mo sur les runners GitHub (10 et 11 décembre 2026) : le temps est surtout celui du disque, une machine lente dépasse donc les 10 minutes visées. Chaque fichier et sa réponse d'origine sont relus et vérifiés. La reprise seule est mesurée : l'état (`status()`) et l'export lisent encore tout le journal en mémoire.*
+- [x] Million d'artefacts : reprise sans réseau en 10 min environ, < 500 Mo de RAM ; état et exports dans la même mémoire. *Reprise : de 320 à 642 s et 45 Mo sur les runners GitHub (10 et 11 décembre 2026), chaque fichier et sa réponse d'origine relus et vérifiés. Le temps est surtout celui du disque : une machine lente dépasse les 10 minutes visées au départ. État et exports : journal lu en flux, même mémoire à 20 000 et à 80 000 artefacts (moins de 50 Mo) ; workflow `scale`.*
 - [x] Exports RO-Crate et BagIt validés par des outils tiers. *`bagit`, `rocrate-validator`.*
 
 **Exploitation**
@@ -539,6 +539,7 @@ Une nouvelle relecture indépendante, sur le code tenu pour terminé, a trouvé 
 | La date d'un fascicule n'était pas comparée à son libellé | `Issue.problem` | `tests/test_periodical.py::test_a_day_that_contradicts_the_label_is_not_given` |
 | Un fichier refusé depuis était exporté | l'export et l'état lisent les refus | `tests/test_export.py::test_a_file_refused_since_is_not_exported` |
 | Un ALTO refusé était perdu | `GallicaResponseError.content` | `tests/adversarial/test_alto.py::test_a_refused_alto_can_still_be_read` |
+| L'état et les exports gardaient tout le journal en mémoire (4 Go par million d'artefacts) | lecture en flux, `Corpus.status_iter` | `tests/test_corpus_index.py::test_reading_a_corpus_does_not_keep_it_in_memory` |
 
 ### 8.2 Prévu, et pas fait
 

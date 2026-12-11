@@ -32,7 +32,7 @@ Adding things is compatible: new methods, new optional keyword arguments, new da
 | Queries | `cql_quote`, `CATEGORY_CQL_FIELDS` |
 | Responses and identity | `Fetched`, `IdentityEvidence`, `IdentityStatus`, `IdentityScope` |
 | Geometry and citation | `Evidence`, `Region`, `CoordinateSpace` |
-| Corpus | `CorpusRun`, `CorpusReport`, `CorpusItemResult`, `CorpusArtifactRecord`, `CorpusAbsence`, `CorpusArtifactFailure`, `CorpusStatusReport`, `CorpusDocumentStatus`, `CorpusArtifactState`, `CorpusLockedError` |
+| Corpus | `CorpusRun`, `CorpusReport`, `CorpusItemResult`, `CorpusArtifactRecord`, `CorpusAbsence`, `CorpusArtifactFailure`, `CorpusStatusReport`, `CorpusStatusWalk`, `CorpusDocumentStatus`, `CorpusArtifactState`, `CorpusLockedError` |
 | Errors | `GallicaError` and its subclasses listed in [`errors.md`](errors.md) |
 | Network | `Transport`, `RateLimiter`, `shared_rate_limiter`, `DEFAULT_INTERVALS` |
 | Description | `capabilities`, `CapabilitySpec`, `__version__` |

@@ -292,6 +292,15 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
             "verify=True also checks the SHA-256 of every stored file",
         ),
     ),
+    (
+        "corpus_status_iter", "Corpus.status_iter",
+        "Like Corpus.status, yielding each document's status without keeping them.",
+        (),
+        (
+            "memory does not grow with the corpus",
+            "returns a CorpusStatusWalk: plan and runs at once, counts and complete as it goes",
+        ),
+    ),
 )
 
 

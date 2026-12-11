@@ -447,6 +447,11 @@
           "description": "Corpus directory written by Corpus.fetch.",
           "type": "string"
         },
+        "every": {
+          "default": false,
+          "description": "Every artifact of every document, and the plan, instead of a summary.",
+          "type": "boolean"
+        },
         "verify": {
           "default": false,
           "description": "Also check the SHA-256 of every stored file.",

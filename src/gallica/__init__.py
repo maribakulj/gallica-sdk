@@ -13,6 +13,7 @@ from .corpus import (
     CorpusReport,
     CorpusRun,
     CorpusStatusReport,
+    CorpusStatusWalk,
 )
 from .cql import cql_quote
 from .document import Document, Page
@@ -88,6 +89,7 @@ __all__ = [
     "CorpusReport",
     "CorpusRun",
     "CorpusStatusReport",
+    "CorpusStatusWalk",
     "Document",
     "DocumentMetadata",
     "DublinCoreRecord",

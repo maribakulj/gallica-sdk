@@ -12,7 +12,7 @@ import traceback
 import warnings
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, NoReturn, get_args
@@ -20,7 +20,13 @@ from typing import Literal, NoReturn, get_args
 from ._version import __version__
 from .agent import capabilities
 from .client import Gallica
-from .corpus import Corpus, CorpusArtifactFailure, CorpusLockedError, CorpusStatusReport
+from .corpus import (
+    Corpus,
+    CorpusArtifactFailure,
+    CorpusDocumentStatus,
+    CorpusLockedError,
+    CorpusStatusReport,
+)
 from .document import Page
 from .exceptions import GallicaError, GallicaIdentityError
 from .export import ExportError, ExportReport, export_bag, export_csv
@@ -100,6 +106,7 @@ NOT_IN_CLI: dict[str, str] = {
     "periodical_issues_on": "issues gives every issue of a year",
     "periodical_issue": "issues gives every issue of a year",
     "corpus_fetch_iter": "corpus runs it, and prints a summary",
+    "corpus_status_iter": "corpus-status runs it, and prints a summary",
 }
 
 
@@ -298,6 +305,12 @@ def build_parser() -> argparse.ArgumentParser:
     status.add_argument(
         "--verify", action="store_true", help="Also check the SHA-256 of every stored file."
     )
+    status.add_argument(
+        "--all",
+        action="store_true",
+        dest="every",
+        help="Every artifact of every document, and the plan, instead of a summary.",
+    )
 
     return parser
 
@@ -319,7 +332,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             elif args.command == "export-csv":
                 data = export_csv(args.corpus, args.destination)
             elif args.command == "corpus-status":
-                data = Corpus.status(args.corpus, verify=bool(args.verify))
+                data = _corpus_status(args)
             elif args.command == "export":
                 data = export_bag(
                     args.corpus,
@@ -424,7 +437,7 @@ def _fail(exc: BaseException, code: int, *, pretty: bool) -> int:
     return code
 
 
-#: Failures printed by ``corpus``; ``corpus-status`` lists them all.
+#: Failures printed by ``corpus``; ``corpus-status --all`` lists them all.
 _FAILURES_SHOWN = 20
 
 
@@ -488,6 +501,53 @@ def _corpus(gallica: Gallica, args: argparse.Namespace) -> CorpusSummary:
         complete=counts["error"] == 0,
         failed_artifacts=failed_artifacts,
         failures=tuple(failures),
+    )
+
+
+#: Incomplete documents printed by ``corpus-status``, and artifacts for each.
+_INCOMPLETE_SHOWN = 20
+
+
+@dataclass(frozen=True, slots=True)
+class CorpusStatusSummary:
+    """What ``gallica corpus-status`` prints: counts, and where to look first."""
+
+    plan_id: str | None
+    #: Runs started in this directory, and whether each one finished.
+    runs: tuple[tuple[str, bool], ...]
+    documents: int
+    complete: bool
+    #: Artifacts in each state.
+    counts: dict[str, int]
+    incomplete_documents: int
+    #: The first of them, with the first of the artifacts that they lack.
+    incomplete: tuple[CorpusDocumentStatus, ...]
+
+
+def _corpus_status(args: argparse.Namespace) -> CorpusStatusReport | CorpusStatusSummary:
+    verify = bool(args.verify)
+    if args.every:
+        return Corpus.status(args.corpus, verify=verify)
+    walk = Corpus.status_iter(args.corpus, verify=verify)
+    documents = lacking = 0
+    incomplete: list[CorpusDocumentStatus] = []
+    for document in walk:
+        documents += 1
+        if document.complete:
+            continue
+        lacking += 1
+        if len(incomplete) < _INCOMPLETE_SHOWN:
+            missing = [item for item in document.artifacts if not item.settled]
+            incomplete.append(replace(document, artifacts=tuple(missing[:_INCOMPLETE_SHOWN])))
+    return CorpusStatusSummary(
+        plan_id=walk.plan_id,
+        runs=walk.runs,
+        documents=documents,
+        # Without a plan, nothing says what the corpus should hold.
+        complete=walk.plan is not None and walk.complete,
+        counts={str(state): count for state, count in walk.counts.items()},
+        incomplete_documents=lacking,
+        incomplete=tuple(incomplete),
     )
 
 
@@ -652,7 +712,12 @@ def _data_schemas(defs: dict[str, object]) -> dict[str, dict[str, object]]:
         ),
         "export": type_schema(ExportReport, defs),
         "export-csv": type_schema(ExportReport, defs),
-        "corpus-status": type_schema(CorpusStatusReport, defs),
+        "corpus-status": {
+            "anyOf": [
+                type_schema(CorpusStatusSummary, defs),
+                type_schema(CorpusStatusReport, defs),
+            ]
+        },
     }
 
 
