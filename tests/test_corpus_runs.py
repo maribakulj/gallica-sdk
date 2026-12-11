@@ -119,5 +119,30 @@ def test_cli_corpus_status(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert cli.main(["corpus-status", str(tmp_path), "--verify"]) == cli.EXIT_OK
     envelope = json.loads(capsys.readouterr().out)
     assert envelope["ok"] and envelope["command"] == "corpus-status"
-    (document,) = envelope["data"]["documents"]
-    assert document["artifacts"][0]["state"] == "stored"
+    summary = envelope["data"]
+    assert (summary["documents"], summary["complete"], summary["counts"]["stored"]) == (1, True, 1)
+    assert summary["incomplete"] == []
+
+    (tmp_path / "documents" / "bpt6k1" / "metadata.json").unlink()
+    cli.main(["corpus-status", str(tmp_path)])
+    summary = json.loads(capsys.readouterr().out)["data"]
+    assert (summary["complete"], summary["incomplete_documents"]) == (False, 1)
+    assert summary["incomplete"][0]["artifacts"][0]["state"] == "damaged"
+
+    cli.main(["corpus-status", str(tmp_path), "--all"])
+    (document,) = json.loads(capsys.readouterr().out)["data"]["documents"]
+    assert document["ark"] == "bpt6k1" and document["artifacts"][0]["state"] == "damaged"
+
+
+def test_the_walk_gives_the_status_document_by_document(tmp_path: Path) -> None:
+    gallica = FakeGallica()
+    gallica.failures["bpt6k2:text:1"] = GallicaServerError("HTTP 503", status_code=503, url="x")
+    _corpus(gallica, "bpt6k1", "bpt6k2", "bpt6k3").fetch(tmp_path, text=True, views=[1])
+    whole = Corpus.status(tmp_path)
+    walk = Corpus.status_iter(tmp_path)
+    assert (walk.plan_id, walk.plan, walk.runs) == (whole.plan_id, whole.plan, whole.runs)
+    assert next(walk).complete and walk.complete and walk.counts["stored"] == 3
+    assert (next(walk), *walk) == whole.documents[1:]
+    assert walk.complete is False is whole.complete
+    assert walk.counts == {state: whole.count(state) for state in walk.counts}
+    assert walk.counts["failed"] == 1

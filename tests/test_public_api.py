@@ -62,6 +62,7 @@ EXPECTED_ROOT_EXPORTS = (
     "CorpusReport",
     "CorpusRun",
     "CorpusStatusReport",
+    "CorpusStatusWalk",
     "Document",
     "DocumentMetadata",
     "DublinCoreRecord",

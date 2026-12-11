@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import gc
+import importlib
 import json
+import tracemalloc
 from pathlib import Path
 
 import httpx
@@ -132,7 +135,7 @@ def test_scale_benchmark_runs_on_a_small_corpus(tmp_path: Path) -> None:
         **os.environ,
         "PYTHONPATH": os.pathsep.join([package_root, os.environ.get("PYTHONPATH", "")]),
     }
-    for step in ("generate", "resume"):
+    for step in ("generate", "resume", "status", "export-csv", "export"):
         done = subprocess.run(
             [sys.executable, str(script), step, str(root), "--documents", "5", "--views", "3"],
             capture_output=True,
@@ -141,4 +144,29 @@ def test_scale_benchmark_runs_on_a_small_corpus(tmp_path: Path) -> None:
             env=env,
         )
         assert done.returncode == 0, done.stderr
-    assert '"artifacts": 25' in done.stdout
+        assert step == "generate" or '"artifacts": 25' in done.stdout
+
+
+@pytest.mark.parametrize("step", ["status", "export-csv", "export"])
+def test_reading_a_corpus_does_not_keep_it_in_memory(
+    step: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Eight times more artifacts, the same memory."""
+    pytest.importorskip("resource")
+    monkeypatch.syspath_prepend(Path(__file__).resolve().parents[1] / "scripts")
+    bench = importlib.import_module("bench_corpus_scale")
+    peaks: dict[int, list[int]] = {25: [], 200: []}
+    # Twice each, the lower one kept: a first run loads modules and fills caches.
+    for run, documents in enumerate((25, 200, 25, 200)):
+        root = tmp_path / str(run)
+        root.mkdir()
+        bench.generate(root, documents, 6)
+        bench.resume(root, documents, 6)
+        gc.collect()
+        tracemalloc.start()
+        try:
+            assert bench.STEPS[step](root, documents, 6) == documents * 8
+            peaks[documents].append(tracemalloc.get_traced_memory()[1])
+        finally:
+            tracemalloc.stop()
+    assert min(peaks[200]) < 1.5 * min(peaks[25]), peaks

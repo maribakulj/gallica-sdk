@@ -127,7 +127,7 @@ for item in gallica.corpus(arks).fetch_iter("corpus", text=True, views="all"):
 
 Pour la reprise, le journal est indexé dans `.artifacts-index.sqlite`. Cet index est un cache : le journal reste la seule référence. L'index retient la part du journal qu'il a lue, rattrape les lignes nouvelles, et repart de zéro si le journal a été remplacé ou si l'index est endommagé. On peut le supprimer sans autre coût qu'une relecture du journal ; il n'est pas exporté.
 
-Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) : un million d'artefacts (20 000 documents, métadonnées, pagination et 48 vues de texte), reprise sans réseau, chaque fichier relu, vérifié par SHA-256 et revalidé. Seuils vérifiés : moins de 10 minutes et moins de 500 Mo de mémoire. Sur 100 000 artefacts, la mémoire maximale reste sous 50 Mo.
+Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) : un million d'artefacts (20 000 documents, métadonnées, pagination et 48 vues de texte), reprise sans réseau, chaque fichier relu, vérifié par SHA-256 et revalidé : 45 Mo de mémoire et de 5 à 11 minutes, surtout selon le disque. L'état du corpus (`status_iter`) et les exports lisent eux aussi le journal en flux : leur mémoire est la même à 20 000 et à 80 000 artefacts (moins de 50 Mo). Le sac est une copie complète du corpus : prévoyez la place, et du temps (chaque fichier est écrit jusqu'au disque).
 
 ### Interruptions
 
@@ -200,7 +200,17 @@ for document in status.documents:
         artifact.path, artifact.state, artifact.error_type, artifact.retryable
 ```
 
-Chaque artefact attendu est dans l'un de six états : `stored` (fichier et réponse d'origine présents, de la taille enregistrée ; avec `verify=True`, de la même empreinte SHA-256), `empty` (de même, mais sans contenu), `absent` (le document n'a pas d'OCR), `failed` (le dernier essai a échoué ; `error_type` et `retryable` disent pourquoi), `damaged` (enregistré, mais le fichier manque ou a changé) ou `missing` (jamais tenté, par exemple après une interruption). Les artefacts de page sont attendus pour les vues que contient la pagination stockée ; une vue demandée qui n'existe pas apparaît en `failed` (`ViewNotFound`). En ligne de commande : `gallica corpus-status corpus --verify`.
+Chaque artefact attendu est dans l'un de six états : `stored` (fichier et réponse d'origine présents, de la taille enregistrée ; avec `verify=True`, de la même empreinte SHA-256), `empty` (de même, mais sans contenu), `absent` (le document n'a pas d'OCR), `failed` (le dernier essai a échoué ; `error_type` et `retryable` disent pourquoi), `damaged` (enregistré, mais le fichier manque ou a changé) ou `missing` (jamais tenté, par exemple après une interruption). Les artefacts de page sont attendus pour les vues que contient la pagination stockée ; une vue demandée qui n'existe pas apparaît en `failed` (`ViewNotFound`). En ligne de commande : `gallica corpus-status corpus --verify` donne les comptes et les premiers documents incomplets (`--all` : tout).
+
+Ce rapport contient un objet par artefact. Pour un très grand corpus, `status_iter` donne les documents un par un, sans les garder :
+
+```python
+walk = Corpus.status_iter("corpus")
+for document in walk:
+    if not document.complete:
+        print(document.ark)
+walk.complete, walk.counts       # pour tout le corpus, une fois le parcours fini
+```
 
 ## Manifest
 

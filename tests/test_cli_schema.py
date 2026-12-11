@@ -84,6 +84,7 @@ def test_corpus_commands_validate(run: Any, validator: Any, tmp_path: Path) -> N
         (*fetched, "10,9999"),
         ("image", "bpt6k5738219s", "10", str(tmp_path / "view.jpg"), "--width", "1000"),
         ("corpus-status", str(corpus), "--verify"),
+        ("corpus-status", str(corpus), "--all"),
         ("export-csv", str(corpus), str(tmp_path / "corpus.csv")),
         (
             "export",

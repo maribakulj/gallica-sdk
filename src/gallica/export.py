@@ -19,39 +19,40 @@ from __future__ import annotations
 import csv
 import errno
 import hashlib
-import io
 import json
 import os
 import shutil
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field
+from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Set as AbstractSet
+from contextlib import closing, contextmanager
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from itertools import groupby
+from operator import itemgetter
 from pathlib import Path, PurePosixPath
-from typing import Any, get_args
+from typing import Any
 
 from ._version import __version__
 from .corpus import (
     JOURNAL_NAME,
     RUNS_NAME,
-    ArtifactState,
     CorpusArtifactRecord,
-    CorpusStatusReport,
+    CorpusStatusWalk,
     _directory_lock,
+    _LastWord,
     _read_lines,
-    _stored_record,
-    corpus_status,
+    corpus_status_iter,
 )
 from .formats.iiif import IIIFFormatError, Rights, read_rights
 from .routes import ARK_NAAN, permalink
 
 BAGIT_VERSION = "1.0"
 CSV_NAME = "artifacts.csv"
+CRATE_NAME = "ro-crate-metadata.json"
 RO_CRATE_VERSION = "1.1"
 _PROJECT_URL = "https://github.com/maribakulj/gallica-sdk"
 _CHUNK = 1 << 20
 _ALGORITHMS = ("sha256", "sha512")
-_STATES: tuple[ArtifactState, ...] = get_args(ArtifactState)
 
 
 class ExportError(RuntimeError):
@@ -100,45 +101,6 @@ def _reading(root: Path) -> Iterator[None]:
         yield
     finally:
         lock.__exit__(None, None, None)
-
-
-@dataclass(slots=True)
-class _Journal:
-    """The journal reduced to its last word on each artifact."""
-
-    stored: dict[str, CorpusArtifactRecord] = field(default_factory=dict)
-    #: Failures later than the stored copy, if any.
-    failures: dict[str, dict[str, Any]] = field(default_factory=dict)
-    absences: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
-
-    def lines(self) -> Iterator[dict[str, Any]]:
-        for path in sorted(self.stored):
-            record = self.stored[path]
-            yield {"event": "stored", "ark": record.ark, "artifact": asdict(record)}
-        for path in sorted(self.failures):
-            yield self.failures[path]
-        for key in sorted(self.absences):
-            yield self.absences[key]
-
-
-def _read_journal(path: Path) -> _Journal:
-    journal = _Journal()
-    for line in _read_lines(path):
-        ark = str(line.get("ark"))
-        failure, absence = line.get("failure"), line.get("absence")
-        if (record := _stored_record(json.dumps(line))) is not None:
-            journal.stored[record.path] = record
-            journal.failures.pop(record.path, None)
-            journal.absences.pop((record.ark, record.kind), None)
-        elif line.get("event") == "failed" and isinstance(failure, dict):
-            journal.failures[str(failure.get("path"))] = line
-        elif line.get("event") == "absent" and isinstance(absence, dict):
-            journal.absences[ark, str(absence.get("kind"))] = line
-        elif line.get("event") == "rejected":
-            # Refused by the checks of a later version, and asked again: its file is not
-            # exported unless a new one was stored since.
-            journal.stored.pop(str(line.get("path")), None)
-    return journal
 
 
 def _partial(target: Path) -> Path:
@@ -196,21 +158,33 @@ def _copy_checked(
     return sums
 
 
-def _write_payload(target: Path, content: bytes) -> dict[str, str]:
-    target.write_bytes(content)
-    return {name: hashlib.new(name, content).hexdigest() for name in _ALGORITHMS}
+class _Digesting:
+    """A file being written, with its size and checksums."""
 
+    def __init__(self, path: Path) -> None:
+        self._stream = path.open("xb")
+        self._digests = {name: hashlib.new(name) for name in _ALGORITHMS}
+        self.size = 0
 
-def _json_lines(lines: Iterable[dict[str, Any]]) -> bytes:
-    return "".join(
-        json.dumps(line, ensure_ascii=False, sort_keys=True) + "\n" for line in lines
-    ).encode("utf-8")
+    def write(self, text: str) -> None:
+        content = text.encode("utf-8")
+        self.size += len(content)
+        for digest in self._digests.values():
+            digest.update(content)
+        self._stream.write(content)
 
+    def line(self, value: object) -> None:
+        self.write(json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n")
 
-def _manifest(entries: Iterable[tuple[str, dict[str, str]]], algorithm: str) -> bytes:
-    # RFC 8493 § 2.1.3: "checksum filepath", one per line, filepath percent-encoding
-    # only for CR, LF and %, which journal paths never contain.
-    return "".join(f"{sums[algorithm]}  {path}\n" for path, sums in entries).encode("utf-8")
+    def finish(self) -> dict[str, str]:
+        """Write to disk, close, and give the checksums."""
+        self._stream.flush()
+        os.fsync(self._stream.fileno())
+        self._stream.close()
+        return {name: digest.hexdigest() for name, digest in self._digests.items()}
+
+    def close(self) -> None:
+        self._stream.close()
 
 
 #: Columns of the CSV export: one row per stored or failed artifact, and one per kind of
@@ -252,14 +226,12 @@ class _DocumentInfo:
     rights: Rights | None = None
 
 
-def _document_info(
-    root: Path, records: Iterable[CorpusArtifactRecord]
-) -> dict[str, _DocumentInfo]:
-    """Title, rights and source of each document, from its stored notice and manifest
-    when they are intact (same SHA-256 as recorded)."""
-    notices: dict[str, dict[str, object]] = {}
-    languages: dict[str, dict[str, object]] = {}
-    rights: dict[str, Rights] = {}
+def _document_info(root: Path, records: Iterable[CorpusArtifactRecord]) -> _DocumentInfo:
+    """Title, rights and source of one document, from its stored notice and manifest when
+    they are intact (same SHA-256 as recorded)."""
+    notice: dict[str, object] = {}
+    languages: dict[str, object] = {}
+    rights: Rights | None = None
     for record in records:
         if record.kind not in ("metadata", "iiif-manifest"):
             continue
@@ -269,36 +241,33 @@ def _document_info(
                 continue
             payload = json.loads(content)
             if record.kind == "iiif-manifest":
-                rights[record.ark] = read_rights(payload)
+                rights = read_rights(payload)
             elif isinstance(payload["fields"], dict):
-                notices[record.ark] = payload["fields"]
-                languages[record.ark] = dict(payload.get("languages") or {})
+                notice = payload["fields"]
+                languages = dict(payload.get("languages") or {})
         except (OSError, ValueError, KeyError, TypeError, AttributeError, IIIFFormatError):
             continue
 
-    def values(ark: str, name: str) -> tuple[str, ...]:
-        raw = notices.get(ark, {}).get(name) or []
+    def values(name: str) -> tuple[str, ...]:
+        raw = notice.get(name) or []
         return tuple(str(value) for value in raw) if isinstance(raw, list) else ()
 
-    def tagged(ark: str, name: str) -> tuple[str, ...]:
+    def tagged(name: str) -> tuple[str, ...]:
         """The values followed by their language: ``domaine public [fre]``."""
-        tags = languages.get(ark, {}).get(name)
-        found = values(ark, name)
+        tags = languages.get(name)
+        found = values(name)
         if not isinstance(tags, list) or len(tags) != len(found):
             return found
         return tuple(
             f"{value} [{tag}]" if tag else value for value, tag in zip(found, tags, strict=True)
         )
 
-    return {
-        ark: _DocumentInfo(
-            title=next(iter(values(ark, "title")), None),
-            dc_rights=tagged(ark, "rights"),
-            dc_source=tagged(ark, "source"),
-            rights=rights.get(ark),
-        )
-        for ark in notices.keys() | rights.keys()
-    }
+    return _DocumentInfo(
+        title=next(iter(values("title")), None),
+        dc_rights=tagged("rights"),
+        dc_source=tagged("source"),
+        rights=rights,
+    )
 
 
 def _cell(value: str) -> str:
@@ -307,54 +276,77 @@ def _cell(value: str) -> str:
     return f"'{value}" if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
 
 
-def _csv(journal: _Journal, info: dict[str, _DocumentInfo]) -> bytes:
-    stream = io.StringIO()
-    writer = csv.DictWriter(stream, CSV_COLUMNS, restval="", lineterminator="\n")
-    writer.writeheader()
+@dataclass(frozen=True, slots=True)
+class _Document:
+    """What the journal and the files say of one document."""
 
-    def write(ark: str, row: dict[str, object]) -> None:
-        document = info.get(ark, _DocumentInfo())
-        rights = document.rights
-        writer.writerow(
-            {
-                "ark": ark,
-                **{name: value for name, value in row.items() if value is not None},
-                "title": _cell(document.title or ""),
-                "rights_uri": _cell((rights.uri if rights else None) or ""),
-                "required_statement": _cell(" | ".join(rights.statement) if rights else ""),
-                "dc_rights": _cell(" | ".join(document.dc_rights)),
-                "dc_source": _cell(" | ".join(document.dc_source)),
-            }
+    ark: str
+    stored: list[CorpusArtifactRecord]
+    failures: list[dict[str, Any]]
+    absences: list[dict[str, Any]]
+    info: _DocumentInfo
+
+    def lines(self) -> Iterator[dict[str, Any]]:
+        """Its part of the journal of the bag."""
+        for record in self.stored:
+            yield {"event": "stored", "ark": record.ark, "artifact": asdict(record)}
+        yield from self.failures
+        yield from self.absences
+
+
+def _documents(root: Path, journal: _LastWord) -> Iterator[_Document]:
+    for ark in journal.arks():
+        stored = journal.stored(ark)
+        yield _Document(
+            ark, stored, journal.failures(ark), journal.absences(ark), _document_info(root, stored)
         )
 
-    for _, record in sorted(journal.stored.items()):
-        row = {name: value for name, value in asdict(record).items() if name in CSV_COLUMNS}
-        write(record.ark, {**row, **_place(record.parameters)})
-    for path, line in sorted(journal.failures.items()):
-        failure = line["failure"]
-        write(
-            str(line.get("ark")),
-            {
+
+class _Table:
+    """The CSV table, written document by document: stored, then failed, then absent."""
+
+    def __init__(self, stream: _Digesting) -> None:
+        self._writer = csv.DictWriter(stream, CSV_COLUMNS, restval="", lineterminator="\n")
+        self._writer.writeheader()
+
+    def add(self, document: _Document) -> None:
+        info = document.info
+        rights = info.rights
+        common = {
+            "ark": document.ark,
+            "title": _cell(info.title or ""),
+            "rights_uri": _cell((rights.uri if rights else None) or ""),
+            "required_statement": _cell(" | ".join(rights.statement) if rights else ""),
+            "dc_rights": _cell(" | ".join(info.dc_rights)),
+            "dc_source": _cell(" | ".join(info.dc_source)),
+        }
+        for row in self._rows(document):
+            known = {name: value for name, value in row.items() if value is not None}
+            self._writer.writerow({**known, **common})
+
+    @staticmethod
+    def _rows(document: _Document) -> Iterator[dict[str, object]]:
+        for record in document.stored:
+            row = {name: value for name, value in asdict(record).items() if name in CSV_COLUMNS}
+            yield {**row, **_place(record.parameters)}
+        for line in document.failures:
+            failure = line["failure"]
+            yield {
                 "kind": failure.get("kind"),
                 **_place(failure.get("parameters")),
                 "outcome": "failed",
                 "error": _cell(f"{failure.get('error_type')}: {failure.get('message')}"),
-                "path": path,
+                "path": failure.get("path"),
                 "run_id": failure.get("run_id"),
-            },
-        )
-    for (ark, kind), line in sorted(journal.absences.items()):
-        absence = line["absence"]
-        write(
-            ark,
-            {
-                "kind": kind,
+            }
+        for line in document.absences:
+            absence = line["absence"]
+            yield {
+                "kind": absence.get("kind"),
                 "outcome": "absent",
                 "error": f"{absence.get('reason')}: {absence.get('evidence')}",
                 "run_id": absence.get("run_id"),
-            },
-        )
-    return stream.getvalue().encode("utf-8")
+            }
 
 
 def _place(parameters: object) -> dict[str, object]:
@@ -363,10 +355,55 @@ def _place(parameters: object) -> dict[str, object]:
     return {name: parameters.get(name) for name in ("view", "width")}
 
 
-def _one_or_many(ids: list[str]) -> object:
-    """JSON-LD value: a single reference, or a list when there are several."""
-    refs = [{"@id": identifier} for identifier in ids]
-    return refs[0] if len(refs) == 1 else refs
+def _references(ids: Iterable[str]) -> Iterator[dict[str, str]]:
+    return ({"@id": identifier} for identifier in ids)
+
+
+class _Graph:
+    """``ro-crate-metadata.json``, written one entity at a time (JSON-LD gives their order
+    no meaning): the properties that name every file are iterators, never lists."""
+
+    def __init__(self, stream: _Digesting) -> None:
+        # creditText is a schema.org term younger than the RO-Crate 1.1 context, dcRights
+        # and dcSource are Dublin Core: added by their IRI ("Extending RO-Crate").
+        context: list[object] = [
+            f"https://w3id.org/ro/crate/{RO_CRATE_VERSION}/context",
+            {
+                "creditText": "http://schema.org/creditText",
+                "dcRights": "http://purl.org/dc/elements/1.1/rights",
+                "dcSource": "http://purl.org/dc/elements/1.1/source",
+            },
+        ]
+        self._stream = stream
+        self._separator = "\n"
+        stream.write(f'{{"@context": {json.dumps(context)}, "@graph": [')
+
+    def add(self, entity: Mapping[str, object]) -> None:
+        write = self._stream.write
+        write(f"{self._separator}{{")
+        self._separator = ",\n"
+        for number, (name, value) in enumerate(entity.items()):
+            write(f"{', ' if number else ''}{json.dumps(name)}: ")
+            if isinstance(value, Iterator):
+                self._add_references(value)
+            else:
+                write(json.dumps(value, ensure_ascii=False))
+        write("}")
+
+    def _add_references(self, values: Iterator[object]) -> None:
+        """A single reference alone, several as a list."""
+        first = json.dumps(next(values, None), ensure_ascii=False)
+        second = next(values, None)
+        if second is None:
+            self._stream.write(first)
+            return
+        self._stream.write(f"[{first}, {json.dumps(second, ensure_ascii=False)}")
+        for value in values:
+            self._stream.write(f", {json.dumps(value, ensure_ascii=False)}")
+        self._stream.write("]")
+
+    def finish(self) -> None:
+        self._stream.write("\n]}\n")
 
 
 def _file_entity(record: CorpusArtifactRecord) -> Iterator[dict[str, object]]:
@@ -400,31 +437,50 @@ def _file_entity(record: CorpusArtifactRecord) -> Iterator[dict[str, object]]:
     yield entity
 
 
-def _run_entities(runs: list[dict[str, Any]], journal: _Journal) -> Iterator[dict[str, object]]:
+def _document_entity(document: _Document) -> dict[str, object]:
+    info, rights = document.info, document.info.rights
+    entity: dict[str, object] = {
+        "@id": permalink(document.ark),
+        "@type": "CreativeWork",
+        "name": info.title or document.ark,
+        "identifier": f"ark:/{ARK_NAAN}/{document.ark}",
+    }
+    if rights is not None and rights.uri:
+        entity["license"] = {"@id": rights.uri}
+    if rights is not None and rights.statement:
+        entity["creditText"] = " | ".join(rights.statement)
+    # The notice's own words (often one statement per language), under its own terms:
+    # "domaine public" there does not say what the manifest's rights URI says.
+    if info.dc_rights:
+        entity["dcRights"] = list(info.dc_rights)
+    if info.dc_source:
+        entity["dcSource"] = list(info.dc_source)
+    return entity
+
+
+def _run_entities(
+    runs: list[dict[str, Any]], journal: _LastWord
+) -> Iterator[dict[str, object]]:
     """One ``CreateAction`` per run, and one ``SoftwareApplication`` per SDK version."""
-    results: dict[str | None, list[str]] = {}
-    sources: dict[str | None, set[str]] = {}
-    for path, record in sorted(journal.stored.items()):
-        results.setdefault(record.run_id, []).append(path)
-        sources.setdefault(record.run_id, set()).add(record.ark)
     finished = {line.get("run_id"): line for line in runs if line.get("event") == "finished"}
     versions: set[str] = set()
     for line in runs:
-        run_id = line.get("run_id")
-        if line.get("event") != "started" or run_id not in results:
+        run_id = str(line.get("run_id"))
+        if line.get("event") != "started" or next(journal.stored_by(run_id), None) is None:
             continue  # a run that stored nothing still in the corpus: see runs.jsonl
         version = str(line.get("sdk_version"))
         versions.add(version)
         end = finished.get(run_id)
         status = "CompletedActionStatus" if end else "FailedActionStatus"
+        arks = (ark for ark, _ in groupby(journal.stored_by(run_id), key=itemgetter(0)))
         yield {
             "@id": f"#run-{run_id}",
             "@type": "CreateAction",
             "name": "Retrieval through the BnF API gateway",
             "description": f"Plan, selection and pacing: run_id {run_id} in {RUNS_NAME}.",
             "instrument": {"@id": f"#gallica-sdk-{version}"},
-            "object": _one_or_many([permalink(ark) for ark in sorted(sources[run_id])]),
-            "result": _one_or_many(results[run_id]),
+            "object": _references(permalink(ark) for ark in arks),
+            "result": _references(path for _, path in journal.stored_by(run_id)),
             "startTime": line.get("at"),
             **({"endTime": end.get("at")} if end else {}),
             "actionStatus": {"@id": f"http://schema.org/{status}"},
@@ -439,21 +495,44 @@ def _run_entities(runs: list[dict[str, Any]], journal: _Journal) -> Iterator[dic
         }
 
 
-def _completeness(status: CorpusStatusReport) -> str:
+def _completeness(status: CorpusStatusWalk) -> str:
     """One sentence for whoever receives the bag."""
     if status.plan is None:
         return "Completeness unknown: the corpus has no plan."
-    counts = ", ".join(
-        f"{status.count(state)} {state}"
-        for state in _STATES
-        if status.count(state)
-    )
+    counts = ", ".join(f"{count} {state}" for state, count in status.counts.items() if count)
     word = "Complete" if status.complete else "Incomplete"
     return f"{word} against plan {status.plan_id}: {counts or 'nothing expected'}."
 
 
-def _ro_crate(
-    journal: _Journal,
+#: The tables of the crate: name, title, description, media type.
+_TABLES = (
+    (
+        JOURNAL_NAME,
+        "Journal of the artifacts",
+        ("One JSON line per artifact stored, failed or known not to exist: request, source "
+        "URL, retrieval time, size, SHA-256, identity (see docs/corpus.md)."),
+        "application/x-ndjson",
+    ),
+    (
+        CSV_NAME,
+        "Table of the artifacts",
+        ("The journal as a table, failures and absences included, with the title, rights and "
+        "source of each document."),
+        "text/csv",
+    ),
+    (
+        RUNS_NAME,
+        "Runs",
+        ("One JSON line when a run starts (plan, search the documents come from, pacing, SDK "
+        "version) and one when it ends."),
+        "application/x-ndjson",
+    ),
+)
+
+
+def _finish_graph(
+    graph: _Graph,
+    journal: _LastWord,
     runs: list[dict[str, Any]],
     *,
     title: str,
@@ -462,21 +541,31 @@ def _ro_crate(
     author: str | None,
     publisher: str | None,
     today: str,
-    info: dict[str, _DocumentInfo],
     completeness: str,
-) -> bytes:
-    records = [record for _, record in sorted(journal.stored.items())]
-    documents = sorted({record.ark for record in records})
-    tables = [JOURNAL_NAME, CSV_NAME, *([RUNS_NAME] if runs else [])]
-    files = [entity for record in records for entity in _file_entity(record)]
+    licenses: AbstractSet[str],
+) -> None:
+    """Everything but the files and the documents, which are already written."""
+    tables = [table for table in _TABLES if runs or table[0] != RUNS_NAME]
+
+    def files() -> Iterator[str]:
+        for name, *_ in tables:
+            yield name
+        for ark in journal.arks():
+            for record in journal.stored(ark):
+                for path, _, _ in _files(record):
+                    yield path
+
+    def documents() -> Iterator[str]:
+        return (permalink(ark) for ark in journal.arks() if journal.stored(ark))
+
     root: dict[str, object] = {
         "@id": "./",
         "@type": "Dataset",
         "name": title,
         "description": description,
         "datePublished": today,
-        "hasPart": [{"@id": name} for name in tables] + [{"@id": file["@id"]} for file in files],
-        "about": _one_or_many([permalink(ark) for ark in documents]),
+        "hasPart": _references(files()),
+        "about": _references(documents()),
         "license": {"@id": license_url},
         "additionalProperty": {"@id": "#completeness"},
     }
@@ -494,100 +583,65 @@ def _ro_crate(
     if publisher is not None:
         root["publisher"] = {"@id": "#publisher"}
         contextual.append({"@id": "#publisher", "@type": "Organization", "name": publisher})
-    graph: list[dict[str, object]] = [
-        {
-            "@id": "ro-crate-metadata.json",
-            "@type": "CreativeWork",
-            "conformsTo": {"@id": f"https://w3id.org/ro/crate/{RO_CRATE_VERSION}"},
-            "about": {"@id": "./"},
-        },
-        root,
-        {
-            "@id": JOURNAL_NAME,
-            "@type": "File",
-            "name": "Journal of the artifacts",
-            "description": "One JSON line per artifact stored, failed or known not to exist: "
-            "request, source URL, retrieval time, size, SHA-256, identity (see docs/corpus.md).",
-            "encodingFormat": "application/x-ndjson",
-        },
-        {
-            "@id": CSV_NAME,
-            "@type": "File",
-            "name": "Table of the artifacts",
-            "description": "The journal as a table, failures and absences included, with the "
-            "title, rights and source of each document.",
-            "encodingFormat": "text/csv",
-        },
-    ]
-    if runs:
-        graph.append(
+    graph.add(root)
+    for name, label, about, media_type in tables:
+        graph.add(
             {
-                "@id": RUNS_NAME,
+                "@id": name,
                 "@type": "File",
-                "name": "Runs",
-                "description": "One JSON line when a run starts (plan, search the documents come "
-                "from, pacing, SDK version) and one when it ends.",
-                "encodingFormat": "application/x-ndjson",
+                "name": label,
+                "description": about,
+                "encodingFormat": media_type,
             }
         )
-    graph.extend(files)
-    licenses = {license_url}
-    for ark in documents:
-        document = info.get(ark, _DocumentInfo())
-        entity: dict[str, object] = {
-            "@id": permalink(ark),
-            "@type": "CreativeWork",
-            "name": document.title or ark,
-            "identifier": f"ark:/{ARK_NAAN}/{ark}",
-        }
-        rights = document.rights
-        if rights is not None and rights.uri:
-            entity["license"] = {"@id": rights.uri}
-            licenses.add(rights.uri)
-        if rights is not None and rights.statement:
-            entity["creditText"] = " | ".join(rights.statement)
-        # The notice's own words (often one statement per language), under its own terms:
-        # "domaine public" there does not say what the manifest's rights URI says.
-        if document.dc_rights:
-            entity["dcRights"] = list(document.dc_rights)
-        if document.dc_source:
-            entity["dcSource"] = list(document.dc_source)
-        graph.append(entity)
-    graph.extend(_run_entities(runs, journal))
-    graph.extend(contextual)
-    graph.extend({"@id": url, "@type": "CreativeWork", "name": url} for url in sorted(licenses))
-    # creditText is a schema.org term younger than the RO-Crate 1.1 context, dcRights and
-    # dcSource are Dublin Core: added by their IRI (RO-Crate 1.1, "Extending RO-Crate").
-    context: list[object] = [
-        f"https://w3id.org/ro/crate/{RO_CRATE_VERSION}/context",
-        {
-            "creditText": "http://schema.org/creditText",
-            "dcRights": "http://purl.org/dc/elements/1.1/rights",
-            "dcSource": "http://purl.org/dc/elements/1.1/source",
-        },
-    ]
-    payload = {"@context": context, "@graph": graph}
-    return json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
+    for entity in _run_entities(runs, journal):
+        graph.add(entity)
+    for entity in contextual:
+        graph.add(entity)
+    for url in sorted(licenses | {license_url}):
+        graph.add({"@id": url, "@type": "CreativeWork", "name": url})
 
 
-def _report(
-    target: Path,
-    journal: _Journal,
-    status: CorpusStatusReport,
-    info: dict[str, _DocumentInfo],
-) -> ExportReport:
-    documents = {record.ark for record in journal.stored.values()}
-    return ExportReport(
-        path=str(target),
-        artifacts=len(journal.stored),
-        payload_bytes=sum(size for r in journal.stored.values() for _, size, _ in _files(r)),
-        complete=None if status.plan is None else status.complete,
-        failed=status.count("failed"),
-        missing=status.count("missing"),
-        without_rights_statement=sum(
-            1 for ark in documents if (known := info.get(ark)) is None or known.rights is None
-        ),
-    )
+@dataclass(slots=True)
+class _Tally:
+    """The counts of an export, document by document."""
+
+    artifacts: int = 0
+    payload_bytes: int = 0
+    without_rights_statement: int = 0
+
+    def add(self, document: _Document) -> None:
+        self.artifacts += len(document.stored)
+        self.payload_bytes += sum(size for r in document.stored for _, size, _ in _files(r))
+        if document.stored and document.info.rights is None:
+            self.without_rights_statement += 1
+
+    def report(self, target: Path, status: CorpusStatusWalk) -> ExportReport:
+        return ExportReport(
+            path=str(target),
+            artifacts=self.artifacts,
+            payload_bytes=self.payload_bytes,
+            complete=None if status.plan is None else status.complete,
+            failed=status.counts["failed"],
+            missing=status.counts["missing"],
+            without_rights_statement=self.without_rights_statement,
+        )
+
+
+def _whole_status(root: Path) -> CorpusStatusWalk:
+    """The status of the corpus, its counts complete."""
+    walk = corpus_status_iter(root)
+    for _ in walk:
+        pass
+    return walk
+
+
+def _open_journal(root: Path) -> _LastWord:
+    journal = _LastWord(root / JOURNAL_NAME)
+    if not journal.has_stored():
+        journal.close()
+        raise ExportError(f"{root} has no stored artifact to export")
+    return journal
 
 
 def export_bag(
@@ -618,23 +672,65 @@ def export_bag(
         raise ExportError(f"{target} already exists")
     partial = _partial(target)
     today = datetime.now(UTC).date().isoformat()
-    with _reading(root):
-        journal = _read_journal(root / JOURNAL_NAME)
-        if not journal.stored:
-            raise ExportError(f"{root} has no stored artifact to export")
-        status = corpus_status(root)
+    with _reading(root), closing(_open_journal(root)) as journal:
+        status = _whole_status(root)
+        runs = list(_read_lines(root / RUNS_NAME))
+        open_files: list[_Digesting] = []
+
+        def create(path: Path) -> _Digesting:
+            open_files.append(_Digesting(path))
+            return open_files[-1]
+
         try:
             data = partial / "data"
             data.mkdir(parents=True)
-            entries: list[tuple[str, dict[str, str]]] = []
-            for _, record in sorted(journal.stored.items()):
-                for path, size, sha256 in _files(record):
-                    relative = _safe_relative(path)
-                    sums = _copy_checked(root / relative, data / relative, path, size, sha256)
-                    entries.append((f"data/{relative.as_posix()}", sums))
-            info = _document_info(root, journal.stored.values())
-            runs = list(_read_lines(root / RUNS_NAME))
-            crate = _ro_crate(
+            tags: list[tuple[str, dict[str, str]]] = []
+            # RFC 8493 § 2.1.3: "checksum filepath", one per line, filepath
+            # percent-encoding only for CR, LF and %, which journal paths never contain.
+            manifests = {name: create(partial / f"manifest-{name}.txt") for name in _ALGORITHMS}
+            files = octets = 0
+
+            def entry(path: str, size: int, sums: dict[str, str]) -> None:
+                nonlocal files, octets
+                files += 1
+                octets += size
+                for name, manifest in manifests.items():
+                    manifest.write(f"{sums[name]}  data/{path}\n")
+
+            written = {
+                JOURNAL_NAME: create(data / JOURNAL_NAME),
+                CSV_NAME: create(data / CSV_NAME),
+                CRATE_NAME: create(data / CRATE_NAME),
+            }
+            table, graph = _Table(written[CSV_NAME]), _Graph(written[CRATE_NAME])
+            graph.add(
+                {
+                    "@id": CRATE_NAME,
+                    "@type": "CreativeWork",
+                    "conformsTo": {"@id": f"https://w3id.org/ro/crate/{RO_CRATE_VERSION}"},
+                    "about": {"@id": "./"},
+                }
+            )
+            tally = _Tally()
+            licenses: set[str] = set()
+            for document in _documents(root, journal):
+                for record in document.stored:
+                    for path, size, sha256 in _files(record):
+                        relative = _safe_relative(path)
+                        sums = _copy_checked(root / relative, data / relative, path, size, sha256)
+                        entry(relative.as_posix(), size, sums)
+                    for entity in _file_entity(record):
+                        graph.add(entity)
+                for line in document.lines():
+                    written[JOURNAL_NAME].line(line)
+                table.add(document)
+                tally.add(document)
+                if document.stored:
+                    graph.add(_document_entity(document))
+                if document.info.rights is not None and document.info.rights.uri:
+                    licenses.add(document.info.rights.uri)
+            _finish_graph(
+                graph,
                 journal,
                 runs,
                 title=title,
@@ -643,22 +739,16 @@ def export_bag(
                 author=author,
                 publisher=publisher,
                 today=today,
-                info=info,
                 completeness=_completeness(status),
+                licenses=licenses,
             )
-            written = {
-                JOURNAL_NAME: _json_lines(journal.lines()),
-                CSV_NAME: _csv(journal, info),
-                "ro-crate-metadata.json": crate,
-            }
+            graph.finish()
             if runs:
-                written[RUNS_NAME] = _json_lines(runs)
-            for name, content in written.items():
-                entries.append((f"data/{name}", _write_payload(data / name, content)))
-            entries.sort()
-            report = _report(target, journal, status, info)
-            oxum_bytes = report.payload_bytes + sum(len(content) for content in written.values())
-            tags: list[tuple[str, dict[str, str]]] = []
+                written[RUNS_NAME] = create(data / RUNS_NAME)
+                for line in runs:
+                    written[RUNS_NAME].line(line)
+            for name, stream in written.items():
+                entry(name, stream.size, stream.finish())
             tag_files = {
                 "bagit.txt": (
                     f"BagIt-Version: {BAGIT_VERSION}\nTag-File-Character-Encoding: UTF-8\n"
@@ -668,23 +758,27 @@ def export_bag(
                     f"Bag-Software-Agent: gallica-sdk/{__version__} <{_PROJECT_URL}>\n"
                     f"External-Description: {' '.join(title.split())}\n"
                     f"Internal-Sender-Description: {_completeness(status)}\n"
-                    f"Payload-Oxum: {oxum_bytes}.{len(entries)}\n"
+                    f"Payload-Oxum: {octets}.{files}\n"
                 ),
             }
             for name, text in tag_files.items():
-                tags.append((name, _write_payload(partial / name, text.encode("utf-8"))))
-            for algorithm in _ALGORITHMS:
-                name = f"manifest-{algorithm}.txt"
-                tags.append((name, _write_payload(partial / name, _manifest(entries, algorithm))))
-            for algorithm in _ALGORITHMS:
-                (partial / f"tagmanifest-{algorithm}.txt").write_bytes(
-                    _manifest(sorted(tags), algorithm)
-                )
+                tag = create(partial / name)
+                tag.write(text)
+                tags.append((name, tag.finish()))
+            for name, manifest in manifests.items():
+                tags.append((f"manifest-{name}.txt", manifest.finish()))
+            for name in _ALGORITHMS:
+                tag = create(partial / f"tagmanifest-{name}.txt")
+                for path, sums in sorted(tags):
+                    tag.write(f"{sums[name]}  {path}\n")
+                tag.finish()
             partial.rename(target)
         except BaseException:
+            for stream in open_files:  # Windows deletes no open file
+                stream.close()
             shutil.rmtree(partial, ignore_errors=True)
             raise
-    return report
+    return tally.report(target, status)
 
 
 def export_csv(corpus: str | Path, destination: str | Path) -> ExportReport:
@@ -700,26 +794,34 @@ def export_csv(corpus: str | Path, destination: str | Path) -> ExportReport:
     target = Path(destination)
     if target.exists():
         raise ExportError(f"{target} already exists")
-    with _reading(root):
-        journal = _read_journal(root / JOURNAL_NAME)
-        if not journal.stored:
-            raise ExportError(f"{root} has no stored artifact to export")
-        for record in journal.stored.values():
-            for name, size, sha256 in _files(record):
-                try:
-                    content = (root / _safe_relative(name)).read_bytes()
-                except OSError as exc:
-                    raise ExportError(f"{name} is missing") from exc
-                if len(content) != size or hashlib.sha256(content).hexdigest() != sha256:
-                    raise ExportError(f"{name} does not match its journal record")
-        info = _document_info(root, journal.stored.values())
-        table = _csv(journal, info)
-        report = _report(target, journal, corpus_status(root), info)
+    with _reading(root), closing(_open_journal(root)) as journal:
         partial = _partial(target)
+        tally = _Tally()
+        table_file = _Digesting(partial)
         try:
-            partial.write_bytes(table)
+            table = _Table(table_file)
+            for document in _documents(root, journal):
+                for record in document.stored:
+                    for name, size, sha256 in _files(record):
+                        _check(root / _safe_relative(name), name, size, sha256)
+                table.add(document)
+                tally.add(document)
+            table_file.finish()
+            report = tally.report(target, _whole_status(root))
             partial.rename(target)
         except BaseException:
+            table_file.close()
             partial.unlink(missing_ok=True)
             raise
     return report
+
+
+def _check(file: Path, name: str, size: int, sha256: str) -> None:
+    try:
+        with file.open("rb") as stream:
+            found = hashlib.file_digest(stream, "sha256").hexdigest()
+            length = stream.tell()
+    except OSError as exc:
+        raise ExportError(f"{name} is missing") from exc
+    if length != size or found != sha256:
+        raise ExportError(f"{name} does not match its journal record")

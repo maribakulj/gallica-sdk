@@ -600,6 +600,68 @@
       ],
       "type": "object"
     },
+    "CorpusStatusSummary": {
+      "additionalProperties": false,
+      "description": "What ``gallica corpus-status`` prints: counts, and where to look first.",
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "documents": {
+          "type": "integer"
+        },
+        "incomplete": {
+          "items": {
+            "$ref": "#/$defs/CorpusDocumentStatus"
+          },
+          "type": "array"
+        },
+        "incomplete_documents": {
+          "type": "integer"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runs": {
+          "items": {
+            "items": false,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "plan_id",
+        "runs",
+        "documents",
+        "complete",
+        "counts",
+        "incomplete_documents",
+        "incomplete"
+      ],
+      "type": "object"
+    },
     "CorpusSummary": {
       "additionalProperties": false,
       "description": "What ``gallica corpus`` prints: counts, not one line per document.",
@@ -2194,7 +2256,14 @@
           "then": {
             "properties": {
               "data": {
-                "$ref": "#/$defs/CorpusStatusReport"
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/CorpusStatusSummary"
+                  },
+                  {
+                    "$ref": "#/$defs/CorpusStatusReport"
+                  }
+                ]
               }
             }
           }

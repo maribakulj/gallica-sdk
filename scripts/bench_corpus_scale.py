@@ -1,9 +1,12 @@
-"""Scale benchmark of corpus resume (roadmap F, exit criterion: one million artifacts
-resumed without network in less than 10 minutes and 500 MB of memory).
+"""Scale benchmark of a corpus (roadmap § 6: one million artifacts resumed without network
+in less than 10 minutes and 500 MB of memory; status and exports within the same memory).
 
     python scripts/bench_corpus_scale.py generate DIR --documents 20000 --views 48
     python scripts/bench_corpus_scale.py resume DIR --documents 20000 --views 48 \
         --max-seconds 600 --max-rss-mb 500
+    python scripts/bench_corpus_scale.py status DIR --max-rss-mb 500
+    python scripts/bench_corpus_scale.py export-csv DIR --max-rss-mb 500
+    python scripts/bench_corpus_scale.py export DIR --max-rss-mb 500
 
 ``generate`` writes a synthetic corpus exactly as ``Corpus.fetch`` would have left it
 (files, journal with the fingerprints the SDK computes) without any request: each
@@ -12,7 +15,9 @@ so ``documents * (views + 2)`` artifacts, each valid for the SDK's validators (r
 checks them again). ``resume`` runs in its own process, so its
 peak memory is its own: it calls ``Corpus.fetch_iter`` over the whole corpus with a
 transport that fails on any request, checks that every artifact was reused, and
-prints a JSON line with the duration and the peak resident memory.
+prints a JSON line with the duration and the peak resident memory. The other steps read
+the corpus after a ``resume``, which records the plan: ``status`` compares it with the
+files, ``export-csv`` and ``export`` (a bag, so a second copy) write beside the corpus.
 """
 
 from __future__ import annotations
@@ -29,6 +34,7 @@ import httpx
 
 from gallica import Gallica, Transport
 from gallica.corpus import JOURNAL_NAME, Corpus, _relative_path
+from gallica.export import export_bag, export_csv
 from gallica.identity import IdentityEvidence, IdentityStatus
 from gallica.ids import noid_check_character
 from gallica.parsing import parse_oai_record
@@ -128,24 +134,57 @@ def generate(root: Path, documents: int, views: int) -> None:
                 journal.write(json.dumps(line, sort_keys=True) + "\n")
 
 
-def resume(root: Path, documents: int, views: int) -> dict[str, object]:
+def resume(root: Path, documents: int, views: int) -> int:
     corpus = Corpus(_offline_gallica(), _arks(documents))
-    started = time.monotonic()
     reused = 0
     for item in corpus.fetch_iter(root, text=True, views="all"):
         if item.status != "skipped" or len(item.artifacts) != views + 2:
             raise AssertionError(f"{item.ark}: {item.status}, {len(item.artifacts)} artifacts")
         reused += len(item.artifacts)
+    return reused
+
+
+def status(root: Path, documents: int, views: int) -> int:
+    walk = Corpus.status_iter(root)
+    for _ in walk:
+        pass
+    if not walk.complete:
+        raise AssertionError(f"incomplete: {walk.counts}")
+    return sum(walk.counts.values())
+
+
+def csv_table(root: Path, documents: int, views: int) -> int:
+    return export_csv(root, root.with_name(f"{root.name}.csv")).artifacts
+
+
+def bag(root: Path, documents: int, views: int) -> int:
+    return export_bag(
+        root,
+        root.with_name(f"{root.name}-bag"),
+        title="Banc",
+        description="Corpus synthétique",
+        license_url="https://example.org/licence",
+    ).artifacts
+
+
+STEPS = {"resume": resume, "status": status, "export-csv": csv_table, "export": bag}
+
+
+def measure(step: str, root: Path, documents: int, views: int) -> dict[str, object]:
+    started = time.monotonic()
+    artifacts = STEPS[step](root, documents, views)
+    if artifacts != documents * (views + 2):
+        raise AssertionError(f"{step}: {artifacts} artifacts")
     seconds = time.monotonic() - started
     # ru_maxrss is in kilobytes on Linux, in bytes on macOS.
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     peak_mb = peak / 2**20 if sys.platform == "darwin" else peak / 2**10
-    return {"artifacts": reused, "seconds": round(seconds, 1), "max_rss_mb": round(peak_mb, 1)}
+    return {"step": step, "artifacts": artifacts, "seconds": round(seconds, 1), "max_rss_mb": round(peak_mb, 1)}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("step", choices=["generate", "resume"])
+    parser.add_argument("step", choices=["generate", *STEPS])
     parser.add_argument("directory", type=Path)
     parser.add_argument("--documents", type=int, default=20_000)
     parser.add_argument("--views", type=int, default=48)
@@ -158,7 +197,7 @@ def main() -> int:
         args.directory.mkdir(parents=True)
         generate(args.directory, args.documents, args.views)
         return 0
-    result = resume(args.directory, args.documents, args.views)
+    result = measure(args.step, args.directory, args.documents, args.views)
     print(json.dumps(result))
     too_slow = args.max_seconds is not None and float(str(result["seconds"])) > args.max_seconds
     too_big = args.max_rss_mb is not None and float(str(result["max_rss_mb"])) > args.max_rss_mb

@@ -40,13 +40,14 @@ import sqlite3
 import sys
 import time
 import uuid
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Set as AbstractSet
+from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, get_args
 
 from ._checks import check_int
 from ._version import __version__
@@ -514,6 +515,15 @@ def _append_line(path: Path, payload: dict[str, object], *, sync: bool = True) -
             os.fsync(stream.fileno())
 
 
+def _json_object(raw_line: bytes) -> dict[str, Any] | None:
+    """One line of a journal, or ``None`` when it is torn or not an object."""
+    try:
+        payload = json.loads(raw_line)
+    except ValueError:
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
 def _stored_record(raw_line: bytes | str) -> CorpusArtifactRecord | None:
     """The record of one ``stored`` journal line; ``None`` for anything else."""
     try:
@@ -718,6 +728,110 @@ class _JournalIndex:
         self._db.close()
 
 
+class _LastWord:
+    """The last line of the journal about each artifact, without keeping the journal in
+    memory: a temporary SQLite table holds the place of each line, read again on demand.
+
+    Unlike :class:`_JournalIndex`, it writes nothing in the corpus, which may be a
+    read-only archive, and keeps the failures.
+    """
+
+    def __init__(self, journal: Path) -> None:
+        self._stream = journal.open("rb")
+        # An empty name: a private file that SQLite deletes with the connection.
+        self._db = sqlite3.connect("", isolation_level=None)
+        try:
+            self._read()
+        except BaseException:
+            self.close()
+            raise
+
+    def _read(self) -> None:
+        db = self._db
+        db.execute("PRAGMA journal_mode=OFF")
+        db.execute("PRAGMA synchronous=OFF")
+        place = "at INTEGER NOT NULL, size INTEGER NOT NULL"
+        for table, columns, key in (
+            ("stored", f"ark TEXT, path TEXT, run TEXT, {place}", "ark, path"),
+            ("failed", f"ark TEXT, path TEXT, {place}", "ark, path"),
+            ("absent", f"ark TEXT, kind TEXT, {place}", "ark, kind"),
+        ):
+            db.execute(f"CREATE TABLE {table} ({columns}, PRIMARY KEY ({key})) WITHOUT ROWID")
+        failed = absent = False  # most journals have neither: nothing to delete
+        at = 0
+        db.execute("BEGIN")
+        for raw_line in self._stream:
+            size = len(raw_line)
+            if (record := _stored_record(raw_line)) is not None:
+                name = (record.ark, record.path)
+                db.execute(
+                    "INSERT OR REPLACE INTO stored VALUES (?, ?, ?, ?, ?)",
+                    (*name, record.run_id, at, size),
+                )
+                if failed:
+                    db.execute("DELETE FROM failed WHERE ark = ? AND path = ?", name)
+                if absent:
+                    db.execute(
+                        "DELETE FROM absent WHERE ark = ? AND kind = ?", (record.ark, record.kind)
+                    )
+            elif line := _json_object(raw_line):
+                ark, event = str(line.get("ark")), line.get("event")
+                failure, absence = line.get("failure"), line.get("absence")
+                if event == "failed" and isinstance(failure, dict):
+                    failed = True
+                    row = (ark, str(failure.get("path")), at, size)
+                    db.execute("INSERT OR REPLACE INTO failed VALUES (?, ?, ?, ?)", row)
+                elif event == "absent" and isinstance(absence, dict):
+                    absent = True
+                    row = (ark, str(absence.get("kind")), at, size)
+                    db.execute("INSERT OR REPLACE INTO absent VALUES (?, ?, ?, ?)", row)
+                elif event == "rejected":
+                    # Refused by the checks of a later version: not stored any more.
+                    db.execute(
+                        "DELETE FROM stored WHERE ark = ? AND path = ?", (ark, str(line.get("path")))
+                    )
+            at += size
+        db.execute("COMMIT")
+
+    def _lines(self, query: str, *values: str) -> list[bytes]:
+        lines = []
+        for at, size in self._db.execute(query, values).fetchall():
+            self._stream.seek(at)
+            lines.append(self._stream.read(size))
+        return lines
+
+    def arks(self) -> Iterator[str]:
+        """Every document the journal speaks of, in order."""
+        query = "SELECT ark FROM stored UNION SELECT ark FROM failed UNION SELECT ark FROM absent"
+        return (str(ark) for (ark,) in self._db.execute(f"{query} ORDER BY ark"))
+
+    def stored(self, ark: str) -> list[CorpusArtifactRecord]:
+        lines = self._lines("SELECT at, size FROM stored WHERE ark = ? ORDER BY path", ark)
+        return [record for line in lines if (record := _stored_record(line)) is not None]
+
+    def failures(self, ark: str) -> list[dict[str, Any]]:
+        """The failures later than the stored copy, if any: the lines of the journal."""
+        lines = self._lines("SELECT at, size FROM failed WHERE ark = ? ORDER BY path", ark)
+        return [line for raw in lines if (line := _json_object(raw))]
+
+    def absences(self, ark: str) -> list[dict[str, Any]]:
+        lines = self._lines("SELECT at, size FROM absent WHERE ark = ? ORDER BY kind", ark)
+        return [line for raw in lines if (line := _json_object(raw))]
+
+    def has_stored(self) -> bool:
+        return self._db.execute("SELECT 1 FROM stored LIMIT 1").fetchone() is not None
+
+    def stored_by(self, run_id: str) -> Iterator[tuple[str, str]]:
+        """ARK and path of what a run stored and is still there."""
+        self._db.execute("CREATE INDEX IF NOT EXISTS stored_by ON stored (run, ark, path)")
+        query = "SELECT ark, path FROM stored WHERE run = ? ORDER BY ark, path"
+        return iter(self._db.execute(query, (run_id,)))
+
+    def close(self) -> None:
+        self._db.close()
+        self._stream.close()
+
+
 ArtifactState = Literal["stored", "empty", "absent", "failed", "damaged", "missing"]
 #: States that need no further request.
 _SETTLED = ("stored", "empty", "absent")
@@ -743,6 +857,11 @@ class CorpusArtifactState:
     #: OAI ``datestamp`` read by that run, for a stored artifact.
     version: str | None = None
 
+    @property
+    def settled(self) -> bool:
+        """Stored, empty or known not to exist: nothing more to ask for."""
+        return self.state in _SETTLED
+
 
 @dataclass(frozen=True, slots=True)
 class CorpusDocumentStatus:
@@ -757,7 +876,7 @@ class CorpusDocumentStatus:
     @property
     def complete(self) -> bool:
         """Every expected artifact is stored, empty or known not to exist."""
-        return all(artifact.state in _SETTLED for artifact in self.artifacts)
+        return all(artifact.settled for artifact in self.artifacts)
 
 
 @dataclass(frozen=True, slots=True)
@@ -782,6 +901,40 @@ class CorpusStatusReport:
         return sum(document.count(state) for document in self.documents)
 
 
+class CorpusStatusWalk(Iterator[CorpusDocumentStatus]):
+    """The status of a corpus one document at a time (:meth:`Corpus.status_iter`).
+
+    The plan and the runs are known at once; :attr:`counts` and :attr:`complete` speak of
+    the documents given so far, so of the whole corpus once the walk is over.
+    """
+
+    def __init__(
+        self,
+        plan: dict[str, Any] | None,
+        runs: tuple[tuple[str, bool], ...],
+        selection: dict[str, Any] | None,
+        results: Iterator[CorpusDocumentStatus],
+    ) -> None:
+        #: See :class:`CorpusStatusReport`.
+        self.plan_id = None if plan is None else plan_id(plan)
+        self.plan = plan
+        self.runs = runs
+        self.selection = selection
+        self.counts: dict[ArtifactState, int] = dict.fromkeys(get_args(ArtifactState), 0)
+        self.complete = True
+        self._results = results
+
+    def __iter__(self) -> CorpusStatusWalk:
+        return self
+
+    def __next__(self) -> CorpusDocumentStatus:
+        document = next(self._results)
+        for artifact in document.artifacts:
+            self.counts[artifact.state] += 1
+        self.complete = self.complete and document.complete
+        return document
+
+
 def _sha256_file(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -792,12 +945,8 @@ def _read_lines(path: Path) -> Iterator[dict[str, Any]]:
         return
     with path.open("rb") as stream:
         for raw_line in stream:
-            try:
-                payload = json.loads(raw_line)
-            except (ValueError, UnicodeDecodeError):
-                continue
-            if isinstance(payload, dict):
-                yield payload
+            if line := _json_object(raw_line):
+                yield line
 
 
 #: Times an artifact is asked for again after a pause the gateway asked for.
@@ -833,114 +982,133 @@ def corpus_status(output: str | Path, *, verify: bool = False) -> CorpusStatusRe
     ``verify`` for its SHA-256 too. Page-level artifacts are expected for the views
     the stored pagination contains; a requested view it does not contain is counted
     as ``failed`` (``ViewNotFound``), as :meth:`Corpus.fetch` records it.
+
+    Every artifact is in the report: for a very large corpus, see
+    :func:`corpus_status_iter`.
     """
+    walk = corpus_status_iter(output, verify=verify)
+    documents = tuple(walk)
+    return CorpusStatusReport(walk.plan_id, walk.plan, walk.runs, documents, walk.selection)
+
+
+def corpus_status_iter(output: str | Path, *, verify: bool = False) -> CorpusStatusWalk:
+    """Like :func:`corpus_status`, one document at a time: memory does not grow with the
+    corpus."""
     root = Path(output)
     if not (root / RUNS_NAME).is_file() and not (root / JOURNAL_NAME).is_file():
         raise FileNotFoundError(f"{root} is not a corpus directory: no {JOURNAL_NAME}")
-    runs: list[tuple[str, bool]] = []
+    runs: list[str] = []
     finished: set[str] = set()
     plan: dict[str, Any] | None = None
     selection: dict[str, Any] | None = None
     for line in _read_lines(root / RUNS_NAME):
         if line.get("event") == "started" and isinstance(line.get("plan"), dict):
-            runs.append((str(line.get("run_id")), False))
+            runs.append(str(line.get("run_id")))
             plan = line["plan"]
             selection = line.get("selection")
         elif line.get("event") == "finished":
             finished.add(str(line.get("run_id")))
-    runs = [(run, run in finished) for run, _ in runs]
-    if plan is None:
-        return CorpusStatusReport(None, None, tuple(runs), ())
+    results = iter(()) if plan is None else _document_statuses(root, plan, verify=verify)
+    return CorpusStatusWalk(
+        plan, tuple((run, run in finished) for run in runs), selection, results
+    )
 
-    last: dict[str, tuple[str, dict[str, Any]]] = {}
-    absent: set[tuple[str, str]] = set()
-    for line in _read_lines(root / JOURNAL_NAME):
-        if line.get("event") == "stored" and isinstance(line.get("artifact"), dict):
-            last[str(line["artifact"].get("path"))] = ("stored", line["artifact"])
-            absent.discard((str(line.get("ark")), str(line["artifact"].get("kind"))))
-        elif line.get("event") == "absent" and isinstance(line.get("absence"), dict):
-            absent.add((str(line.get("ark")), str(line["absence"].get("kind"))))
-        elif line.get("event") == "failed" and isinstance(line.get("failure"), dict):
-            last[str(line["failure"].get("path"))] = ("failed", line["failure"])
-        elif line.get("event") == "rejected":
-            last.pop(str(line.get("path")), None)  # refused by a later version: not stored
+
+def _document_statuses(
+    root: Path, plan: dict[str, Any], *, verify: bool
+) -> Iterator[CorpusDocumentStatus]:
+    if not (root / JOURNAL_NAME).is_file():  # stopped before its first artifact
+        for ark in plan.get("arks", []):
+            yield _document_status(root, plan, ark, {}, {}, set(), verify=verify)
+        return
+    with closing(_LastWord(root / JOURNAL_NAME)) as journal:
+        for ark in plan.get("arks", []):
+            stored = {record.path: record for record in journal.stored(ark)}
+            failed = {
+                str(line["failure"].get("path")): line["failure"] for line in journal.failures(ark)
+            }
+            absent = {str(line["absence"].get("kind")) for line in journal.absences(ark)}
+            yield _document_status(root, plan, ark, stored, failed, absent, verify=verify)
+
+
+def _document_status(
+    root: Path,
+    plan: dict[str, Any],
+    ark: str,
+    stored: Mapping[str, CorpusArtifactRecord],
+    failed: Mapping[str, dict[str, Any]],
+    absent: AbstractSet[str],
+    *,
+    verify: bool,
+) -> CorpusDocumentStatus:
+    def intact(name: str, size: int | None, sha256: str | None) -> bool:
+        try:
+            if (root / name).stat().st_size != size:
+                return False
+            return not verify or _sha256_file(root / name) == sha256
+        except OSError:
+            return False
 
     def state(kind: ArtifactKind, path: str) -> CorpusArtifactState:
-        event, payload = last.get(path, ("missing", {}))
-        run_id = payload.get("run_id")
-        if event == "failed":
+        if (failure := failed.get(path)) is not None:
             return CorpusArtifactState(
                 kind,
                 path,
                 "failed",
-                error_type=str(payload.get("error_type")),
-                retryable=bool(payload.get("retryable")),
-                run_id=run_id,
+                error_type=str(failure.get("error_type")),
+                retryable=bool(failure.get("retryable")),
+                run_id=failure.get("run_id"),
             )
-        if event == "missing":
+        record = stored.get(path)
+        if record is None:
             return CorpusArtifactState(kind, path, "missing")
-
-        def intact(name: object, size: object, sha256: object) -> bool:
-            try:
-                if (root / str(name)).stat().st_size != size:
-                    return False
-                return not verify or _sha256_file(root / str(name)) == sha256
-            except OSError:
-                return False
-
-        whole = intact(path, payload.get("size"), payload.get("sha256"))
-        received = payload.get("received_path")
-        if whole and received not in (None, path):
-            whole = intact(received, payload.get("received_size"), payload.get("received_sha256"))
-        outcome: ArtifactState = "empty" if payload.get("outcome") == "empty" else "stored"
+        whole = intact(path, record.size, record.sha256)
+        if whole and record.received_path not in (None, path):
+            whole = intact(str(record.received_path), record.received_size, record.received_sha256)
         return CorpusArtifactState(
             kind,
             path,
-            outcome if whole else "damaged",
-            run_id=run_id,
-            version=payload.get("version"),
+            record.outcome if whole else "damaged",
+            run_id=record.run_id,
+            version=record.version,
         )
 
     kinds: list[ArtifactKind] = list(plan.get("kinds", []))
     width = plan.get("image_width")
-    documents: list[CorpusDocumentStatus] = []
-    for ark in plan.get("arks", []):
-        artifacts: list[CorpusArtifactState] = []
-        if plan.get("metadata"):
-            artifacts.append(state("metadata", _relative_path(ark, "metadata")))
-        if plan.get("iiif_manifest"):
-            artifacts.append(state("iiif-manifest", _relative_path(ark, "iiif-manifest")))
-        if kinds:
-            pagination = state("pagination", _relative_path(ark, "pagination"))
-            artifacts.append(pagination)
-            views: list[int] = []
-            count = 0
-            if pagination.state == "stored":
-                try:
-                    pages = parse_pagination((root / pagination.path).read_bytes())
-                    count = pages.image_views
-                except GallicaError:
-                    pass
-                requested = plan.get("views")
-                views = (
-                    list(range(1, count + 1))
-                    if requested == "all"
-                    else [int(view) for view in requested or []]
-                )
-            for kind in kinds:
-                for view in views:
-                    path = _relative_path(ark, kind, view, width)
-                    if (ark, kind) not in absent or view > count:
-                        artifacts.append(state(kind, path))
-                    else:
-                        artifacts.append(CorpusArtifactState(kind, path, "absent"))
-        temporal = temporal_status(
-            (artifact.run_id, artifact.version)
-            for artifact in artifacts
-            if artifact.state in ("stored", "empty")
-        )
-        documents.append(CorpusDocumentStatus(ark, tuple(artifacts), temporal))
-    return CorpusStatusReport(plan_id(plan), plan, tuple(runs), tuple(documents), selection)
+    artifacts: list[CorpusArtifactState] = []
+    if plan.get("metadata"):
+        artifacts.append(state("metadata", _relative_path(ark, "metadata")))
+    if plan.get("iiif_manifest"):
+        artifacts.append(state("iiif-manifest", _relative_path(ark, "iiif-manifest")))
+    if kinds:
+        pagination = state("pagination", _relative_path(ark, "pagination"))
+        artifacts.append(pagination)
+        views: list[int] = []
+        count = 0
+        if pagination.state == "stored":
+            try:
+                count = parse_pagination((root / pagination.path).read_bytes()).image_views
+            except GallicaError:
+                pass
+            requested = plan.get("views")
+            views = (
+                list(range(1, count + 1))
+                if requested == "all"
+                else [int(view) for view in requested or []]
+            )
+        for kind in kinds:
+            for view in views:
+                path = _relative_path(ark, kind, view, width)
+                if kind not in absent or view > count:
+                    artifacts.append(state(kind, path))
+                else:
+                    artifacts.append(CorpusArtifactState(kind, path, "absent"))
+    temporal = temporal_status(
+        (artifact.run_id, artifact.version)
+        for artifact in artifacts
+        if artifact.state in ("stored", "empty")
+    )
+    return CorpusDocumentStatus(ark, tuple(artifacts), temporal)
 
 
 class CorpusRun(Iterator[CorpusItemResult]):
@@ -1036,6 +1204,12 @@ class Corpus:
         See :func:`gallica.corpus.corpus_status`.
         """
         return corpus_status(output, verify=verify)
+
+    @staticmethod
+    def status_iter(output: str | Path, *, verify: bool = False) -> CorpusStatusWalk:
+        """Like :meth:`status`, one document at a time: memory does not grow with the
+        corpus. The walk keeps the counts (:class:`CorpusStatusWalk`)."""
+        return corpus_status_iter(output, verify=verify)
 
     def __iter__(self) -> Iterator[str]:
         return iter(self.arks)
