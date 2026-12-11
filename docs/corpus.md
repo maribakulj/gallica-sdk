@@ -127,7 +127,7 @@ for item in gallica.corpus(arks).fetch_iter("corpus", text=True, views="all"):
 
 Pour la reprise, le journal est indexé dans `.artifacts-index.sqlite`. Cet index est un cache : le journal reste la seule référence. L'index retient la part du journal qu'il a lue, rattrape les lignes nouvelles, et repart de zéro si le journal a été remplacé ou si l'index est endommagé. On peut le supprimer sans autre coût qu'une relecture du journal ; il n'est pas exporté.
 
-Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) : un million d'artefacts (20 000 documents, métadonnées, pagination et 48 vues de texte), reprise sans réseau, chaque fichier relu, vérifié par SHA-256 et revalidé : 45 Mo de mémoire et de 5 à 11 minutes, surtout selon le disque. L'état du corpus (`status_iter`) et les exports lisent eux aussi le journal en flux : leur mémoire est la même à 20 000 et à 80 000 artefacts (moins de 50 Mo). Le sac est une copie complète du corpus : prévoyez la place, et du temps (chaque fichier est écrit jusqu'au disque).
+Mesure (`scripts/bench_corpus_scale.py`, workflow `scale` sur un runner GitHub) : un million d'artefacts (20 000 documents, métadonnées, pagination et 48 vues de texte), reprise sans réseau, chaque fichier relu, vérifié par SHA-256 et revalidé : 45 Mo de mémoire et de 3 à 15 minutes selon le disque, dont l'attente fait l'essentiel de la durée. L'état du corpus (`status_iter`) et les exports lisent eux aussi le journal en flux : leur mémoire est la même à 20 000 et à 80 000 artefacts (moins de 50 Mo). Le sac est une copie complète du corpus : prévoyez la place, et du temps (chaque fichier est écrit jusqu'au disque).
 
 ### Interruptions
 

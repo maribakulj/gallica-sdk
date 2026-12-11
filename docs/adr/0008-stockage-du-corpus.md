@@ -30,4 +30,4 @@ Des corpus où la même image ou le même texte reviennent massivement (dédupli
 
 ## Mise à jour (11 décembre 2026)
 
-Le temps de reprise d'un million d'artefacts donné plus haut ne comptait pas la relecture des réponses d'origine, vérifiées depuis : il est de 320 à 642 s sur les runners GitHub selon le disque, toujours avec moins de 50 Mo de mémoire. La décision ne change pas.
+Le temps de reprise d'un million d'artefacts donné plus haut ne comptait pas la relecture des réponses d'origine, vérifiées depuis : il est de 198 à 899 s sur les runners GitHub selon le disque, toujours avec moins de 50 Mo de mémoire. La décision ne change pas.
