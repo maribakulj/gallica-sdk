@@ -739,7 +739,8 @@ def mcp_tools() -> list[dict[str, object]]:
             if action.help:
                 schema["description"] = action.help
             properties[action.dest] = schema
-            if action.required or not (action.option_strings or action.nargs == "*"):
+            # argparse of Python 3.11 calls a "*" positional required: an empty list is fine.
+            if action.nargs != "*" and (action.required or not action.option_strings):
                 required.append(action.dest)
         tools.append(
             {
