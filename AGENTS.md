@@ -17,9 +17,51 @@
 - Service errors are typed (`GallicaError` subclasses); `retryable` tells whether trying again can help.
 - PDF is not supported.
 
+## Doctrine de développement de Gallica SDK
+
+### Finalité
+
+Gallica SDK est une bibliothèque Python destinée aux chercheurs et développeurs souhaitant accéder aux données de Gallica et les intégrer à leurs propres traitements scientifiques.
+
+Le SDK n’est ni une plateforme de recherche, ni un système d’archivage, ni un moteur de traitement documentaire, ni un logiciel de gestion de collections.
+
+### Principes
+
+- Fournir des primitives simples, typées, composables et indépendantes.
+- Préserver la fidélité aux données fournies par les API.
+- Ne pas réimplémenter les fonctionnalités des bibliothèques scientifiques existantes.
+- Ne pas imposer de workflow scientifique.
+- Ne pas compenser systématiquement les limitations structurelles des services distants.
+- Préférer une limitation documentée à une abstraction complexe.
+- Ne pas introduire de fonctionnalité sans cas d’usage identifiable.
+- Ne pas confondre robustesse logicielle et certification scientifique des données.
+
+### Règles d’audit
+
+Toute anomalie proposée doit préciser :
+
+1. Le cas d’usage scientifique affecté.
+2. Le comportement réellement observé ou le contrat effectivement violé.
+3. La probabilité et les conséquences du problème.
+4. La responsabilité du SDK, du service distant ou du logiciel consommateur.
+5. Le coût de la correction en complexité, maintenance et dépendances.
+6. La possibilité de résoudre le problème par une documentation explicite.
+
+Un cas théoriquement possible ne constitue pas, à lui seul, un motif de modification.
+
+Les risques graves de sécurité ou de perte silencieuse de données peuvent néanmoins justifier une correction préventive lorsqu’ils sont plausibles.
+
+### Critère de maturité
+
+Le SDK est considéré comme mature lorsqu’il répond correctement aux usages identifiés, et non lorsqu’il résiste à toutes les situations imaginables.
+
+La suppression de code, la simplification des interfaces et la réduction des responsabilités sont des améliorations au même titre que l’ajout de fonctionnalités.
+
 ## Development
 
-- `ruff check src tests scripts`, `mypy src/gallica` (strict) and `pytest -m "not live"` must pass.
+The doctrine above governs every change and every review.
+
+- `ruff check src tests scripts examples`, `mypy src/gallica examples` (strict), `lint-imports`, `python scripts/generate_docs.py --check` and `pytest -m "not live"` must pass (see `CONTRIBUTING.md`).
 - Offline tests replay real gateway responses from `tests/fixtures/gateway` (see `PROVENANCE.json`); recapture them with `scripts/capture_gateway_fixtures.py`, at most one request every few seconds.
 - After changing a public signature, run `python scripts/generate_docs.py`.
 - Live tests (`pytest -m live`) call the real gateway; keep them few and spaced.
