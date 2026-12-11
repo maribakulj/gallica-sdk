@@ -29,7 +29,8 @@ def test_text_served_as_jpeg_is_rejected() -> None:
 
 
 def test_jpeg_signature_followed_by_text_is_rejected() -> None:
-    gallica = client(respond(b"\xff\xd8\xffpayload"))
+    # It also ends as a JPEG does: only the missing frame header gives it away.
+    gallica = client(respond(b"\xff\xd8\xffpayload\xff\xd9"))
     with pytest.raises(GallicaResponseError):
         gallica.document(DOC).page(VIEW).image(width=200)
 

@@ -58,14 +58,15 @@ def _rows() -> dict[str, set[str]]:
     }
 
 
-def test_every_guarantee_has_a_planted_fault() -> None:
+def test_every_cited_test_has_a_planted_fault() -> None:
     """The faults themselves run in CI: ``python scripts/planted_faults.py``."""
     planted = {fault.test for fault in planted_faults.FAULTS}
     rows = _rows()
     for guarantee, tests in rows.items():
         if not any(guarantee.startswith(start) for start in planted_faults.WITHOUT_FAULT):
-            assert tests & planted, f"no fault planted for: {guarantee}"
-    assert planted <= set().union(*rows.values()), "a fault for a test the page does not cite"
+            assert tests, f"no test cited for: {guarantee}"
+    cited = set().union(*rows.values())
+    assert planted == cited, "a cited test without a fault, or a fault for a test not cited"
 
 
 def test_planted_faults_apply_to_the_code() -> None:

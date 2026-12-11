@@ -65,6 +65,7 @@ packages = ["src/gallica"]
 [tool.pytest.ini_options]
 addopts = "-q"
 testpaths = ["tests"]
+pythonpath = ["tests"]  # the helpers, also for tests/live and tests/adversarial alone
 markers = ["live: tests requiring public Gallica network access"]
 
 [tool.coverage.run]
