@@ -1,0 +1,3 @@
+# Responses kept as received: their checksums are recorded, so no conversion of line
+# endings (Git for Windows converts them by default).
+tests/fixtures/** -text
