@@ -1,6 +1,6 @@
 # CLI
 
-La commande `gallica` est installée avec le paquet. Chaque appel écrit **un** objet JSON sur la sortie standard. Les options globales se placent avant la commande : `--pretty` indente, `--raw` ajoute les réponses telles que reçues, `--strict` refuse les réponses qui ne disent pas de quelle ressource elles parlent, `--application mon-outil/1.0` ajoute le nom de votre programme au `User-Agent`, `--base-url` change de passerelle.
+La commande `gallica` est installée avec le paquet. Chaque appel écrit **un** objet JSON sur la sortie standard, en UTF-8 sur tous les systèmes. Les options globales se placent avant la commande : `--pretty` indente, `--raw` ajoute les réponses telles que reçues, `--strict` refuse les réponses qui ne disent pas de quelle ressource elles parlent, `--application mon-outil/1.0` ajoute le nom de votre programme au `User-Agent`, `--base-url` change de passerelle.
 
 ```bash
 gallica capabilities                      # description des opérations, sans requête
@@ -69,7 +69,7 @@ Tout ce que la CLI écrit sur la sortie standard est décrit par un JSON Schema 
 ```
 
 - `data` : le résultat typé, champ pour champ (les noms sont ceux de l'API Python). Les réponses brutes (`raw_xml`, `raw_json`, `raw`) n'y figurent qu'avec `--raw` ; les octets exacts (`Pagination.raw_content`) n'ont pas de forme JSON fidèle et restent accessibles par l'API Python ou un corpus.
-- `identity` : le contrôle d'identité du résultat (`verified`, `unverifiable`, `contradicted`, voir [identite.md](identite.md)), `null` quand l'opération n'en a pas. Les preuves de `evidence` portent chacune le leur.
+- `identity` : le contrôle d'identité du résultat (`verified`, `partial`, `unverifiable`, `contradicted`, voir [identite.md](identite.md)), `null` quand l'opération n'en a pas. Les preuves de `evidence` portent chacune le leur.
 - `provenance` : version du SDK, passerelle interrogée, heure (UTC) de l'appel.
 - `warnings` : avertissements émis pendant l'appel, par exemple un service déclaré obsolète par la BnF.
 

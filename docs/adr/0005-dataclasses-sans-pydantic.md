@@ -18,3 +18,7 @@ Les modèles sont des `dataclass(frozen=True, slots=True)` ; les champs de type 
 ## Ce qui ferait revoir la décision
 
 Un besoin de schémas publiés que la dérivation depuis les dataclasses ne couvrirait pas.
+
+## Mise à jour (11 décembre 2026)
+
+Le JSON Schema de la sortie de la CLI est maintenant dérivé des dataclasses (`gallica.schema`), comme prévu, sans dépendance.

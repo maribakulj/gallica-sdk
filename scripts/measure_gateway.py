@@ -215,7 +215,7 @@ def measure(prober: Prober) -> list[Observation]:
             "collapsing": collapsing,
         }
         response = prober.get(sru, params)
-        observed: dict[str, Any] = {}
+        counts: dict[str, Any] = {}
         if response is not None and response.status_code == 200:
             try:
                 root = ET.fromstring(response.content)
@@ -227,16 +227,16 @@ def measure(prober: Prober) -> list[Observation]:
                         "recordPosition",
                         "nextRecordPosition",
                     }:
-                        observed.setdefault(tag, []).append(element.text)
+                        counts.setdefault(tag, []).append(element.text)
             except ET.ParseError as error:
-                observed = {"erreur": str(error)}
+                counts = {"erreur": str(error)}
         observations.append(
             Observation(
                 f"SRU collapsing={collapsing}",
                 str(httpx.URL(sru, params=params)),
                 response.status_code if response is not None else None,
                 expected="valeurs de collapsing non publiées ; recordPosition à partir de 1 ?",
-                observed=observed,
+                observed=counts,
                 headers=_headers(response),
             )
         )

@@ -54,14 +54,17 @@
     },
     {
       "id": "locate_words_on_a_page",
-      "description": "Find where a word appears on one page image.",
+      "description": "Find where a word appears on one page, cut it out of the image and cite it.",
       "capabilities": [
         "document",
-        "document_search_text",
+        "document_page",
+        "page_evidence",
         "page_image"
       ],
       "notes": [
-        "search_text(query, page=n) returns word rectangles in the page's master-image coordinates (page_width, page_height)."
+        "Page.evidence(query) gives each occurrence with its region in image pixels, the URL of that region and the permalink of the view.",
+        "Pass evidence.region to Page.image(region=...) to download it.",
+        "Document.search_text(query) without page= lists the views where the word appears, but not where on the page."
       ]
     }
   ]

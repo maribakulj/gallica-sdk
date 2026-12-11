@@ -23,7 +23,7 @@ jobs:
           cache: pip
       - run: python -m pip install -e '.[dev]'
       - run: ruff check src tests scripts examples
-      - run: mypy src/gallica
+      - run: mypy src/gallica examples
       - run: lint-imports
       - run: pytest -m 'not live'
 

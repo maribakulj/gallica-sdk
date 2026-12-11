@@ -1,6 +1,6 @@
 # Décisions d'architecture (ADR)
 
-Chaque décision structurante est consignée ici : contexte, décision, conséquences, et ce qui la ferait revoir. Un ADR n'est pas réécrit : s'il est remplacé, un nouvel ADR le dit et l'ancien passe au statut « remplacé ».
+Chaque décision structurante est consignée ici : contexte, décision, conséquences, et ce qui la ferait revoir. Un ADR n'est pas réécrit (un fait qui a changé depuis s'ajoute à la fin, daté) : s'il est remplacé, un nouvel ADR le dit et l'ancien passe au statut « remplacé ».
 
 | N° | Décision | Statut |
 |---|---|---|

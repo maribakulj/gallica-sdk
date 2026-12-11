@@ -126,7 +126,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
         "document_text", "Document.text", "Return the plain OCR text of the whole document.",
         (PATHS["text_document"],),
         (
-            "the whole document in one response; prefer Page.text per view",
+            "deprecated by the BnF (DeprecationWarning): use Page.text per view",
             (
                 "pages are separated by \\f, but views without text are skipped, "
                 "so pieces do not match view numbers"
@@ -164,8 +164,12 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "page_alto", "Page.alto", "Return the OCR of one view: text, lines, words with their place, and the ALTO XML.",
-        (_ALTO,),
-        ("a mislabelled ISO-8859-1 declaration is corrected", "a document without OCR raises GallicaNoOcrError", "a view that does not exist raises GallicaNotFoundError"),
+        (_ALTO, _PAGINATION, _TEXT_VIEW),
+        (
+            "a mislabelled ISO-8859-1 declaration is corrected",
+            "a document without OCR raises GallicaNoOcrError: after an HTTP 500 only, two more requests (pagination and text) check it",
+            "a view that does not exist raises GallicaNotFoundError",
+        ),
     ),
     (
         "page_fetch_text", "Page.fetch_text", "Page.text with the response it comes from.",
@@ -174,12 +178,12 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "page_fetch_alto", "Page.fetch_alto", "Page.alto with the response it comes from.",
-        (_ALTO,),
+        (_ALTO, _PAGINATION, _TEXT_VIEW),
         ("returns a Fetched; identity is partial: ALTO gives the ARK's number, not the ARK",),
     ),
     (
         "page_fetch_image", "Page.fetch_image", "Page.image with the response it comes from.",
-        (f"{_IIIF_IMAGE}/{{region}}/{{size}}/0/default.{{fmt}}",),
+        (f"{_IIIF_IMAGE}/{{region}}/{{size}}/0/default.{{fmt}}", f"{_IIIF_IMAGE}/info.json"),
         ("returns a Fetched; url gives the region and the size obtained",),
     ),
     (
@@ -202,7 +206,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     ),
     (
         "page_image", "Page.image", "Return one view, or a region of it, as an image through IIIF.",
-        (f"{_IIIF_IMAGE}/{{region}}/{{size}}/0/default.{{fmt}}",),
+        (f"{_IIIF_IMAGE}/{{region}}/{{size}}/0/default.{{fmt}}", f"{_IIIF_IMAGE}/info.json"),
         ("a whole view defaults to 1000 px wide, a region to full resolution up to 1500 px per side",
          "a region costs one info.json request per view", "IIIF transfers share a byte budget per minute"),
     ),
@@ -227,7 +231,7 @@ _OPERATIONS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] 
     (
         "periodical_issues", "Periodical.issues", "Return every issue listed for one year.",
         (_ISSUES,),
-        ("date is None when the service only knows the year or month",
+        ("date is None when the service only knows the year or month, or contradicts itself (problem says why)",
          "listings are kept ten minutes per client"),
     ),
     (

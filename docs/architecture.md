@@ -8,7 +8,7 @@
 
 1. Un seul chemin réseau : la passerelle, via un transport partagé qui espace les requêtes et réessaie les erreurs passagères.
 2. Pas d'abstraction sans cas d'usage démontré ; les objets restent simples et typés.
-3. Pas d'effet de bord implicite : les méthodes renvoient des valeurs ; l'écriture sur disque est explicite (`Corpus.fetch`, `SearchResults.write_jsonl`).
+3. Pas d'effet de bord implicite : les méthodes renvoient des valeurs ; l'écriture sur disque est explicite (`Corpus.fetch`, `SearchResults.write_jsonl`, les exports). Seule la ligne de commande garde un fichier à elle, pour partager l'espacement entre ses appels (voir [cli.md](cli.md)).
 4. Pas de faux succès : une réponse inattendue, incomplète ou d'un autre document lève une erreur typée.
 5. La réponse d'origine reste disponible (`raw_xml`, `raw_json`) quand le modèle typé ne suffit pas.
 6. La description des opérations (`capabilities()`) est lue dans le code et ne peut pas dériver.
@@ -35,7 +35,8 @@
 - `routes.py` est la seule source de la disposition de la passerelle : chemins de chaque service (`PATHS`), permaliens `gallica.bnf.fr` et adresses du catalogue. Un test refuse ces adresses ailleurs dans le code.
 - `transport.py` espace les requêtes par service (avec un budget d'octets pour les images IIIF), réessaie les erreurs de connexion et les statuts 429, 502, 503 et 504, et convertit toute erreur en sous-classe de `GallicaError`.
 - `parsing.py` valide et convertit les réponses ; `models.py` définit les objets renvoyés.
-- `corpus.py` ajoute ce qu'exige un traitement long : écriture atomique, journal, reprise vérifiée, verrou de répertoire, erreurs isolées par artefact.
+- `corpus.py` ajoute ce qu'exige un traitement long : écriture atomique, journal, reprise vérifiée, verrou de répertoire, erreurs isolées par artefact ; `export.py` en tire une table CSV ou un paquet BagIt et RO-Crate.
+- `limiting.py` garde l'état partagé de l'espacement : mémoire, fichier SQLite ou Redis.
 
 ### Couches
 
@@ -43,7 +44,7 @@ Les dépendances entre modules sont des contrats, vérifiés en CI par `lint-imp
 
 | Contrat | Modules | Ne dépendent pas de |
 |---|---|---|
-| Couches pures | `formats`, `identity`, `geometry`, `ids`, `ark`, `models`, `parsing`, `search`, `quotas`, `routes`, `exceptions`, `logs` | `httpx`, `transport`, `client`, `document`, `periodical`, `corpus`, `agent`, `cli` |
+| Couches pures | `formats`, `identity`, `geometry`, `ids`, `ark`, `models`, `parsing`, `search`, `quotas`, `limiting`, `routes`, `schema`, `exceptions`, `logs` | `httpx`, `transport`, `client`, `document`, `periodical`, `corpus`, `agent`, `cli` |
 | Lecteurs de formats | `formats` | aucun autre module du paquet |
 | Transport | `transport` | modèles, formats, identité, client et au-dessus |
 | Ligne de commande | tout le reste | `cli` |
@@ -58,6 +59,7 @@ Serveur web, interface graphique, cache distribué, framework de plugins, compat
 
 - tests hors ligne, dont des tests qui rejouent de vraies réponses de la passerelle (`tests/fixtures/gateway`) ;
 - typage strict (mypy) et lint (ruff) ;
-- tests sur Python 3.11 à 3.14 sous Linux, et tests du corpus, du transport et de la CLI sous macOS et Windows ;
+- tous les tests hors ligne sur Python 3.11 à 3.14 sous Linux, et sur la version la plus récente sous macOS et Windows ;
+- une panne plantée pour chaque test cité dans [garanties.md](garanties.md) ;
 - construction du wheel et du sdist, installation dans des environnements neufs ;
 - tests en direct contre la passerelle (`pytest -m live`), dans un workflow séparé.

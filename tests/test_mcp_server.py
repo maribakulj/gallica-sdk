@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -127,8 +128,7 @@ def test_protocol_errors() -> None:
 def test_positional_values_that_look_like_options() -> None:
     assert server.argv_for("search", {"query": "-x", "limit": 3}) == [
         "search",
-        "--limit",
-        "3",
+        "--limit=3",
         "--",
         "-x",
     ]
@@ -167,3 +167,34 @@ def test_stdio_end_to_end(tmp_path: Path) -> None:
     first, second = (json.loads(line) for line in done.stdout.splitlines())
     assert first["result"]["serverInfo"]["name"] == "gallica-sdk"
     assert any(item["id"] == "page_alto" for item in second["result"]["structuredContent"]["data"])
+
+
+def test_a_value_that_starts_with_a_dash_is_not_an_option() -> None:
+    argv = server.argv_for("export", {"corpus": "c", "destination": "d", "title": "-1830-"})
+    assert argv == ["export", "--title=-1830-", "--", "c", "d"]
+
+
+def test_messages_are_utf8_whatever_the_system(tmp_path: Path) -> None:
+    """A redirected stream takes cp1252 on Windows, which cannot write every title."""
+    import gallica
+
+    message = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "gallica_metadata", "arguments": {"ark": "Отель"}},
+    }
+    done = subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        input=(json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8"),
+        capture_output=True,
+        check=True,
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PYTHONPATH": str(Path(gallica.__file__).resolve().parents[1]),
+            "PYTHONIOENCODING": "cp1252",
+        },
+        timeout=60,
+    )
+    assert "Отель" in json.loads(done.stdout.decode("utf-8"))["result"]["content"][0]["text"]

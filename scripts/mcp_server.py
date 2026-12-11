@@ -7,8 +7,8 @@ Messages are JSON-RPC 2.0, one per line (MCP stdio transport). The server answer
 ``initialize``, ``ping``, ``tools/list`` and ``tools/call``. A call runs the command
 in-process exactly as the CLI does: same client, same pacing of requests under the
 quota policy, same JSON envelope, returned as text and as ``structuredContent``.
-``export`` and ``export-csv`` write files where they are told to: run the server only
-for a client you trust with that.
+``corpus``, ``alto``, ``image``, ``export`` and ``export-csv`` write files where they are
+told to: run the server only for a client you trust with that.
 
 This is a prototype, kept to show that the descriptors in ``agent/mcp-tools.json``
 are enough to wire the SDK to an agent; it is not part of the public API.
@@ -75,7 +75,8 @@ def argv_for(command: str, arguments: Mapping[str, object]) -> list[str]:
         if isinstance(value, bool) or not isinstance(value, (str, int)):
             raise _Refused(f"{action.dest} must be a string or an integer")
         if action.option_strings:
-            options += [action.option_strings[-1], str(value)]
+            # In one word: a value such as "-1" would pass for an option.
+            options.append(f"{action.option_strings[-1]}={value}")
         else:
             positionals.append(str(value))
     return [command, *options, "--", *positionals] if positionals else [command, *options]
@@ -167,4 +168,7 @@ def serve(lines: Iterable[str], output: IO[str]) -> None:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdin, sys.stdout):  # MCP messages are UTF-8, also on Windows
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     serve(sys.stdin, sys.stdout)
