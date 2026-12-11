@@ -631,33 +631,39 @@ class Gallica:
     def _alto(self, ark: str, view: int) -> AltoPage:
         return self._fetch_alto(ark, view).value
 
-    def _fetch_alto(self, ark: str, view: int) -> Fetched[AltoPage]:
+    def _request_alto(self, ark: str, view: int) -> Fetched[AltoPage]:
         if view < 1:
             raise ValueError("view must be >= 1")
         ark = normalize_ark(ark)
+        response = self._transport.get(
+            self._routes.alto,
+            params={"O": ark, "E": "ALTO", "Deb": str(view)},
+            bucket="alto",
+        )
+        return self._checked_alto(response, ark, view)
+
+    def _fetch_alto(self, ark: str, view: int) -> Fetched[AltoPage]:
+        ark = normalize_ark(ark)
         try:
-            response = self._transport.get(
-                self._routes.alto,
-                params={"O": ark, "E": "ALTO", "Deb": str(view)},
-                bucket="alto",
-            )
+            return self._request_alto(ark, view)
         except GallicaServerError as exc:
             # HTTP 500 is also how the service says that a document has no OCR
-            # (observed, December 2026): the pagination tells the two apart.
-            if exc.status_code == 500 and self._has_no_ocr(ark):
+            # (observed, December 2026): the pagination and the text tell the two apart.
+            if exc.status_code == 500 and self._has_no_ocr(ark, view):
                 raise GallicaNoOcrError(
-                    f"{ark} has no OCR (Pagination: hasContent=false)",
+                    f"{ark} has no OCR: Pagination hasContent=false, and view {view} has "
+                    "neither ALTO nor text",
                     status_code=500,
                     url=exc.url,
                     reference=exc.reference,
                     detail=exc.detail,
                 ) from exc
             raise
-        return self._checked_alto(response, ark, view)
 
-    def _has_no_ocr(self, ark: str) -> bool:
+    def _has_no_ocr(self, ark: str, view: int) -> bool:
+        """``hasContent=false`` is wrong for some documents: the text must agree."""
         try:
-            return self._pagination(ark).has_content is False
+            return self._pagination(ark).has_content is False and not self._text(ark, view=view)
         except GallicaError:
             return False
 

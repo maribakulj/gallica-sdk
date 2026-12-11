@@ -96,7 +96,7 @@ Après une erreur de connexion (DNS, TLS, coupure, délai dépassé) ou une rép
 - Une pause dure au plus un jour, même si `Retry-After` en demande davantage ; une valeur illisible est ignorée.
 - `timeout` borne chaque lecture ; `max_transfer_seconds` (600 par défaut) borne la réponse entière. Au-delà, c'est une erreur de connexion.
 - Une redirection n'est suivie que vers la même ressource sur la même passerelle, et compte comme une requête pour l'espacement.
-- Une réponse 500 de la passerelle n'est pas réessayée : elle signale une requête invalide ou un document sans OCR, et ne change pas en réessayant.
+- Une réponse 500 de la passerelle n'est pas réessayée aussitôt : le plus souvent, elle signale une requête invalide ou un document sans OCR, et ne change pas en réessayant. Ce peut aussi être une panne : `Corpus` ne conclut donc jamais d'un seul 500 (voir [`corpus.md`](corpus.md)).
 
 ```python
 transport = Transport(timeout=30, retries=5, max_retry_wait=120)

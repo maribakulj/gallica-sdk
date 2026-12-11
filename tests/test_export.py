@@ -11,7 +11,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from gateway_replay import Replay
+from gateway_replay import Replay, WithoutOcr
 
 from gallica import Gallica, Transport
 from gallica.corpus import JOURNAL_NAME, corpus_status
@@ -260,25 +260,15 @@ def test_the_bag_says_what_is_not_in_it(tmp_path: Path) -> None:
 
 
 def test_absences_are_exported(tmp_path: Path) -> None:
-    replay = Replay()
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        response = replay(request)
-        if "Pagination" in request.url.path:
-            body = response.content.replace(b"<hasContent>true", b"<hasContent>false")
-            return httpx.Response(200, content=body, headers={"Content-Type": "text/xml"})
-        if "RequestDigitalElement" in request.url.path:
-            return httpx.Response(500, json={"status": 500})
-        return response
-
-    root = _with(tmp_path, handler, ["bpt6k5738219s"], alto=True, views=[10])
+    root = _with(tmp_path, WithoutOcr(), ["bpt6k5738219s"], alto=True, views=[10])
     report = export_csv(root, tmp_path / "corpus.csv")
     assert report.complete is True and report.failed == 0
     rows = list(csv.DictReader(io.StringIO((tmp_path / "corpus.csv").read_text(encoding="utf-8"))))
     (absent,) = [row for row in rows if row["outcome"] == "absent"]
     assert (absent["kind"], absent["error"], absent["path"]) == (
         "alto",
-        "no-ocr: Pagination hasContent=false; ALTO of view 10: HTTP 500",
+        "no-ocr: Pagination hasContent=false; notice nqamoyen=0; "  # noqa: ISC004
+        "views 1, 187, 374: ALTO HTTP 500, no text",
         "",
     )
 

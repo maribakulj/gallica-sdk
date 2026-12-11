@@ -54,7 +54,7 @@ with Gallica() as gallica:
 | argument du mauvais type (vue, largeur, nombre de résultats non entiers, requête qui n'est pas une chaîne, date qui n'est pas une `date`) | `TypeError` avant toute requête |
 | valeur hors limites (vue ou largeur inférieure à 1, `maximum_records` hors de 1 à 50, requête vide) | `ValueError` avant toute requête |
 | requête CQL invalide | `GallicaQueryError`, ou `GallicaServerError` (500) selon la réponse de la passerelle |
-| `Page.alto()` sur un document sans OCR | `GallicaNoOcrError`. Le service répond par un 500 générique ; le SDK lit alors la pagination (une requête de plus), dont `hasContent` vaut `false` |
+| `Page.alto()` sur un document sans OCR | `GallicaNoOcrError`. Le service répond par un 500 générique ; le SDK lit alors la pagination, dont `hasContent` vaut `false`, et le texte de la vue, qui est vide (deux requêtes de plus) |
 | `Page.alto()` sur une vue qui n'existe pas | `GallicaNotFoundError` |
 | `Page.alto()`, autre réponse 500 | `GallicaServerError` : panne du service |
 | vue sans texte | pas d'erreur : `Page.text()` renvoie `""` |
