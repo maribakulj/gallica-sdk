@@ -29,7 +29,8 @@ def test_xml_error_is_rejected(content_type: str) -> None:
 
 
 def test_html_content_type_is_rejected() -> None:
-    body = b"<div class='error'>Erreur</div>"
+    # Not well-formed, so not taken for XML: only the content type gives it away.
+    body = b"<div class='error'>Erreur<br></div>"
     with pytest.raises(GallicaResponseError):
         client(respond(body, "text/html")).document(DOC).page(VIEW).text()
 

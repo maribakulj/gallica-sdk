@@ -2,43 +2,40 @@
 
 from __future__ import annotations
 
+import json
 import math
+from datetime import date
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from fake_alto import alto as fake_alto
+from quota_page import read_quotas
 
 from gallica import DEFAULT_INTERVALS, Gallica, quotas
 from gallica.transport import DEFAULT_IMAGE_BYTES_PER_MINUTE, RateLimiter
 
-# Values of https://api.bnf.fr/fr/conditions-dutilisation-et-quotas-des-api-gallica
-# (read on 2026-12-09), in requests per minute and per public IP address.
-PUBLISHED = {
-    "global": 150,
-    "search": 10,
-    "categories": 10,
-    "image_precomputed": 50,
-    "text_document": 6,
-    "text_view": 20,
-    "alto": 6,
-    "iiif_image": 100,
-    "iiif_info": 100,
-    "iiif_manifest": 5,
-    "iiif_toc": 5,
-    "iiif_supplementing": 5,
-    "iiif_alto": 5,
-    "iiif_olr": 5,
-    "iiif_epub": 5,
-    "iiif_daisy": 5,
-}
+#: What the public page says, as read on the day given there; ``pytest -m live`` reads the
+#: page again.
+PAGE = json.loads((Path(__file__).parent / "fixtures" / "published_quotas.json").read_text("utf-8"))
+PUBLISHED, PUBLISHED_IMAGE_BYTES = read_quotas(PAGE["text"])
 
 
-def test_published_table_is_sourced_dated_and_complete() -> None:
-    assert quotas.QUOTAS_SOURCE.startswith("https://api.bnf.fr/")
-    assert quotas.QUOTAS_DATE == "2026-12-09"
+def test_the_table_is_what_the_public_page_says() -> None:
+    """The numbers come from the words of the page, not from a copy of the table."""
+    assert quotas.QUOTAS_SOURCE == PAGE["url"]
+    assert date.fromisoformat(quotas.QUOTAS_DATE) <= date.fromisoformat(PAGE["read_on"])
+    assert len(PUBLISHED) == 16
     assert dict(quotas.PUBLISHED_REQUESTS_PER_MINUTE) == PUBLISHED
-    assert quotas.PUBLISHED_IIIF_IMAGE_BYTES_PER_MINUTE == 15_000_000
+    assert quotas.PUBLISHED_IIIF_IMAGE_BYTES_PER_MINUTE == PUBLISHED_IMAGE_BYTES
+
+
+def test_a_page_that_changed_is_not_read_by_halves() -> None:
+    for old, new in (("Recherche SRU : 10", "Recherche SRU : dix"), ("olr.xml", "mets.xml")):
+        assert old in PAGE["text"]
+        with pytest.raises(AssertionError, match="the page changed"):
+            read_quotas(PAGE["text"].replace(old, new))
 
 
 def test_published_table_is_read_only() -> None:

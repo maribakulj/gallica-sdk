@@ -452,7 +452,7 @@ Total : **environ 5 à 6 mois**.
 **Exploitation**
 
 - [x] SBOM joint à chaque publication par le workflow, `pip-audit` propre, `SECURITY.md` à jour.
-- [ ] Documentation complète ; chaque garantie renvoie à un test qui échoue quand elle est rompue. *[garanties.md](garanties.md), job `guarantees`. Une panne est plantée pour chaque ligne du tableau, pas encore pour chaque test cité.*
+- [x] Documentation complète ; chaque garantie renvoie à un test qui échoue quand elle est rompue. *[garanties.md](garanties.md), job `guarantees`. Une panne est plantée pour chaque test cité.*
 - [ ] Pilote mené sur au moins deux projets réels. *Dépend de personnes.*
 - [ ] Gouvernance de publication décidée (§ 7). *Dépend de personnes.*
 
@@ -478,7 +478,7 @@ Total : **environ 5 à 6 mois**.
 | Texte non validé | C4 | A1 « Texte » | fermé : `tests/adversarial/test_text.py::test_html_content_type_is_rejected`, `tests/adversarial/test_text.py::test_undeclared_latin1_is_decoded_without_replacement` |
 | Budget d'octets post hoc | B3 | propriété « budget » | fermé : `tests/test_limiter_backends.py::test_transfers_under_way_count_against_the_byte_budget`, `tests/test_limiter_backends.py::test_one_reader_of_large_images_stays_under_the_published_budget` |
 | Pause contournée | B3 | propriété « aucune requête pendant une pause » | fermé : `tests/adversarial/test_transport.py::test_a_request_already_waiting_does_not_leave_during_the_pause`, `tests/test_limiter_backends.py::test_a_pause_invalidates_waiting_reservations` |
-| Quotas non conformes (§ 1.3) | B4 | test de la politique contre la table publiée | fermé : `tests/test_quotas.py::test_published_table_is_sourced_dated_and_complete`, `tests/test_quotas.py::test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota` |
+| Quotas non conformes (§ 1.3) | B4 | test de la politique contre la table publiée | fermé : `tests/test_quotas.py::test_the_table_is_what_the_public_page_says`, `tests/test_quotas.py::test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota` |
 | `Retry-After` raccourci | B3 | A1 « Transport » | fermé : `tests/adversarial/test_transport.py::test_the_whole_retry_after_is_applied_to_the_shared_pause`, `tests/test_transport.py::test_a_shorter_pause_does_not_shorten_the_current_one` |
 | Multi-processus | B5 | propriétés des backends | fermé (mémoire, SQLite, Redis ; ADR 0007) : `tests/test_limiter_backends.py::test_slots_respect_intervals_pauses_and_byte_budget`, `tests/test_limiter_backends.py::test_processes_share_the_limit` |
 | Intégrité, authenticité, reproductibilité | C1, F2, F5 | rapport de cohérence | fermé : `tests/test_corpus.py::test_resume_refetches_missing_and_corrupted_files`, `tests/test_corpus_runs.py::test_status_compares_the_last_plan_with_the_directory`, `tests/test_corpus_freshness.py::test_temporal_status_across_runs` |
@@ -496,7 +496,7 @@ Total : **environ 5 à 6 mois**.
 | Architecture | § 3, H | `import-linter` | fermé : quatre contrats de couches dans `pyproject.toml`, vérifiés en CI |
 | Agents et CLI | G | parité, schémas | fermé : `tests/test_cli_schema.py::test_every_capability_has_a_command_or_a_reason`, `tests/test_cli_schema.py::test_outputs_validate` |
 | 1.0 prématurée | § 5.1 | classifieur Beta | fermé : `tests/test_release_validation.py::test_classifier_stays_beta_until_a_final_one_point_zero` |
-| Documentation qui promet trop | J | renvois des garanties vers les tests | fermé : [garanties.md](garanties.md), `tests/test_guarantees.py::test_every_guarantee_has_a_planted_fault` et le job `guarantees`, qui casse chaque garantie et vérifie que son test échoue |
+| Documentation qui promet trop | J | renvois des garanties vers les tests | fermé : [garanties.md](garanties.md), `tests/test_guarantees.py::test_every_cited_test_has_a_planted_fault` et le job `guarantees`, qui casse chaque garantie et vérifie que son test échoue |
 | `source_url` reconstruite | B1, F4 | URL effective stockée | fermé : `tests/test_corpus.py::test_recorded_source_urls_are_the_urls_actually_requested` |
 | Documents sonores | D3, C5 | banc A3 | fermé : `tests/adversarial/test_structured.py::test_sound_only_document_is_accepted` ; trois enregistrements du banc, canevas = vues et sons |
 | 403 d'accès refusé | B2, D3 | banc A3 | **en partie** : `tests/test_transport.py::test_non_retryable_statuses_raise_typed_errors_immediately` ; 403 observés sur l'ALTO de disques et d'un fascicule ; un document entièrement refusé reste à choisir à la main |
@@ -522,7 +522,7 @@ Une relecture complète du code, des concepts et de la documentation, menée ava
 | Une notice défectueuse rendait la page illisible | `SearchRecord.problem` | `tests/test_sru_records.py::test_a_walk_goes_on_past_a_bad_record_and_says_so` |
 | Octets d'images comptés après coup | comptés d'avance | `tests/test_limiter_backends.py::test_transfers_under_way_count_against_the_byte_budget` |
 | Aucun espacement entre deux commandes | état partagé | `tests/test_cli.py::test_commands_share_their_pacing` |
-| Garanties dont le test ne prouvait rien | pannes plantées | `tests/test_guarantees.py::test_every_guarantee_has_a_planted_fault` |
+| Garanties dont le test ne prouvait rien | pannes plantées | `tests/test_guarantees.py::test_every_cited_test_has_a_planted_fault` |
 | Banc comparé à lui-même | contrôles croisés, tirage au hasard | `tests/test_document_bench.py::test_cross_checks_see_a_response_about_something_else` |
 
 ### 8.1 bis Troisième revue (11 décembre 2026)

@@ -67,7 +67,8 @@ The 1.0 refonte described in [`docs/feuille-de-route-v1.md`](docs/feuille-de-rou
 - The documentation says how to install the SDK while it is not on PyPI. Two stray images are gone from the repository.
 - The corpus journal and manifest keep the OCR date and software written in each ALTO file (`ocr_date`, `ocr_software`).
 - **Breaking.** Only IIIF 3 is read, the version the gateway serves: `version` is gone from `IIIFPresentationManifest` and `IIIFImageInfo`, and `IIIFImageInfo.profiles` is `profile`.
-- `scripts/planted_faults.py` breaks each guarantee of `docs/garanties.md` on purpose and checks that the test cited for it fails (CI job `guarantees`). Seven tests that missed their fault are stronger.
+- `scripts/planted_faults.py` breaks each guarantee of `docs/garanties.md` on purpose and checks that the test cited for it fails (CI job `guarantees`): each of the 118 cited tests has its fault. Nine tests that missed theirs are stronger.
+- The published quotas are compared with the text of the public page itself, kept in the tests and read again each week by the `live` workflow.
 - The byte budget of images counts each image in advance, so transfers under way are known to every thread and process. **Breaking** for a backend of your own: `LimiterBackend.reserve()` takes `expected` and `record_transfer()` takes `transfer`.
 - The `gallica` commands of one user share their pacing through a state file (`GALLICA_LIMITER` chooses another one, or `off`). `gallica search --ungrouped` lists documents one by one.
 - `Transport(max_transfer_seconds=600)` bounds a whole response. A client of your own without a `User-Agent` gets the one of the SDK. A wall clock set back no longer blocks `SQLiteLimiterBackend`.

@@ -2,7 +2,7 @@
 
 Chaque garantie du SDK renvoie ici au test qui la vérifie. Une promesse sans test n'est pas une garantie : elle n'apparaît pas dans cette page.
 
-Citer un test ne suffit pas : il doit échouer quand la garantie est rompue. `scripts/planted_faults.py` casse exprès, dans une copie du SDK, le code qui tient chaque garantie, et vérifie que le test cité le voit. Il s'exécute en CI (job `guarantees`) ; `tests/test_guarantees.py` vérifie que chaque ligne de cette page a sa panne.
+Citer un test ne suffit pas : il doit échouer quand la garantie est rompue. `scripts/planted_faults.py` casse exprès, dans une copie du SDK, le code qui tient chaque garantie, et vérifie que le test cité le voit. Il s'exécute en CI (job `guarantees`) ; `tests/test_guarantees.py` vérifie que chaque test cité ici a sa panne.
 
 Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse plausible mais fausse ; chacun est accompagné d'un cas témoin bâti sur une vraie réponse de la passerelle (`tests/fixtures/gateway`, provenance dans `PROVENANCE.json`).
 
@@ -41,7 +41,7 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 
 | Garantie | Preuve |
 |---|---|
-| L'espacement par défaut ne dépasse un quota publié sur aucune minute glissante, et en emploie 90 % dans la durée ; la table est datée et sourcée | `tests/test_quotas.py::test_no_minute_exceeds_a_published_quota`, `tests/test_quotas.py::test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota`, `tests/test_quotas.py::test_published_table_is_sourced_dated_and_complete` |
+| L'espacement par défaut ne dépasse un quota publié sur aucune minute glissante, et en emploie 90 % dans la durée ; la table est datée et sourcée | `tests/test_quotas.py::test_no_minute_exceeds_a_published_quota`, `tests/test_quotas.py::test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota`, `tests/test_quotas.py::test_the_table_is_what_the_public_page_says` |
 | Le budget d'octets des images compte en mégaoctets décimaux sur une fenêtre glissante ; les transferts en cours y sont comptés d'avance | `tests/test_quotas.py::test_image_byte_budget_uses_decimal_megabytes`, `tests/test_limiter_backends.py::test_byte_budget_waits_for_the_window`, `tests/test_limiter_backends.py::test_transfers_under_way_count_against_the_byte_budget`, `tests/test_limiter_backends.py::test_one_reader_of_large_images_stays_under_the_published_budget` |
 | Les commandes `gallica` d'un utilisateur partagent leur espacement | `tests/test_cli.py::test_commands_share_their_pacing` |
 | Aucune requête ne part pendant une pause, même déjà en attente ; `Retry-After` s'applique en entier ; une pause plus courte n'abrège pas la pause en cours | `tests/adversarial/test_transport.py::test_a_request_already_waiting_does_not_leave_during_the_pause`, `tests/adversarial/test_transport.py::test_the_whole_retry_after_is_applied_to_the_shared_pause`, `tests/test_transport.py::test_a_shorter_pause_does_not_shorten_the_current_one` |

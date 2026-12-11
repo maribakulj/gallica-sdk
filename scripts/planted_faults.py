@@ -7,8 +7,8 @@ fault proves nothing.
     python scripts/planted_faults.py            # every fault (the CI job "guarantees")
     python scripts/planted_faults.py corpus     # those whose file or test contains "corpus"
 
-``tests/test_guarantees.py`` checks that every row of the page has a fault here, or a
-reason not to have one (:data:`WITHOUT_FAULT`).
+``tests/test_guarantees.py`` checks that every test the page cites has a fault here, and
+every row without a test a reason not to have one (:data:`WITHOUT_FAULT`).
 """
 
 from __future__ import annotations
@@ -560,6 +560,235 @@ FAULTS = (
         "corpus.py",
         "self.complete = self.complete and document.complete",
         "self.complete = document.complete",
+    ),
+    # --- every other test the page cites
+    Fault(
+        "adversarial/test_images.py::test_jpeg_signature_followed_by_text_is_rejected",
+        "formats/image.py",
+        'raise ImageFormatError("JPEG without frame header")',
+        "size = (200, 200)",
+    ),
+    Fault(
+        "adversarial/test_images.py::test_json_error_served_as_png_is_rejected",
+        "formats/image.py",
+        '        raise ImageFormatError("not a JPEG, PNG, WebP or GIF image")\n'
+        "    if header",
+        '        header = ImageHeader("jpeg", 200, 200, True)\n'
+        "    if header",
+    ),
+    Fault(
+        "adversarial/test_text.py::test_html_content_type_is_rejected",
+        "formats/text.py",
+        "    kind, charset = media_type(content_type or \"\")  # pragma: no mutate\n",
+        "    kind, charset = media_type(\"text/plain\")\n",
+    ),
+    Fault(
+        "adversarial/test_alto.py::test_empty_alto_is_rejected",
+        "formats/alto.py",
+        "    if namespace not in ALTO_NAMESPACES:\n"
+        "        raise AltoFormatError(f\"unknown ALTO namespace {namespace or '<none>'!r}\")\n"
+        '    pages = [element for element in root.iter() if _local(element.tag) == "Page"]\n'
+        "    if len(pages) != 1:",
+        '    pages = [element for element in root.iter() if _local(element.tag) == "Page"]\n'
+        "    if False:",
+    ),
+    Fault(
+        "test_gateway_fixtures.py::test_iiif_alto_keeps_genuine_latin1",
+        "parsing.py",
+        "    except UnicodeDecodeError:\n"
+        "        return content\n"
+        "    return match.group(1)",
+        "    except UnicodeDecodeError:\n"
+        "        pass\n"
+        "    return match.group(1)",
+    ),
+    Fault(
+        "adversarial/test_structured.py::test_nan_score_is_rejected",
+        "client.py",
+        "if item.score is not None and not math.isfinite(item.score):",
+        "if False:",
+    ),
+    Fault(
+        "adversarial/test_structured.py::test_gap_in_view_sequence_gives_no_page_number",
+        "parsing.py",
+        "pages=() if anomalies else tuple(pages),",
+        "pages=tuple(pages),",
+    ),
+    Fault(
+        "adversarial/test_identity.py::test_manifest_of_another_document_is_rejected",
+        "identity.py",
+        'found.append((f"id={_NAAN}{value}", value == ark, IdentityScope.DOCUMENT))\n'
+        "    others = sorted({value for canvas in canvas_ids for value in _arks_in(canvas)} - {ark})",
+        'found.append((f"id={_NAAN}{value}", True, IdentityScope.DOCUMENT))\n'
+        "    others: list[str] = []",
+    ),
+    Fault(
+        "adversarial/test_identity.py::test_issues_of_another_periodical_are_rejected",
+        "identity.py",
+        "periodical == ark, IdentityScope.DOCUMENT",
+        "True, IdentityScope.DOCUMENT",
+    ),
+    Fault(
+        "adversarial/test_identity.py::test_issues_of_another_year_are_rejected",
+        "identity.py",
+        "year_attr.strip() == str(year), IdentityScope.PART",
+        "True, IdentityScope.PART",
+    ),
+    Fault(
+        "test_geometry.py::test_evidence_from_real_responses",
+        "client.py",
+        "box = Region(match.hpos, match.vpos, match.width, match.height, page)",
+        "box = Region(match.vpos, match.hpos, match.width, match.height, page)",
+    ),
+    Fault(
+        "test_correctness_regressions.py::test_search_all_rejects_a_total_that_changes",
+        "search.py",
+        "if page.total != announced:",
+        "if False:",
+    ),
+    Fault(
+        "test_quotas.py::test_default_pacing_never_exceeds_ninety_percent_of_a_published_quota",
+        "quotas.py",
+        "DEFAULT_SHARE = 0.9",
+        "DEFAULT_SHARE = 0.95",
+    ),
+    Fault(
+        "test_quotas.py::test_the_table_is_what_the_public_page_says",
+        "quotas.py",
+        '"text_view": 20',
+        '"text_view": 30',
+    ),
+    Fault(
+        "test_quotas.py::test_image_byte_budget_uses_decimal_megabytes",
+        "quotas.py",
+        "PUBLISHED_IIIF_IMAGE_BYTES_PER_MINUTE = 15_000_000",
+        "PUBLISHED_IIIF_IMAGE_BYTES_PER_MINUTE = 15 * 1024 * 1024",
+    ),
+    Fault(
+        "test_limiter_backends.py::test_byte_budget_waits_for_the_window",
+        "limiting.py",
+        "ready = moment + BYTE_WINDOW_SECONDS",
+        "ready = slot",
+    ),
+    Fault(
+        "adversarial/test_transport.py::test_the_whole_retry_after_is_applied_to_the_shared_pause",
+        "transport.py",
+        "                if response.status_code == 429:\n"
+        "                    # The whole pause",
+        "                if False:\n"
+        "                    # The whole pause",
+    ),
+    Fault(
+        "test_limiter_backends.py::test_a_pause_invalidates_waiting_reservations",
+        "limiting.py",
+        "return self._epoch == epoch and self._clock() >= self._pause_until",
+        "return self._clock() >= self._pause_until",
+    ),
+    Fault(
+        "test_transport.py::test_server_errors_are_retryable_only_when_transient",
+        "exceptions.py",
+        "return self.status_code in (502, 503, 504)",
+        "return self.status_code >= 500",
+    ),
+    Fault(
+        "test_corpus.py::test_resume_reuses_verified_files_without_requests",
+        "corpus.py",
+        "found = self._reusable(root, request, index) if reuse else None",
+        "found = None",
+    ),
+    Fault(
+        "test_export.py::test_absences_are_exported",
+        "export.py",
+        "        for line in document.absences:\n"
+        "            absence = line",
+        "        for line in document.absences[:0]:\n"
+        "            absence = line",
+    ),
+    Fault(
+        "test_corpus_format.py::test_records_without_a_document_on_gallica_are_listed",
+        "corpus.py",
+        '"provenance": value.provenance,',
+        '"provenance": None,',
+    ),
+    Fault(
+        "test_corpus_interruptions.py::test_crash_points_cover_every_primitive_call",
+        "corpus.py",
+        "            _write_atomic(request.path, content)\n",
+        "            for _ in range(20):\n"
+        "                _write_atomic(request.path, content)\n",
+    ),
+    Fault(
+        "test_corpus_interruptions.py::test_a_killed_process_leaves_a_corpus_that_resumes",
+        "corpus.py",
+        "tuple((run, run in finished) for run in runs)",
+        "tuple((run, True) for run in runs)",
+    ),
+    Fault(
+        "test_corpus.py::test_a_journal_record_that_does_not_match_the_request_is_not_trusted",
+        "corpus.py",
+        "or record.parameters != request.parameters",
+        "or False",
+    ),
+    Fault(
+        "test_corpus_runs.py::test_a_run_records_its_plan_and_its_end",
+        "corpus.py",
+        '"event": "finished",',
+        '"event": "ended",',
+    ),
+    Fault(
+        "test_corpus_freshness.py::test_revalidate_content_per_kind",
+        "corpus.py",
+        "if evidence is not None and evidence.status is IdentityStatus.CONTRADICTED:\n"
+        "        return f",
+        "if False:\n"
+        "        return f",
+    ),
+    Fault(
+        "test_corpus_freshness.py::test_temporal_status_across_runs",
+        "corpus.py",
+        'return "same-notice" if len(versions) == 1 else "notice-changed"',
+        'return "same-notice"',
+    ),
+    Fault(
+        "test_export.py::test_ro_crate_validates",
+        "export.py",
+        '"license": {"@id": license_url},\n',
+        "\n",
+    ),
+    Fault(
+        "test_agent_contracts.py::test_recipes_only_reference_known_capabilities",
+        "agent.py",
+        '"search", "Gallica.search", ',
+        '"search_one_page", "Gallica.search", ',
+    ),
+    Fault(
+        "test_mcp_server.py::test_failures_are_tool_errors_not_protocol_errors",
+        "cli.py",
+        '        "ok": False,\n'
+        '        "error": {',
+        '        "ok": True,\n'
+        '        "error": {',
+    ),
+    Fault(
+        "test_mcp_server.py::test_stdio_end_to_end",
+        "agent.py",
+        '"page_alto", "Page.alto"',
+        '"page_ocr", "Page.alto"',
+    ),
+    Fault(
+        "test_cli_schema.py::test_corpus_commands_validate",
+        "cli.py",
+        '"corpus-status": {\n'
+        '            "anyOf": [\n'
+        "                type_schema(CorpusStatusSummary, defs),",
+        '"corpus-status": {\n'
+        '            "anyOf": [',
+    ),
+    Fault(
+        "test_cli_schema.py::test_generated_files_are_committed",
+        "cli.py",
+        'help="Run one SRU search page."',
+        'help="Run one search."',
     ),
 )
 
