@@ -9,11 +9,11 @@ from gallica import GallicaResponseError
 from gallica.parsing import (
     _parse_content_search_json,
     _xml_text,
-    oai_header_identifier,
     parse_content_search,
     parse_oai_record,
     parse_pagination,
     parse_sru,
+    read_oai_record,
 )
 
 SRW = 'xmlns:srw="http://www.loc.gov/zing/srw/"'
@@ -52,13 +52,15 @@ def _oai(results: str) -> str:
 
 
 def test_oai_header_identifier() -> None:
-    assert oai_header_identifier(b"<not xml") is None
-    assert oai_header_identifier("<r><header><datestamp>x</datestamp></header></r>") is None
-    assert oai_header_identifier("<r><header><identifier> </identifier></header></r>") is None
-    assert (
-        oai_header_identifier("<r><x/><header><identifier> oai:a </identifier></header></r>")
-        == "oai:a"
-    )
+    def signals(header: str) -> tuple[str, ...]:
+        dc = "<oai_dc:dc><dc:title>t</dc:title></oai_dc:dc>"
+        return read_oai_record(_oai(header + dc), ark="bpt6k1")[1].signals
+
+    assert signals("<header><datestamp>x</datestamp></header>") == ()
+    assert signals("<header><identifier> </identifier></header>") == ()
+    first = "<header><identifier> oai:bnf.fr:gallica/ark:/12148/bpt6k1 </identifier></header>"
+    second = "<header><identifier>oai:bnf.fr:gallica/ark:/12148/bpt6k2</identifier></header>"
+    assert signals("<x/>" + first + second) == ("header/identifier=bpt6k1",)
 
 
 def test_oai_record_reads_first_top_level_value_and_ignores_other_relations() -> None:

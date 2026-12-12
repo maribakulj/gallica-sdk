@@ -27,6 +27,11 @@ def test_revalidate_content_per_kind() -> None:
     assert revalidate_content("metadata", b"{}", "bpt6k1") is not None
     other = oai_record("bpt6k2").encode()
     assert str(revalidate_content("metadata", other, "bpt6k1")).startswith("GallicaIdentityError")
+    # The header is read again as on receipt: it names another document.
+    header = oai_record("bpt6k1").replace("ark:/12148/bpt6k1</identifier>", "ark:/12148/bpt6k2</identifier>", 1)
+    assert revalidate_content("metadata", header.encode(), "bpt6k1") == (
+        "it names another document or view (header/identifier=bpt6k2, dc:identifier=bpt6k1)"
+    )
     assert revalidate_content("text", "é".encode(), "bpt6k1") is None
     assert revalidate_content("text", b"\xff\xfe", "bpt6k1") is not None
     assert revalidate_content("alto", fake_alto(2), "bpt6k1", 2) is None

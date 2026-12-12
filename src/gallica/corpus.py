@@ -69,7 +69,7 @@ from .identity import (
     pagination_identity,
 )
 from .models import DocumentMetadata, SearchRecord, SearchResults
-from .parsing import parse_oai_record, parse_pagination
+from .parsing import parse_oai_record, parse_pagination, read_oai_record
 from .periodical import Issue
 from .received import Fetched
 from .search import SearchWalk
@@ -314,7 +314,7 @@ _RECEIVED_NAMES = {
 def _identity_of(kind: str, received: bytes, ark: str, view: int | None) -> IdentityEvidence | None:
     """Read a stored response again with the current validators; raise when refused."""
     if kind == "metadata":
-        parse_oai_record(received, ark=ark)
+        return read_oai_record(received, ark=ark)[1]
     elif kind == "pagination":
         return pagination_identity(_last_pagination(received).digital_id, ark)
     elif kind == "iiif-manifest":

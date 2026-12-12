@@ -8,12 +8,12 @@ import pytest
 from gallica import GallicaIdentityError, GallicaQueryError, GallicaResponseError
 from gallica.identity import IdentityStatus
 from gallica.parsing import (
-    oai_header_identifier,
     parse_content_search,
     parse_oai_record,
     parse_pagination,
     parse_sru,
     plain_text,
+    read_oai_record,
 )
 
 NS = (
@@ -214,8 +214,11 @@ def test_oai_exact_errors() -> None:
 
 
 def test_header_identifier_of_mislabelled_bytes() -> None:
-    xml = LATIN1 + "<r><header><identifier>oai:é</identifier></header></r>".encode()
-    assert oai_header_identifier(xml) == "oai:é"
+    header = "<header><identifier>oai:é/ark:/12148/bpt6k1</identifier></header>"
+    xml = LATIN1 + _oai(header + _dc("bpt6k1")).encode()
+    evidence = read_oai_record(xml, ark="bpt6k1")[1]
+    assert evidence.status is IdentityStatus.VERIFIED
+    assert evidence.signals[0] == "header/identifier=bpt6k1"
 
 
 # ContentSearch ----------------------------------------------------------------

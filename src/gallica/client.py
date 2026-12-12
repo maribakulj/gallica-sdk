@@ -48,7 +48,6 @@ from .identity import (
     issues_identity,
     manifest_identity,
     pagination_identity,
-    record_identity,
     toc_identity,
     weakest,
 )
@@ -66,12 +65,11 @@ from .models import (
 )
 from .parsing import (
     fix_declared_encoding,
-    oai_header_identifier,
     parse_content_search,
-    parse_oai_record,
     parse_pagination,
     parse_sru,
     plain_text,
+    read_oai_record,
 )
 from .periodical import Issue, Periodical, date_precision, label_date
 from .quotas import IIIF_MAX_SIDE
@@ -514,10 +512,7 @@ class Gallica:
             self._routes.oai_record, params={"ark": self._ark_param(normalized)}, bucket="document"
         )
         at = now()
-        metadata = parse_oai_record(response.content, ark=normalized)
-        evidence = record_identity(
-            oai_header_identifier(response.content), metadata.record.gallica_arks, normalized
-        )
+        metadata, evidence = read_oai_record(response.content, ark=normalized)
         metadata = replace(metadata, identity=self._accept(evidence, f"OAIRecord of {normalized}"))
         return fetched(
             metadata, response, at=at, identity=metadata.identity, transformation="oai-record"

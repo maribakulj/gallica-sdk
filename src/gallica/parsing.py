@@ -10,7 +10,7 @@ from dataclasses import replace
 from .ark import normalize_ark
 from .exceptions import GallicaIdentityError, GallicaQueryError, GallicaResponseError
 from .formats._json import load_json
-from .identity import IdentityEvidence, IdentityStatus
+from .identity import IdentityEvidence, IdentityStatus, record_identity
 from .models import (
     ContentSearchItem,
     ContentSearchMatch,
@@ -230,22 +230,21 @@ def parse_sru(xml: str | bytes, *, fallback_query: str, start_record: int = 1) -
     )
 
 
-def oai_header_identifier(xml: str | bytes) -> str | None:
-    """Return ``header/identifier`` of an OAIRecord response (``oai:bnf.fr:gallica/ark:/…``)."""
-    try:
-        root = ET.fromstring(fix_declared_encoding(xml) if isinstance(xml, bytes) else xml)
-    except (ET.ParseError, LookupError, ValueError):
-        return None
-    for element in root.iter():
-        if _local_name(element.tag) != "header":
-            continue
-        for child in element:
-            if _local_name(child.tag) == "identifier" and child.text and child.text.strip():
-                return child.text.strip()
-    return None
+def read_oai_record(xml: str | bytes, *, ark: str) -> tuple[DocumentMetadata, IdentityEvidence]:
+    """The notice, and what its header and Dublin Core identifiers say of its identity.
+
+    One reading of the response, the same on receipt and when a corpus is resumed.
+    """
+    metadata, header_identifier = _oai_record(xml, ark=ark)
+    return metadata, record_identity(header_identifier, metadata.record.gallica_arks, ark)
 
 
 def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
+    return _oai_record(xml, ark=ark)[0]
+
+
+def _oai_record(xml: str | bytes, *, ark: str) -> tuple[DocumentMetadata, str | None]:
+    """The notice, and the first ``header/identifier`` (``oai:bnf.fr:gallica/ark:/…``)."""
     root = _parse_xml(xml, expected_root="results")
     dc_element: ET.Element | None = None
     ocr_quality: float | None = None
@@ -256,6 +255,7 @@ def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
         if name not in top:
             top[name] = (child.text or "").strip()
     datestamp: str | None = None
+    header_identifier: str | None = None
     set_specs: list[str] = []
 
     for element in root.iter():
@@ -267,6 +267,8 @@ def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
                 text = (child.text or "").strip()
                 if _local_name(child.tag) == "datestamp" and text and datestamp is None:
                     datestamp = text
+                elif _local_name(child.tag) == "identifier" and text and header_identifier is None:
+                    header_identifier = text
                 elif _local_name(child.tag) == "setSpec" and text:
                     set_specs.append(text)
 
@@ -291,7 +293,7 @@ def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
             f"OAIRecord returned the record of {record.gallica_arks[0]!r}, not {ark!r}",
             evidence=evidence,
         )
-    return DocumentMetadata(
+    metadata = DocumentMetadata(
         ark=ark,
         record=record,
         indexing_mode=top.get("mode_indexation") or None,
@@ -306,6 +308,7 @@ def parse_oai_record(xml: str | bytes, *, ark: str) -> DocumentMetadata:
         catalogue_ark=_catalogue_ark(record),
         visibility_rights=top.get("visibility_rights") or None,
     )
+    return metadata, header_identifier
 
 
 _VIEWS_RE = re.compile(r"Nombre total de vues\s*:\s*(\d+)", re.IGNORECASE)
