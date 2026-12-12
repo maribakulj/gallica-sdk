@@ -3,10 +3,10 @@ from __future__ import annotations
 import math
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Self, cast
+from typing import Self, cast
 
 import httpx
 
@@ -28,7 +28,6 @@ from .exceptions import (
 )
 from .formats._json import load_json
 from .formats.alto import AltoFormatError, AltoPage, read_alto
-from .formats.iiif import IIIFFormatError, read_canvas, read_rights
 from .formats.image import IIIF_FORMATS, ImageFormat, ImageFormatError, read_image_header
 from .formats.text import DecodedText, TextFormatError, decode_text
 from .formats.toc import TeiToc, TocFormatError, read_tei_toc
@@ -46,7 +45,6 @@ from .identity import (
     content_search_identity,
     image_info_identity,
     issues_identity,
-    manifest_identity,
     pagination_identity,
     toc_identity,
     weakest,
@@ -64,11 +62,16 @@ from .models import (
     TocDocument,
 )
 from .parsing import (
+    IIIF_IMAGE_3,
+    IIIF_MANIFEST,
     fix_declared_encoding,
+    iiif_contexts,
+    iiif_object,
     parse_content_search,
     parse_pagination,
     parse_sru,
     plain_text,
+    read_iiif_manifest,
     read_oai_record,
 )
 from .periodical import Issue, Periodical, date_precision, label_date
@@ -254,59 +257,10 @@ def _validate_toc(response: httpx.Response) -> tuple[TocDocument, TeiToc | None]
 
 
 #: End of the ``@context`` of each IIIF 3 API (``http`` or ``https``).
-_PRESENTATION_3 = "://iiif.io/api/presentation/3/context.json"
-_IMAGE_3 = "://iiif.io/api/image/3/context.json"
-
-
-def _iiif_object(response: httpx.Response, *, service: str, context: str) -> dict[str, Any]:
-    """The JSON object of an IIIF 3 response, whose ``@context`` must say so."""
-    _reject_html(response, service=service)
-    try:
-        payload = load_json(response.content)
-    except ValueError as exc:
-        raise GallicaResponseError(f"{service} is not valid JSON") from exc
-    if not isinstance(payload, dict):
-        raise GallicaResponseError(f"{service} is not a JSON object")
-    if not any(value.endswith(context) for value in _iiif_contexts(payload)):
-        raise GallicaResponseError(f"{service} does not declare the context http{context}")
-    if not isinstance(payload.get("id"), str) or not payload["id"]:
-        raise GallicaResponseError(f"{service} lacks a valid id")
-    return payload
-
-
-def _iiif_contexts(payload: Mapping[str, object]) -> tuple[str, ...]:
-    """``@context``: one URL, or several (IIIF gives its own last)."""
-    raw = payload.get("@context")
-    values = raw if isinstance(raw, list) else [raw]
-    return tuple(value for value in values if isinstance(value, str))
-
-
-def _validate_iiif_manifest(response: httpx.Response) -> IIIFPresentationManifest:
-    service = "IIIF Presentation manifest"
-    manifest = _iiif_object(response, service=service, context=_PRESENTATION_3)
-    items = manifest.get("items")
-    if manifest.get("type") != "Manifest" or not isinstance(items, list):
-        raise GallicaResponseError(f"{service} lacks its type or its items array")
-    try:
-        canvases = tuple(read_canvas(index, item) for index, item in enumerate(items))
-        rights = read_rights(manifest)
-    except IIIFFormatError as exc:
-        raise GallicaResponseError(f"{service}: {exc}") from exc
-    views = [canvas.view for canvas in canvases]
-    if all(view is not None for view in views) and views != list(range(1, len(views) + 1)):
-        raise GallicaResponseError(f"{service}: canvases are not views 1, 2, 3… in order")
-    return IIIFPresentationManifest(
-        identifier=manifest["id"],
-        context=_iiif_contexts(manifest),
-        raw_json=response.text,
-        canvases=canvases,
-        rights=rights,
-    )
-
-
 def _validate_iiif_info(response: httpx.Response) -> IIIFImageInfo:
     service = "IIIF info.json"
-    info = _iiif_object(response, service=service, context=_IMAGE_3)
+    _reject_html(response, service=service)
+    info = iiif_object(response.content, service=service, context=IIIF_IMAGE_3)
     width, height = info.get("width"), info.get("height")
     for size in (width, height):
         if isinstance(size, bool) or not isinstance(size, int) or size < 1:
@@ -317,7 +271,7 @@ def _validate_iiif_info(response: httpx.Response) -> IIIFImageInfo:
             raise GallicaResponseError(f"{service} has an invalid {name}")
     return IIIFImageInfo(
         identifier=info["id"],
-        context=_iiif_contexts(info),
+        context=iiif_contexts(info),
         protocol=protocol,
         profile=profile,
         width=cast(int, width),
@@ -561,9 +515,9 @@ class Gallica:
             bucket="iiif_manifest",
         )
         at = now()
-        manifest = _validate_iiif_manifest(response)
+        _reject_html(response, service=IIIF_MANIFEST)
         normalized = normalize_ark(ark)
-        evidence = manifest_identity(manifest.identifier, tuple(canvas.id for canvas in manifest.canvases), normalized)
+        manifest, evidence = read_iiif_manifest(response.text, ark=normalized)
         manifest = replace(manifest, identity=self._accept(evidence, f"manifest of {normalized}"))
         return fetched(
             manifest, response, at=at, identity=manifest.identity, transformation="iiif-manifest"

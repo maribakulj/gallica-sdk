@@ -14,6 +14,8 @@ from test_corpus import FakeGallica, _corpus, _journal, image_bytes, oai_record
 
 from gallica.corpus import JOURNAL_NAME, corpus_status, revalidate_content, temporal_status
 
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "gateway"
+
 
 def _requests(gallica: FakeGallica) -> list[str]:
     calls = list(gallica.calls)
@@ -47,10 +49,17 @@ def test_revalidate_content_per_kind() -> None:
         "it names another document or view (idUPN=bpt6k2)"
     )
     assert revalidate_content("pagination", pagination, "bpt6k2") is None
-    manifest = b'{"id": "https://openapi.bnf.fr/ark:/12148/bpt6k2/manifest.json"}'
-    assert revalidate_content("iiif-manifest", manifest, "bpt6k2") is None
-    assert "bpt6k2" in str(revalidate_content("iiif-manifest", manifest, "bpt6k1"))
+    manifest = (FIXTURES / "iiif_manifest.json").read_bytes()
+    assert revalidate_content("iiif-manifest", manifest, "btv1b8427279v") is None
+    assert "btv1b8427279v" in str(revalidate_content("iiif-manifest", manifest, "bpt6k1"))
     assert revalidate_content("iiif-manifest", b"[]", "bpt6k1") is not None
+    # Validated as on receipt: its type, its items, and the ARK of every canvas.
+    assert revalidate_content("iiif-manifest", manifest.replace(b'"Manifest"', b'"Thing"', 1), "btv1b8427279v")
+    canvas = json.loads(manifest)
+    canvas["items"][0]["id"] = canvas["items"][0]["id"].replace("btv1b8427279v", "bpt6k2")
+    assert revalidate_content("iiif-manifest", json.dumps(canvas).encode(), "btv1b8427279v") == (
+        "it names another document or view (id=ark:/12148/btv1b8427279v, canvas=bpt6k2)"
+    )
 
 
 def test_a_stored_file_the_validators_now_refuse_is_fetched_again(tmp_path: Path) -> None:

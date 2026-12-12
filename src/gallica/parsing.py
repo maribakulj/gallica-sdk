@@ -5,18 +5,22 @@ import math
 import re
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import replace
+from typing import Any
 
 from .ark import normalize_ark
 from .exceptions import GallicaIdentityError, GallicaQueryError, GallicaResponseError
 from .formats._json import load_json
-from .identity import IdentityEvidence, IdentityStatus, record_identity
+from .formats.iiif import IIIFFormatError, read_canvas, read_rights
+from .identity import IdentityEvidence, IdentityStatus, manifest_identity, record_identity
 from .models import (
     ContentSearchItem,
     ContentSearchMatch,
     ContentSearchResults,
     DocumentMetadata,
     DublinCoreRecord,
+    IIIFPresentationManifest,
     Pagination,
     PaginationPage,
     SearchRecord,
@@ -228,6 +232,64 @@ def parse_sru(xml: str | bytes, *, fallback_query: str, start_record: int = 1) -
         next_record_position=next_position,
         total_uncollapsed=uncollapsed,
     )
+
+
+IIIF_PRESENTATION_3 = "://iiif.io/api/presentation/3/context.json"
+IIIF_IMAGE_3 = "://iiif.io/api/image/3/context.json"
+IIIF_MANIFEST = "IIIF Presentation manifest"
+
+
+def iiif_object(content: str | bytes, *, service: str, context: str) -> dict[str, Any]:
+    """The JSON object of an IIIF 3 response, whose ``@context`` must say so."""
+    try:
+        payload = load_json(content)
+    except ValueError as exc:
+        raise GallicaResponseError(f"{service} is not valid JSON") from exc
+    if not isinstance(payload, dict):
+        raise GallicaResponseError(f"{service} is not a JSON object")
+    if not any(value.endswith(context) for value in iiif_contexts(payload)):
+        raise GallicaResponseError(f"{service} does not declare the context http{context}")
+    if not isinstance(payload.get("id"), str) or not payload["id"]:
+        raise GallicaResponseError(f"{service} lacks a valid id")
+    return payload
+
+
+def iiif_contexts(payload: Mapping[str, object]) -> tuple[str, ...]:
+    """``@context``: one URL, or several (IIIF gives its own last)."""
+    raw = payload.get("@context")
+    values = raw if isinstance(raw, list) else [raw]
+    return tuple(value for value in values if isinstance(value, str))
+
+
+def read_iiif_manifest(
+    content: str | bytes, *, ark: str
+) -> tuple[IIIFPresentationManifest, IdentityEvidence]:
+    """The manifest, and what its ``id`` and canvases say of its identity.
+
+    The same validation on receipt and when a corpus is resumed.
+    """
+    manifest = iiif_object(content, service=IIIF_MANIFEST, context=IIIF_PRESENTATION_3)
+    items = manifest.get("items")
+    if manifest.get("type") != "Manifest" or not isinstance(items, list):
+        raise GallicaResponseError(f"{IIIF_MANIFEST} lacks its type or its items array")
+    try:
+        canvases = tuple(read_canvas(index, item) for index, item in enumerate(items))
+        rights = read_rights(manifest)
+    except IIIFFormatError as exc:
+        raise GallicaResponseError(f"{IIIF_MANIFEST}: {exc}") from exc
+    views = [canvas.view for canvas in canvases]
+    if all(view is not None for view in views) and views != list(range(1, len(views) + 1)):
+        raise GallicaResponseError(f"{IIIF_MANIFEST}: canvases are not views 1, 2, 3… in order")
+    raw = content if isinstance(content, str) else content.decode(json.detect_encoding(content))
+    value = IIIFPresentationManifest(
+        identifier=manifest["id"],
+        context=iiif_contexts(manifest),
+        raw_json=raw,
+        canvases=canvases,
+        rights=rights,
+    )
+    canvas_ids = tuple(canvas.id for canvas in canvases)
+    return value, manifest_identity(value.identifier, canvas_ids, ark)
 
 
 def read_oai_record(xml: str | bytes, *, ark: str) -> tuple[DocumentMetadata, IdentityEvidence]:

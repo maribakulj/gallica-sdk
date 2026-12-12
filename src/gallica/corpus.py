@@ -58,18 +58,16 @@ from .exceptions import (
     GallicaRateLimitError,
     GallicaServerError,
 )
-from .formats._json import load_json
 from .formats.alto import AltoFormatError, AltoPage, read_alto
 from .formats.image import ImageFormatError, read_image_header
 from .identity import (
     IdentityEvidence,
     IdentityStatus,
     alto_identity,
-    manifest_identity,
     pagination_identity,
 )
 from .models import DocumentMetadata, SearchRecord, SearchResults
-from .parsing import parse_oai_record, parse_pagination, read_oai_record
+from .parsing import parse_oai_record, parse_pagination, read_iiif_manifest, read_oai_record
 from .periodical import Issue
 from .received import Fetched
 from .search import SearchWalk
@@ -318,10 +316,7 @@ def _identity_of(kind: str, received: bytes, ark: str, view: int | None) -> Iden
     elif kind == "pagination":
         return pagination_identity(_last_pagination(received).digital_id, ark)
     elif kind == "iiif-manifest":
-        manifest = load_json(received)
-        if not isinstance(manifest, dict):
-            raise ValueError("not a JSON object")
-        return manifest_identity(str(manifest.get("id") or manifest.get("@id") or ""), (), ark)
+        return read_iiif_manifest(received, ark=ark)[1]
     elif kind == "alto":
         page = read_alto(received)
         return alto_identity(page.alto_id, page.file_name, page.page_id, ark, view or 0)
