@@ -89,9 +89,11 @@ Avec `resume=True` (par défaut), un fichier déjà présent est réutilisé san
 
 - son enregistrement dans le journal porte le même type, le même ARK et les mêmes paramètres ;
 - sa taille et son SHA-256 n'ont pas changé, ni ceux de la réponse d'origine ;
-- les validateurs de la version courante du SDK l'acceptent encore : notice OAI de cet ARK, pagination qui ne nomme pas un autre document, texte en UTF-8, ALTO de ce document et de cette vue, JPEG complet. Un fichier qu'ils refusent (par exemple après la correction d'un validateur) est téléchargé à nouveau, et le journal le dit (`"event": "rejected"`, avec la raison).
+- les validateurs de la version courante du SDK l'acceptent encore, comme à la réception : notice OAI de cet ARK (en-tête et identifiants Dublin Core), pagination qui ne nomme pas un autre document, manifeste IIIF complet dont aucun canvas ne nomme un autre document, texte en UTF-8, ALTO de ce document et de cette vue, JPEG complet. Un fichier qu'ils refusent (par exemple après la correction d'un validateur) est téléchargé à nouveau, et le journal le dit (`"event": "rejected"`, avec la raison).
 
 Un fichier absent, modifié ou tronqué est téléchargé à nouveau. `resume=False` télécharge tout.
+
+**Mode strict et reprise.** Le mode strict (`Gallica(strict=True)`, voir [identite.md](identite.md)) s'applique aux réponses reçues pendant l'exécution. Un fichier réutilisé est relu par les mêmes validateurs, qui refusent toujours une réponse sur un autre document ; mais une réponse invérifiable, acceptée par une exécution non stricte, reste réutilisée. Le plan de chaque exécution enregistre `strict` (voir [Exécutions et plan](#exécutions-et-plan)). Pour qu'un corpus entier passe le mode strict, téléchargez-le en mode strict dans un nouveau répertoire, ou avec `resume=False`.
 
 ### Fraîcheur
 
@@ -117,7 +119,7 @@ Un seul processus peut écrire dans un répertoire à la fois : un second `fetch
 
 ### Grands corpus
 
-`Corpus.fetch_iter(...)` prend les mêmes arguments que `fetch` et rend le résultat de chaque document dès qu'il est traité, sans les garder : la mémoire ne croît pas avec le corpus. Le répertoire reste verrouillé jusqu'à la fin de l'itération ; fermez l'itérateur (`iterator.close()`) pour le libérer plus tôt.
+`Corpus.fetch_iter(...)` prend les mêmes arguments que `fetch` et rend le résultat de chaque document dès qu'il est traité, sans les garder : la mémoire ne croît pas avec le nombre d'artefacts. Restent en mémoire la liste des ARK demandés (une chaîne par document) et, pour un corpus tiré d'une recherche, les notices laissées de côté. Le répertoire reste verrouillé jusqu'à la fin de l'itération ; fermez l'itérateur (`iterator.close()`) pour le libérer plus tôt.
 
 ```python
 for item in gallica.corpus(arks).fetch_iter("corpus", text=True, views="all"):

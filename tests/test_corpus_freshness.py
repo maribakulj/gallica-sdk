@@ -29,6 +29,10 @@ def test_revalidate_content_per_kind() -> None:
     assert revalidate_content("metadata", b"{}", "bpt6k1") is not None
     other = oai_record("bpt6k2").encode()
     assert str(revalidate_content("metadata", other, "bpt6k1")).startswith("GallicaIdentityError")
+    # Strict mode applies on receipt: a notice that names nothing stays reusable.
+    anonymous = oai_record("bpt6k1").replace("<identifier>oai:bnf.fr:gallica/ark:/12148/bpt6k1</identifier>", "")
+    anonymous = anonymous.replace("<dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6k1</dc:identifier>", "")
+    assert revalidate_content("metadata", anonymous.encode(), "bpt6k1") is None
     # The header is read again as on receipt: it names another document.
     header = oai_record("bpt6k1").replace("ark:/12148/bpt6k1</identifier>", "ark:/12148/bpt6k2</identifier>", 1)
     assert revalidate_content("metadata", header.encode(), "bpt6k1") == (
