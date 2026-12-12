@@ -813,7 +813,10 @@ class Gallica:
         info = _validate_iiif_info(response)
         normalized = normalize_ark(ark)
         evidence = image_info_identity(info.identifier, normalized, view)
-        return replace(info, identity=self._accept(evidence, f"info.json of {normalized} view {view}"))
+        info = replace(info, identity=self._accept(evidence, f"info.json of {normalized} view {view}"))
+        # Kept a few minutes for regions and tiles of the same view (Page.image(region=…)).
+        self._image_spaces.set((normalized, view), CoordinateSpace(info.width, info.height))
+        return info
 
     def _evidence(self, ark: str, view: int, query: str) -> tuple[Evidence, ...]:
         """Locate ``query`` on one view: ContentSearch positions, then ``info.json``."""
@@ -824,7 +827,6 @@ class Gallica:
             return ()
         info = self._iiif_info(normalized, view)
         image = CoordinateSpace(info.width, info.height)
-        self._image_spaces.set((normalized, view), image)  # for Page.image(region=…)
         status = weakest(
             IdentityStatus.UNVERIFIABLE if evidence is None else evidence.status
             for evidence in (results.identity, info.identity)
@@ -879,12 +881,10 @@ class Gallica:
     def _image_space(self, ark: str, view: int) -> CoordinateSpace:
         """Size of the view's full image. Kept a few minutes: cutting a page into regions
         would otherwise ask for it before each one."""
-        key = (ark, view)
-        space = self._image_spaces.get(key)
+        space = self._image_spaces.get((ark, view))
         if space is None:
             info = self._iiif_info(ark, view)
             space = CoordinateSpace(info.width, info.height)
-            self._image_spaces.set(key, space)
         return space
 
     def _tiles(self, ark: str, view: int) -> tuple[Region, ...]:
@@ -936,11 +936,11 @@ class Gallica:
             # of the extracted region" (observed, December 2026).
             if exc.status_code != 400 or region is not None:
                 raise
-            native = self._iiif_info(ark, view)
+            native = self._image_space(ark, view)
             if width is not None and native.width < width:
-                width = native.width
+                width = int(native.width)
             elif height is not None and native.height < height:
-                height = native.height
+                height = int(native.height)
             else:
                 raise
             response = get()
