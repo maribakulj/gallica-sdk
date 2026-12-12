@@ -75,6 +75,16 @@ def test_a_region_comes_at_full_resolution(gallica: Gallica, images: _Images) ->
     assert images.seen[1] == "400,800,600,300/600,/0/default.jpg"
 
 
+def test_the_size_read_by_iiif_info_is_not_asked_again(gallica: Gallica, images: _Images) -> None:
+    page = gallica.document(DOC).page(10)
+    info = page.iiif_info()
+    region = Region(400, 800, 600, 300, CoordinateSpace(info.width, info.height))
+    assert page.image(region=region) == jpeg(600, 300)
+    # Wider than the image: the gateway refuses, and the size already read gives the width.
+    assert page.image(width=5000) == jpeg(WIDTH, HEIGHT)
+    assert images.seen.count("info.json") == 1
+
+
 def test_a_region_is_scaled_to_the_full_image(gallica: Gallica, images: _Images) -> None:
     half = Region(200, 400, 300, 150, CoordinateSpace(WIDTH / 2, HEIGHT / 2))
     gallica.document(DOC).page(10).image(region=half)
