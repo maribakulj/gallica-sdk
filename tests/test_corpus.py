@@ -97,7 +97,12 @@ class FakeDocument:
         return self.serve("metadata", parse_oai_record(xml, ark=self.ark), xml.encode())
 
     def fetch_iiif_manifest(self) -> Fetched[None]:
-        manifest = {"id": f"https://openapi.bnf.fr/ark:/12148/{self.ark}/manifest.json"}
+        manifest = {
+            "@context": "http://iiif.io/api/presentation/3/context.json",
+            "id": f"https://openapi.bnf.fr/ark:/12148/{self.ark}/manifest.json",
+            "type": "Manifest",
+            "items": [],
+        }
         return self.serve("iiif-manifest", None, json.dumps(manifest).encode())
 
     def fetch_pagination(self) -> Fetched[Pagination]:
