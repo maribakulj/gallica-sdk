@@ -29,8 +29,9 @@ The required status checks are:
 - `platform-smoke (macos-latest)`;
 - `package`;
 - `guarantees`;
-- `export-validation`;
-- `redis-backend`.
+- `export-validation`.
+
+`redis-backend` runs on every pull request but is not required: the Redis backend is an optional extra, frozen (see `docs/architecture.md`).
 
 These checks are deterministic with respect to the repository code and build environment.
 

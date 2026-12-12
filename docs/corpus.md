@@ -271,7 +271,7 @@ Le résultat est un sac [BagIt 1.0](https://www.rfc-editor.org/rfc/rfc8493) (man
 
 Les deux peuvent différer : une notice dit « domaine public » quand le manifeste du même document déclare [NoC-NC](http://rightsstatements.org/vocab/NoC-NC/1.0/) (pas de droit d'auteur, usage non commercial seulement). Le manifeste n'est dans le corpus que si `iiif_manifest=True` a été demandé ; `without_rights_statement` compte les documents pour lesquels il manque.
 
-Un titre, des droits ou une source qui commencent par `=`, `+`, `-` ou `@` sont précédés d'une apostrophe dans la table : un tableur les exécuterait comme une formule. Les valeurs exactes sont dans `metadata.json`.
+Titres, droits et sources sont écrits dans la table tels que la notice les donne. Pour ouvrir la table dans un tableur, `spreadsheet_safe=True` (ou `--spreadsheet-safe`) met une apostrophe devant ceux qui commencent par `=`, `+`, `-` ou `@`, qu'un tableur exécuterait comme une formule ; les valeurs exactes restent dans `metadata.json`.
 
 **Table CSV seule.** `export_csv(corpus, "corpus.csv")` (ou `gallica export-csv corpus corpus.csv`) écrit la table sans copier les fichiers : une ligne par artefact stocké ou en échec, et une par type d'artefact qu'un document n'a pas. La colonne `outcome` dit lequel : `stored`, `empty`, `failed` ou `absent` ; `error` dit pourquoi. Chaque fichier est d'abord comparé au journal, comme pour le sac.
 

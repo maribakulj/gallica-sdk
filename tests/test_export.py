@@ -38,7 +38,10 @@ def _export(corpus: Path, tmp_path: Path, name: str = "bag", **extra: str) -> Pa
     return bag
 
 
-def test_a_title_is_never_a_formula(corpus: Path, tmp_path: Path) -> None:
+@pytest.mark.parametrize("spreadsheet_safe", [False, True])
+def test_a_title_is_kept_as_given_unless_a_spreadsheet_reads_it(
+    corpus: Path, tmp_path: Path, spreadsheet_safe: bool
+) -> None:
     journal = corpus / JOURNAL_NAME
     metadata = corpus / "documents" / "bpt6k5738219s" / "metadata.json"
     payload = json.loads(metadata.read_text(encoding="utf-8"))
@@ -49,10 +52,11 @@ def test_a_title_is_never_a_formula(corpus: Path, tmp_path: Path) -> None:
     metadata.write_text(json.dumps(payload))
     text = journal.read_text(encoding="utf-8").replace(old, hashlib.sha256(metadata.read_bytes()).hexdigest())
     journal.write_text(text.replace(f'"size": {size}', f'"size": {metadata.stat().st_size}'))
-    export_csv(corpus, tmp_path / "corpus.csv")
+    export_csv(corpus, tmp_path / "corpus.csv", spreadsheet_safe=spreadsheet_safe)
     rows = list(csv.DictReader(io.StringIO((tmp_path / "corpus.csv").read_text(encoding="utf-8"))))
-    assert {row["title"] for row in rows} == {'\'=HYPERLINK("http://example.org";"clic")'}
-    assert {row["dc_source"] for row in rows} == {"'-1+1"}
+    mark = "'" if spreadsheet_safe else ""
+    assert {row["title"] for row in rows} == {mark + '=HYPERLINK("http://example.org";"clic")'}
+    assert {row["dc_source"] for row in rows} == {mark + "-1+1"}
 
 
 def test_bag_layout_and_crate(corpus: Path, tmp_path: Path) -> None:

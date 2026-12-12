@@ -2,7 +2,7 @@
 
 Chaque garantie du SDK renvoie ici au test qui la vérifie. Une promesse sans test n'est pas une garantie : elle n'apparaît pas dans cette page.
 
-Citer un test ne suffit pas : il doit échouer quand la garantie est rompue. `scripts/planted_faults.py` casse exprès, dans une copie du SDK, le code qui tient chaque garantie, et vérifie que le test cité le voit. Il s'exécute en CI (job `guarantees`) ; `tests/test_guarantees.py` vérifie que chaque test cité ici a sa panne.
+Citer un test ne suffit pas : il doit échouer quand la garantie est rompue. `scripts/planted_faults.py` casse exprès, dans une copie du SDK, le code qui tient chaque garantie, et vérifie que le test cité le voit. Il s'exécute en CI (job `guarantees`). Les pannes sont réservées aux garanties dont la rupture passerait inaperçue : réponses reçues, identité, recherche, quotas, corpus. Une par garantie suffit : `tests/test_guarantees.py` le vérifie.
 
 Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse plausible mais fausse ; chacun est accompagné d'un cas témoin bâti sur une vraie réponse de la passerelle (`tests/fixtures/gateway`, provenance dans `PROVENANCE.json`).
 
@@ -90,7 +90,6 @@ Les cas du banc adversarial (`tests/adversarial/`) donnent au SDK une réponse p
 | Un agent MCP peut exécuter chaque commande à partir des seuls descripteurs publiés ; un échec reste un résultat d'outil | `tests/test_mcp_server.py::test_calls_return_the_cli_envelope`, `tests/test_mcp_server.py::test_failures_are_tool_errors_not_protocol_errors`, `tests/test_mcp_server.py::test_stdio_end_to_end` |
 | La CLI et le serveur MCP écrivent leur JSON en UTF-8, quel que soit l'encodage du système | `tests/test_cli.py::test_the_output_is_utf8_whatever_the_system` |
 | Un corpus incomplet a son code de sortie ; une interruption garde l'enveloppe JSON ; une commande n'écrase aucun fichier | `tests/test_cli.py::test_an_incomplete_corpus_has_its_exit_code`, `tests/test_cli.py::test_an_interruption_is_an_envelope_too`, `tests/test_cli.py::test_alto_and_image_commands` |
-| Chaque capacité a une commande ou une raison écrite de ne pas en avoir | `tests/test_cli_schema.py::test_every_capability_has_a_command_or_a_reason` |
 | La sortie réelle de chaque commande, réussite ou erreur, est conforme au schéma JSON publié, qui est à jour | `tests/test_cli_schema.py::test_outputs_validate`, `tests/test_cli_schema.py::test_corpus_commands_validate`, `tests/test_cli_schema.py::test_errors_validate`, `tests/test_cli_schema.py::test_generated_files_are_committed` |
 | Les couches respectent leurs contrats d'import | `lint-imports` (contrats de `pyproject.toml`), en CI |
 

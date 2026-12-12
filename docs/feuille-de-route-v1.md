@@ -375,7 +375,7 @@ Recommandation documentée : **pour un travail scientifique, prendre le texte de
 ### G. Registre d'opérations, CLI, agents
 
 - **Registre unique** : identifiant, modèles d'entrée et de sortie (dataclasses → JSON Schema 2020-12), erreurs possibles, effets (nombre de requêtes, enveloppes consommées, écritures disque), garanties, idempotence, pagination.
-- **Générés** : CLI (parité testée dans les deux sens), `capabilities.json`, `docs/reference/`, descripteurs d'outils pour un serveur MCP. Un test échoue si une méthode publique n'est pas enregistrée.
+- **Générés** : CLI (chaque commande nomme une opération ; la parité complète a été abandonnée le 12 décembre 2026, l'API Python faisant référence), `capabilities.json`, `docs/reference/`, descripteurs d'outils pour un serveur MCP. Un test échoue si une méthode publique n'est pas enregistrée.
 - **Sortie machine de la CLI** : `{"ok": true, "data", "identity", "provenance", "warnings"}` ou `{"ok": false, "error": {"type", "message", "retryable", "status", "reference", "not_before"}}` ; codes de sortie documentés ; `--raw`.
 - **Estimation** : `estimate(op, args)` donne requêtes, octets, durée sous la politique de quotas. `corpus.fetch(dry_run=True)` en dépend. Cela répond à la recommandation publiée de limiter les appels indirects générés par les outils et de journaliser la consommation par opération [doc].
 - Pas de pydantic : dataclasses et générateur de schémas interne, validé en développement par `jsonschema`.
@@ -494,9 +494,9 @@ Total : **environ 5 à 6 mois**.
 | IIIF (canvas, limites de taille) | E8, E9, D6 | A1 « IIIF », mesures A4 | fermé : `tests/adversarial/test_identity.py::test_manifest_with_invalid_canvases_is_rejected`, `tests/test_response_validation.py::test_image_scaled_down_to_the_published_limit_is_accepted` ; mesures A4 au vert (quotas.md) |
 | ContentSearch | E7, C5, D6 | A1 « ContentSearch » | fermé : `tests/adversarial/test_structured.py::test_hit_on_another_view_is_rejected`, `tests/test_identity.py::test_content_search` |
 | Architecture | § 3, H | `import-linter` | fermé : quatre contrats de couches dans `pyproject.toml`, vérifiés en CI |
-| Agents et CLI | G | parité, schémas | fermé : `tests/test_cli_schema.py::test_every_capability_has_a_command_or_a_reason`, `tests/test_cli_schema.py::test_outputs_validate` |
+| Agents et CLI | G | parité, schémas | fermé : `tests/test_cli.py::test_every_command_names_a_capability`, `tests/test_cli_schema.py::test_outputs_validate` |
 | 1.0 prématurée | § 5.1 | classifieur Beta | fermé : `tests/test_release_validation.py::test_classifier_stays_beta_until_a_final_one_point_zero` |
-| Documentation qui promet trop | J | renvois des garanties vers les tests | fermé : [garanties.md](garanties.md), `tests/test_guarantees.py::test_every_cited_test_has_a_planted_fault` et le job `guarantees`, qui casse chaque garantie et vérifie que son test échoue |
+| Documentation qui promet trop | J | renvois des garanties vers les tests | fermé : [garanties.md](garanties.md), `tests/test_guarantees.py::test_every_critical_guarantee_has_a_planted_fault` et le job `guarantees`, qui casse chaque garantie et vérifie que son test échoue |
 | `source_url` reconstruite | B1, F4 | URL effective stockée | fermé : `tests/test_corpus.py::test_recorded_source_urls_are_the_urls_actually_requested` |
 | Documents sonores | D3, C5 | banc A3 | fermé : `tests/adversarial/test_structured.py::test_sound_only_document_is_accepted` ; trois enregistrements du banc, canevas = vues et sons |
 | 403 d'accès refusé | B2, D3 | banc A3 | **en partie** : `tests/test_transport.py::test_non_retryable_statuses_raise_typed_errors_immediately` ; 403 observés sur l'ALTO de disques et d'un fascicule ; un document entièrement refusé reste à choisir à la main |
@@ -522,7 +522,7 @@ Une relecture complète du code, des concepts et de la documentation, menée ava
 | Une notice défectueuse rendait la page illisible | `SearchRecord.problem` | `tests/test_sru_records.py::test_a_walk_goes_on_past_a_bad_record_and_says_so` |
 | Octets d'images comptés après coup | comptés d'avance | `tests/test_limiter_backends.py::test_transfers_under_way_count_against_the_byte_budget` |
 | Aucun espacement entre deux commandes | état partagé | `tests/test_cli.py::test_commands_share_their_pacing` |
-| Garanties dont le test ne prouvait rien | pannes plantées | `tests/test_guarantees.py::test_every_cited_test_has_a_planted_fault` |
+| Garanties dont le test ne prouvait rien | pannes plantées | `tests/test_guarantees.py::test_every_critical_guarantee_has_a_planted_fault` |
 | Banc comparé à lui-même | contrôles croisés, tirage au hasard | `tests/test_document_bench.py::test_cross_checks_see_a_response_about_something_else` |
 
 ### 8.1 bis Troisième revue (11 décembre 2026)

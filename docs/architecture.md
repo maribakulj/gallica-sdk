@@ -51,6 +51,16 @@ Les dépendances entre modules sont des contrats, vérifiés en CI par `lint-imp
 
 Les couches pures se testent sans réseau ni faux client ; ce sont elles que vise le test de mutation (voir CONTRIBUTING).
 
+## Trois niveaux
+
+Chaque niveau s'emploie sans adopter celui du dessus.
+
+1. **Accès aux documents**, le cœur : recherche SRU, ARK, notices, pagination, texte, ALTO, IIIF, presse, tables des matières, provenance facultative (`fetch_*`), erreurs typées, espacement selon les quotas publiés. C'est là que vont les efforts.
+2. **Constitution de corpus** : `Corpus.fetch` télécharge en masse, reprend sans réseau, garde les réponses d'origine et la requête qui a choisi les documents ; `Corpus.status` dit ce qui manque.
+3. **Archivage et outillage** : exports BagIt et RO-Crate, revalidation (`max_age`, `revalidate`), limiteur partagé dans Redis, schémas JSON de la CLI, prototype de serveur MCP (`scripts/mcp_server.py`). Ces parties sont **gelées** : maintenues telles quelles, sans ajout tant qu'un cas d'usage identifié ne le demande pas (voir la doctrine dans [`AGENTS.md`](https://github.com/maribakulj/gallica-sdk/blob/main/AGENTS.md)).
+
+L'API Python est l'interface de référence. La CLI et le serveur MCP n'exposent que ce qui leur sert : une opération n'a pas besoin d'une commande.
+
 ## Non-objectifs
 
 Serveur web, interface graphique, cache distribué, framework de plugins, compatibilité avec les anciens wrappers Gallica, parallélisme qui contournerait l'espacement des requêtes.
@@ -60,6 +70,6 @@ Serveur web, interface graphique, cache distribué, framework de plugins, compat
 - tests hors ligne, dont des tests qui rejouent de vraies réponses de la passerelle (`tests/fixtures/gateway`) ;
 - typage strict (mypy) et lint (ruff) ;
 - tous les tests hors ligne sur Python 3.11 à 3.14 sous Linux, et sur la version la plus récente sous macOS et Windows ;
-- une panne plantée pour chaque test cité dans [garanties.md](garanties.md) ;
+- une panne plantée pour chaque garantie critique de [garanties.md](garanties.md) ;
 - construction du wheel et du sdist, installation dans des environnements neufs ;
 - tests en direct contre la passerelle (`pytest -m live`), dans un workflow séparé.

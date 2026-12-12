@@ -270,10 +270,13 @@ def _document_info(root: Path, records: Iterable[CorpusArtifactRecord]) -> _Docu
     )
 
 
-def _cell(value: str) -> str:
-    """Free text for a spreadsheet: a leading ``=``, ``+``, ``-``, ``@``, tab or return
-    would make it a formula, so it is preceded by an apostrophe (OWASP, CSV injection)."""
-    return f"'{value}" if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
+def _cell(value: str, spreadsheet_safe: bool) -> str:
+    """Free text of the table, as the notice gives it. ``spreadsheet_safe``: a leading
+    ``=``, ``+``, ``-``, ``@``, tab or return would make it a formula in a spreadsheet, so
+    it is preceded by an apostrophe (OWASP, CSV injection)."""
+    if spreadsheet_safe and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return f"'{value}"
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -305,8 +308,9 @@ def _documents(root: Path, journal: _LastWord) -> Iterator[_Document]:
 class _Table:
     """The CSV table, written document by document: stored, then failed, then absent."""
 
-    def __init__(self, stream: _Digesting) -> None:
+    def __init__(self, stream: _Digesting, *, spreadsheet_safe: bool = False) -> None:
         self._writer = csv.DictWriter(stream, CSV_COLUMNS, restval="", lineterminator="\n")
+        self._spreadsheet_safe = spreadsheet_safe
         self._writer.writeheader()
 
     def add(self, document: _Document) -> None:
@@ -314,18 +318,20 @@ class _Table:
         rights = info.rights
         common = {
             "ark": document.ark,
-            "title": _cell(info.title or ""),
-            "rights_uri": _cell((rights.uri if rights else None) or ""),
-            "required_statement": _cell(" | ".join(rights.statement) if rights else ""),
-            "dc_rights": _cell(" | ".join(info.dc_rights)),
-            "dc_source": _cell(" | ".join(info.dc_source)),
+            "title": self._cell(info.title or ""),
+            "rights_uri": self._cell((rights.uri if rights else None) or ""),
+            "required_statement": self._cell(" | ".join(rights.statement) if rights else ""),
+            "dc_rights": self._cell(" | ".join(info.dc_rights)),
+            "dc_source": self._cell(" | ".join(info.dc_source)),
         }
         for row in self._rows(document):
             known = {name: value for name, value in row.items() if value is not None}
             self._writer.writerow({**known, **common})
 
-    @staticmethod
-    def _rows(document: _Document) -> Iterator[dict[str, object]]:
+    def _cell(self, value: str) -> str:
+        return _cell(value, self._spreadsheet_safe)
+
+    def _rows(self, document: _Document) -> Iterator[dict[str, object]]:
         for record in document.stored:
             row = {name: value for name, value in asdict(record).items() if name in CSV_COLUMNS}
             yield {**row, **_place(record.parameters)}
@@ -335,7 +341,7 @@ class _Table:
                 "kind": failure.get("kind"),
                 **_place(failure.get("parameters")),
                 "outcome": "failed",
-                "error": _cell(f"{failure.get('error_type')}: {failure.get('message')}"),
+                "error": self._cell(f"{failure.get('error_type')}: {failure.get('message')}"),
                 "path": failure.get("path"),
                 "run_id": failure.get("run_id"),
             }
@@ -653,6 +659,7 @@ def export_bag(
     license_url: str,
     author: str | None = None,
     publisher: str | None = None,
+    spreadsheet_safe: bool = False,
 ) -> ExportReport:
     """Write the stored artifacts of ``corpus`` as a BagIt bag holding an RO-Crate.
 
@@ -663,6 +670,7 @@ def export_bag(
     that applies to the corpus. An incomplete corpus is exported too: the bag says what
     failed or is missing, and so does the report. ``author`` (a person) and ``publisher``
     (an organization) name who made the corpus; they are recorded only when given.
+    ``spreadsheet_safe`` is that of :func:`export_csv`, for the table of the bag.
     """
     if not title.strip() or not description.strip() or not license_url.strip():
         raise ValueError("title, description and license_url must not be empty")
@@ -702,7 +710,8 @@ def export_bag(
                 CSV_NAME: create(data / CSV_NAME),
                 CRATE_NAME: create(data / CRATE_NAME),
             }
-            table, graph = _Table(written[CSV_NAME]), _Graph(written[CRATE_NAME])
+            table = _Table(written[CSV_NAME], spreadsheet_safe=spreadsheet_safe)
+            graph = _Graph(written[CRATE_NAME])
             graph.add(
                 {
                     "@id": CRATE_NAME,
@@ -781,7 +790,9 @@ def export_bag(
     return tally.report(target, status)
 
 
-def export_csv(corpus: str | Path, destination: str | Path) -> ExportReport:
+def export_csv(
+    corpus: str | Path, destination: str | Path, *, spreadsheet_safe: bool = False
+) -> ExportReport:
     """Write the artifacts of ``corpus`` as one CSV table (columns :data:`CSV_COLUMNS`):
     stored, failed or known not to exist, with the title, rights and source of each
     document.
@@ -789,6 +800,11 @@ def export_csv(corpus: str | Path, destination: str | Path) -> ExportReport:
     No file is copied: the table describes the corpus in place. Each file is checked
     against the journal (size and SHA-256) first; ``destination`` is written
     atomically and must not exist.
+
+    Titles, rights and sources are written as the notice gives them. With
+    ``spreadsheet_safe``, one that starts with ``=``, ``+``, ``-`` or ``@`` is preceded by
+    an apostrophe, so that a spreadsheet does not run it as a formula; the exact values
+    stay in ``metadata.json``.
     """
     root = _corpus_root(corpus)
     target = Path(destination)
@@ -799,7 +815,7 @@ def export_csv(corpus: str | Path, destination: str | Path) -> ExportReport:
         tally = _Tally()
         table_file = _Digesting(partial)
         try:
-            table = _Table(table_file)
+            table = _Table(table_file, spreadsheet_safe=spreadsheet_safe)
             for document in _documents(root, journal):
                 for record in document.stored:
                     for name, size, sha256 in _files(record):

@@ -62,7 +62,6 @@ def test_main_ruleset_requires_deterministic_ci_but_not_external_live_checks() -
         "package",
         "guarantees",
         "export-validation",
-        "redis-backend",
     }
     assert parameters["strict_required_status_checks_policy"] is True
     assert "live" not in contexts
