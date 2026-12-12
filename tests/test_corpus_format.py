@@ -224,6 +224,10 @@ def test_an_absence_ends_when_the_ocr_appears(tmp_path: Path) -> None:
     assert Corpus.status(tmp_path).count("absent") == 0
     (item,) = later.fetch(tmp_path, alto=True, views=[10]).items
     assert (item.status, item.absences) == ("skipped", ())
+    # The same when the index is built again from the journal.
+    (tmp_path / ".artifacts-index.sqlite").unlink()
+    (item,) = later.fetch(tmp_path, alto=True, views=[10]).items
+    assert (item.status, item.absences) == ("skipped", ())
 
 
 def test_no_absence_is_concluded_from_an_incident(tmp_path: Path) -> None:
