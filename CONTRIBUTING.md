@@ -38,7 +38,7 @@ The `mutation` workflow fails below 95 % of mutants detected. Mark a mutant `# p
 
 ## Guarantees
 
-[`docs/garanties.md`](docs/garanties.md) lists what the SDK promises, each promise with the tests that check it. `scripts/planted_faults.py` breaks the code on purpose and checks that each cited test fails: a test you cite there needs its fault (`tests/test_guarantees.py` checks it). Run only yours with `python scripts/planted_faults.py <part of the test name>`.
+[`docs/garanties.md`](docs/garanties.md) lists what the SDK promises, each promise with the tests that check it. `scripts/planted_faults.py` breaks the code on purpose and checks that the cited test fails. Each guarantee of the critical sections (responses, identity, search, quotas, corpus) needs one fault (`tests/test_guarantees.py` checks it); the others do not. Run only yours with `python scripts/planted_faults.py <part of the test name>`.
 
 ## Tests against the gateway
 

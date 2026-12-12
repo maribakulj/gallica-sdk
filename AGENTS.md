@@ -61,6 +61,10 @@ La suppression de code, la simplification des interfaces et la réduction des re
 
 The doctrine above governs every change and every review.
 
+- Level 3 of `docs/architecture.md` is frozen: BagIt and RO-Crate exports, revalidation, the Redis limiter backend, the JSON schemas of the CLI and the MCP prototype. Keep them working; add nothing there without an identified use case.
+- The Python API is the reference interface: a capability does not need a CLI command or an MCP tool.
+- Planted faults (`scripts/planted_faults.py`) cover one guarantee each, in the critical sections of `docs/garanties.md` only.
+
 - `ruff check src tests scripts examples`, `mypy src/gallica examples` (strict), `lint-imports`, `python scripts/generate_docs.py --check` and `pytest -m "not live"` must pass (see `CONTRIBUTING.md`).
 - Offline tests replay real gateway responses from `tests/fixtures/gateway` (see `PROVENANCE.json`); recapture them with `scripts/capture_gateway_fixtures.py`, at most one request every few seconds.
 - After changing a public signature, run `python scripts/generate_docs.py`.

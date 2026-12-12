@@ -82,35 +82,6 @@ COMMANDS: dict[str, str | None] = {
     "corpus-status": "corpus_status",
 }
 
-#: Capabilities without a command, and why: the parity test checks that every
-#: capability has a command or a reason here (roadmap G).
-NOT_IN_CLI: dict[str, str] = {
-    "document": "a handle: every document command takes the ARK",
-    "periodical": "a handle: years and issues take the ARK",
-    "corpus": "a handle: corpus commands take the directory",
-    "document_page": "a handle: page commands take the view",
-    "search_all": "an unbounded walk: use search with --start-record, or the Python API",
-    "document_text": "deprecated by the BnF: use text, view by view",
-    "document_search_text": "positions are given per view by evidence",
-    "document_search_text_all": "an unbounded walk: use evidence per view, or the Python API",
-    "page_iiif_alto": "the same words as page_alto: the Python API",
-    "document_fetch_metadata": "bytes as received: the Python API gives them",
-    "document_fetch_pagination": "bytes as received: the Python API gives them",
-    "document_fetch_iiif_manifest": "bytes as received: the Python API gives them",
-    "page_fetch_text": "bytes as received: the Python API gives them",
-    "page_fetch_alto": "bytes as received: the Python API gives them",
-    "page_fetch_image": "bytes as received: the Python API gives them",
-    "page_tiles": "regions to cut out of a view: the Python API",
-    "page_precomputed_image": "image gives the view at any width: the Python API",
-    "search_results_write_jsonl": "writes a file from Python results",
-    "periodical_all_issues": "a walk over every year: the Python API",
-    "periodical_issues_on": "issues gives every issue of a year",
-    "periodical_issue": "issues gives every issue of a year",
-    "corpus_fetch_iter": "corpus runs it, and prints a summary",
-    "corpus_status_iter": "corpus-status runs it, and prints a summary",
-}
-
-
 def _bounded_records(value: str) -> int:
     parsed = int(value)
     if not 1 <= parsed <= 50:
@@ -290,6 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     export.add_argument("--author", help="Person who made the corpus.")
     export.add_argument("--publisher", help="Organization that publishes the corpus.")
+    export.add_argument("--spreadsheet-safe", action="store_true", help="Put an apostrophe before a value that a spreadsheet would run as a formula.")
 
     table = subparsers.add_parser(
         "export-csv",
@@ -297,6 +269,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     table.add_argument("corpus", help="Corpus directory written by Corpus.fetch.")
     table.add_argument("destination", help="CSV file to create.")
+    table.add_argument("--spreadsheet-safe", action="store_true", help="Put an apostrophe before a value that a spreadsheet would run as a formula.")
 
     status = subparsers.add_parser(
         "corpus-status",
@@ -339,7 +312,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.command == "capabilities":
                 data: object = capabilities()
             elif args.command == "export-csv":
-                data = export_csv(args.corpus, args.destination)
+                data = export_csv(
+                    args.corpus, args.destination, spreadsheet_safe=args.spreadsheet_safe
+                )
             elif args.command == "corpus-status":
                 data = _corpus_status(args)
             elif args.command == "export":
@@ -351,6 +326,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     license_url=args.license_url,
                     author=args.author,
                     publisher=args.publisher,
+                    spreadsheet_safe=args.spreadsheet_safe,
                 )
             else:
                 with _open(

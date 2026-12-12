@@ -44,29 +44,36 @@ def test_tests_cited_by_the_other_pages_exist() -> None:
                 assert name in _functions(ROOT / file), (page.name, f"{file}::{name}")
 
 
-def _rows() -> dict[str, set[str]]:
-    """First cell of each guarantee → the tests cited for it."""
-    page = (ROOT / "docs" / "garanties.md").read_text(encoding="utf-8")
-    rows = (line.split("|") for line in page.splitlines() if line.startswith("| "))
-    return {
-        cells[1].strip(): {
-            file.removeprefix("tests/") + (f"::{name}" if name else "")
-            for file, name in REFERENCE.findall("|".join(cells[2:]))
-        }
-        for cells in rows
-        if cells[1].strip() != "Garantie"
-    }
+def _rows() -> list[tuple[str, str, set[str]]]:
+    """Section, first cell and cited tests of each guarantee."""
+    rows = []
+    section = ""
+    for line in (ROOT / "docs" / "garanties.md").read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip()
+        elif line.startswith("| "):
+            cells = line.split("|")
+            if cells[1].strip() != "Garantie":
+                tests = {
+                    file.removeprefix("tests/") + (f"::{name}" if name else "")
+                    for file, name in REFERENCE.findall("|".join(cells[2:]))
+                }
+                rows.append((section, cells[1].strip(), tests))
+    return rows
 
 
-def test_every_cited_test_has_a_planted_fault() -> None:
+def test_every_critical_guarantee_has_a_planted_fault() -> None:
     """The faults themselves run in CI: ``python scripts/planted_faults.py``."""
     planted = {fault.test for fault in planted_faults.FAULTS}
     rows = _rows()
-    for guarantee, tests in rows.items():
-        if not any(guarantee.startswith(start) for start in planted_faults.WITHOUT_FAULT):
-            assert tests, f"no test cited for: {guarantee}"
-    cited = set().union(*rows.values())
-    assert planted == cited, "a cited test without a fault, or a fault for a test not cited"
+    assert {section for section, _, _ in rows} >= set(planted_faults.CRITICAL)
+    for section, guarantee, tests in rows:
+        if section in planted_faults.CRITICAL and not any(
+            guarantee.startswith(start) for start in planted_faults.WITHOUT_FAULT
+        ):
+            assert tests & planted, f"no planted fault for: {guarantee}"
+    cited = set().union(*(tests for _, _, tests in rows))
+    assert planted <= cited, "a fault for a test the page does not cite"
 
 
 def test_planted_faults_apply_to_the_code() -> None:

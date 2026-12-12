@@ -53,7 +53,7 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      # Every cited test has to run: third-party validators and fakeredis included.
+      # The tests of the faults need the third-party validators and fakeredis.
       - run: python -m pip install -e '.[dev,validation]' 'fakeredis[lua]>=2.26,<3'
       - run: python scripts/planted_faults.py
 

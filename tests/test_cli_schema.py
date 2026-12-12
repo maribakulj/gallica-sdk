@@ -1,5 +1,5 @@
 """Schemas generated from the code (roadmap G): every real CLI output validates
-against the published JSON Schema, and the CLI is in parity with the capabilities."""
+against the published JSON Schema."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import httpx
 import pytest
 from gateway_replay import WithImages
 
-from gallica import Gallica, Transport, capabilities, cli
+from gallica import Gallica, Transport, cli
 from gallica.schema import to_json, type_schema
 
 jsonschema = pytest.importorskip("jsonschema")
@@ -120,15 +120,6 @@ def test_schema_rejects_what_the_cli_never_prints(run: Any, validator: Any) -> N
     _, payload = run("metadata", "bpt6k5738219s")
     payload["data"]["unexpected"] = 1
     assert not validator.is_valid(payload)
-
-
-def test_every_capability_has_a_command_or_a_reason() -> None:
-    known = {item["id"] for item in capabilities()}
-    commanded = {value for value in cli.COMMANDS.values() if value}
-    assert commanded <= known
-    assert set(cli.NOT_IN_CLI) <= known
-    assert not commanded & set(cli.NOT_IN_CLI)
-    assert known == commanded | set(cli.NOT_IN_CLI)
 
 
 def test_mcp_tools_follow_the_parser() -> None:

@@ -25,7 +25,7 @@ gallica corpus-status corpus-etretat --verify   # les comptes ; --all : chaque a
 gallica --pretty --raw metadata bpt6k5738219s
 ```
 
-`gallica --version` affiche la version installée. Les commandes réseau passent par le même client que l'API Python. `search --ungrouped` compte et liste les documents un par un, sans regrouper les volumes ni les numéros (voir [search.md](search.md)). Chaque commande correspond à une opération de `gallica capabilities` (`gallica.cli.COMMANDS`). Une opération sans commande a sa raison dans `gallica.cli.NOT_IN_CLI` (une poignée sans requête, des octets, un parcours sans borne) ; un test vérifie la parité dans les deux sens.
+`gallica --version` affiche la version installée. Les commandes réseau passent par le même client que l'API Python. `search --ungrouped` compte et liste les documents un par un, sans regrouper les volumes ni les numéros (voir [search.md](search.md)). Chaque commande correspond à une opération de `gallica capabilities` (`gallica.cli.COMMANDS`). Une opération n'a pas toujours de commande : l'API Python est l'interface de référence.
 
 ## Constituer un corpus
 

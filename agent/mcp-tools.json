@@ -399,6 +399,11 @@
           "description": "Organization that publishes the corpus.",
           "type": "string"
         },
+        "spreadsheet_safe": {
+          "default": false,
+          "description": "Put an apostrophe before a value that a spreadsheet would run as a formula.",
+          "type": "boolean"
+        },
         "title": {
           "type": "string"
         }
@@ -427,6 +432,11 @@
         "destination": {
           "description": "CSV file to create.",
           "type": "string"
+        },
+        "spreadsheet_safe": {
+          "default": false,
+          "description": "Put an apostrophe before a value that a spreadsheet would run as a formula.",
+          "type": "boolean"
         }
       },
       "required": [

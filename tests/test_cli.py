@@ -1,4 +1,4 @@
-"""CLI: JSON envelope, exit codes and parity with capabilities (docs/cli.md)."""
+"""CLI: JSON envelope, exit codes, and the capability each command names (docs/cli.md)."""
 
 from __future__ import annotations
 
