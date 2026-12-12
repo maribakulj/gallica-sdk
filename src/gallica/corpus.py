@@ -667,12 +667,19 @@ class _JournalIndex:
                 self._reset(self._db)
                 offset = 0
             stream.seek(offset)
-            absent = {
-                str(path)
-                for (path,) in self._db.execute(
-                    "SELECT path FROM records WHERE path >= 'absent:' AND path < 'absent;'"
-                )
-            }
+            # Absences read or lifted by these lines; the others are looked up one by one
+            # (none after a reset), not all read again at each catch-up.
+            changed: dict[str, bool] = {}
+            indexed = offset > 0
+
+            def is_absent(key: str) -> bool:
+                if key in changed:
+                    return changed[key]
+                if not indexed:
+                    return False
+                query = "SELECT 1 FROM records WHERE path = ? AND line IS NOT NULL"
+                return self._db.execute(query, (key,)).fetchone() is not None
+
             self._db.execute("BEGIN")
             try:
                 rows: list[tuple[str, str | None]] = []
@@ -684,12 +691,12 @@ class _JournalIndex:
                     if record is not None:
                         rows.append((record.path, raw_line.decode("utf-8")))
                         key = _absence_key(record.ark, record.kind)
-                        if key in absent:  # it exists after all
-                            absent.discard(key)
+                        if is_absent(key):  # it exists after all
+                            changed[key] = False
                             rows.append((key, None))
                     elif b'"absent"' in raw_line and (absence := _stored_absence(raw_line)):
                         key = _absence_key(absence.get("ark"), absence.get("kind"))
-                        absent.add(key)
+                        changed[key] = True
                         rows.append((key, raw_line.decode("utf-8")))
                     if len(rows) >= _INDEX_BATCH:
                         self._db.executemany("INSERT OR REPLACE INTO records VALUES (?, ?)", rows)
