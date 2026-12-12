@@ -106,3 +106,34 @@ class WithImages(Replay):
                 200, content=jpeg(int(match[1]), 1400), headers={"Content-Type": "image/jpeg"}
             )
         return super().__call__(request)
+
+
+class AnyView(Replay):
+    """The captured responses, served for any view of ``bpt6k5738219s``: ALTO, text,
+    ``info.json``, IIIF ``alto.xml`` and drawn images, to count what an operation asks."""
+
+    # Captured for view 10: file, then what names the view in it.
+    PER_VIEW = (
+        ("RequestDigitalElement", "alto_prod.xml", b"00000010", b"%08d"),
+        (".texteBrut", "text_view.txt", b"", b""),
+        ("/info.json", "iiif_info.json", b"/f10", b"/f%d"),
+        ("/alto.xml", "iiif_alto.xml", b"/f10/", b"/f%d/"),
+    )
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        found = re.search(r"/f([0-9]+)", path)
+        view = int(request.url.params.get("Deb") or (found[1] if found else 0))
+        if match := re.search(r"/(full|[0-9,]+)/([0-9]+),/0/default\.jpg$", path):
+            self.requested.append(request.url)
+            return httpx.Response(
+                200, content=jpeg(int(match[2]), 1400), headers={"Content-Type": "image/jpeg"}
+            )
+        for marker, name, old, new in self.PER_VIEW:
+            if marker in path and view:
+                self.requested.append(request.url)
+                body = (FIXTURES / name).read_bytes()
+                body = body.replace(old, new % view) if old else body
+                content_type = next(str(i["content_type"]) for i in PROVENANCE if i["file"] == name)
+                return httpx.Response(200, content=body, headers={"Content-Type": content_type})
+        return super().__call__(request)
