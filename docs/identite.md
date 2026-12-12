@@ -6,7 +6,7 @@ Une réponse 200 ne prouve pas qu'elle porte sur ce qui a été demandé. Les r�
 |---|---|---|
 | `verified` | la réponse donne l'ARK complet du document et, si une vue ou une année était demandée, la nomme aussi | acceptée |
 | `partial` | elle n'en nomme qu'une partie : le numéro contenu dans l'ARK, ou la vue sans le document. Un autre document pourrait porter les mêmes marques | acceptée et signalée |
-| `unverifiable` | la réponse ne contient rien de comparable | acceptée et signalée ; **refusée en mode strict** |
+| `unverifiable` | la réponse ne contient rien de comparable | acceptée et signalée ; **refusée en mode strict** (pour un corpus, à la réception seulement : voir [corpus.md](corpus.md#reprise)) |
 | `contradicted` | la réponse nomme une autre ressource | toujours refusée : `GallicaIdentityError` |
 
 `identity.signals` liste les identifiants comparés, par exemple `("idUPN=bpt6k5738219s",)`. `identity.scopes` dit ce qu'ils prouvent : `document` (l'ARK complet), `document-number` (son numéro seul : `bpt6k5738219s` et `btv1b5738219z` ont le même), `part` (la vue ou l'année demandée).

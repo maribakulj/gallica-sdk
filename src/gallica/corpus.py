@@ -1504,7 +1504,8 @@ class Corpus:
         max_pause: timedelta = timedelta(hours=1),
     ) -> CorpusRun:
         """Like :meth:`fetch`, one :class:`CorpusItemResult` per document as it is
-        done, without keeping them: memory does not grow with the corpus.
+        done, without keeping them: memory does not grow with the number of
+        artifacts (the ARKs asked for stay, one string per document).
 
         The returned :class:`CorpusRun` knows its ``run_id`` and ``plan_id`` before
         the first document. The directory stays locked until the iteration ends;
