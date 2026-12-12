@@ -35,6 +35,44 @@ Ces valeurs sont dans `gallica.DEFAULT_INTERVALS`. Pour une autre marge, `gallic
 
 La BnF rappelle que les collectes massives relèvent d'autres dispositifs (entrepôts OAI-PMH, jeux de données, accompagnement des projets) et qu'on peut lui écrire à `api@bnf.fr`.
 
+## Coût de chaque opération
+
+Ce que coûte chaque opération, en requêtes et par compartiment, pour prévoir une collecte avant de la lancer. Les chiffres sont comptés hors ligne sur les réponses capturées de la passerelle ; `tests/test_request_costs.py` vérifie ce tableau.
+
+| Opération | Requêtes | Compartiments |
+|---|---:|---|
+| `search(q)` | 1 | `search` 1 |
+| `categories(q)` | 1 | `categories` 1 |
+| `Document.metadata()` | 1 | `document` 1 |
+| `Document.page_count()` | 1 | `document` 1 |
+| `Document.toc()` | 1 | `document` 1 |
+| `Document.search_text(q)` | 1 | `document` 1 |
+| `Document.iiif_manifest()` | 1 | `iiif_manifest` 1 |
+| `Periodical.issues(year)` | 1 | `document` 1 |
+| `Page.text()` | 1 | `text_view` 1 |
+| `Page.alto()` | 1 | `alto` 1 |
+| `Page.alto()`, document sans OCR | 3 | `alto` 1, `document` 1, `text_view` 1 |
+| `Page.iiif_alto()` | 1 | `iiif_alto` 1 |
+| `Page.image()` | 1 | `iiif_image` 1 |
+| `Page.image(region=…)`, trois régions de la même vue | 4 | `iiif_image` 3, `iiif_info` 1 |
+| `Page.tiles()` | 1 | `iiif_info` 1 |
+| `Page.evidence(q)` | 2 | `document` 1, `iiif_info` 1 |
+| `Page.precomputed_image()` | 1 | `image_precomputed` 1 |
+| `Corpus.fetch()`, notice seule | 1 | `document` 1 |
+| `Corpus.fetch(alto=True, views=range(1, 11))` | 12 | `alto` 10, `document` 2 |
+| `Corpus.fetch(text=True, alto=True, images=True, views=range(1, 11))` | 32 | `alto` 10, `document` 2, `iiif_image` 10, `text_view` 10 |
+| `Corpus.fetch(alto=True, views=range(1, 11))`, document sans OCR | 8 | `alto` 3, `document` 2, `text_view` 3 |
+| le même `fetch` relancé, rien de changé | 0 | aucune |
+| le même `fetch` relancé avec `revalidate="if-changed"` | 1 | `document` 1 |
+
+Les règles derrière ces chiffres :
+
+- `Corpus.fetch` demande la notice de chaque document, sa pagination dès que des vues sont demandées, puis une requête par vue et par artefact (texte, ALTO, image) ; `iiif_manifest=True` ajoute une requête par document. Pour un document sans OCR, au plus six requêtes de vérification remplacent le texte et l'ALTO de ses vues (voir [`corpus.md`](corpus.md)). La reprise ne redemande pas ce qui est stocké et toujours valide.
+- `search_all()` demande une page de 50 notices au plus par requête, plus une pour relire le total à la fin d'un parcours exhaustif (voir [`search.md`](search.md)).
+- `Page.image(region=…)` demande la taille de l'image (`info.json`) une fois par vue, puis la garde quelques minutes ; `Page.evidence()` la redemande à chaque appel, parce qu'il vérifie l'identité de cette réponse.
+
+La durée dépend surtout du compartiment le plus lent. Pour 100 documents de 300 vues, au rythme par défaut : l'ALTO (6 requêtes par minute publiées, 5,4 utilisées) demande environ 93 heures, près de quatre jours ; le texte par vue (20 par minute) environ 28 heures ; les images de 1000 px au moins 5 h 30 (90 par minute), davantage si elles pèsent plus de 150 ko en moyenne (13,5 Mo par minute) ; les notices et paginations, moins de deux minutes.
+
 ## Un limiteur partagé
 
 Par défaut, tous les clients `Gallica()` d'un même processus partagent le même limiteur (`gallica.shared_rate_limiter()`), y compris entre fils d'exécution. Ouvrir plusieurs clients ou plusieurs fils ne va donc pas plus vite.
